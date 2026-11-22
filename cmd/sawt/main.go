@@ -115,6 +115,10 @@ func runDaemon(args []string) int {
 		log.Error("load config", "err", err)
 		return 1
 	}
+	if logFile := openDaemonLog(); logFile != nil {
+		d.SetLogOutput(logFile)
+		defer logFile.Close()
+	}
 	token, err := config.LoadAPIToken()
 	if err != nil {
 		log.Error("load API token", "err", err)
@@ -220,7 +224,7 @@ func startDaemonBackground() error {
 	cmd.Stdout = f
 	cmd.Stderr = f
 	cmd.Stdin = nil
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detachProcess(cmd)
 	if err := cmd.Start(); err != nil {
 		_ = f.Close()
 		return err
@@ -231,6 +235,28 @@ func startDaemonBackground() error {
 
 func daemonLogPath() string {
 	return filepath.Join(config.Dir(), "daemon.log")
+}
+
+// daemonLogMaxBytes caps the daemon log; one previous generation is kept as
+// daemon.log.1 so a long-running daemon cannot grow without bound.
+const daemonLogMaxBytes = 4 << 20
+
+// openDaemonLog opens the daemon log for appending, rotating it first when it
+// has grown past daemonLogMaxBytes. A nil result means "log to memory only".
+func openDaemonLog() *os.File {
+	if err := os.MkdirAll(config.Dir(), 0o700); err != nil {
+		return nil
+	}
+	path := daemonLogPath()
+	if st, err := os.Stat(path); err == nil && st.Size() > daemonLogMaxBytes {
+		_ = os.Remove(path + ".1")
+		_ = os.Rename(path, path+".1")
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return nil
+	}
+	return f
 }
 
 // ---------------------------------------------------------------------------

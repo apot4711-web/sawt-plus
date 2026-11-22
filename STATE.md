@@ -26,6 +26,29 @@
   maintained on GitHub at the user's direction. AGENTS.md is likewise
   present on GitHub since the 2026-10-26 phone-UI rule update.
 
+## Resume here (read this first in a new session)
+
+1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
+   builds green as of `main` after Session 36.
+2. Nothing is released: artifacts in `apk/` and `bin/` are still the 2.1.2
+   release. Committing/pushing was approved; a **release** (bump, CI, tag,
+   new APK/binary) needs new explicit approval.
+3. Remaining work, in the order the user cares about:
+   - full end-to-end release test: fresh pairing, audio, Stop/Start, reconnect;
+   - Windows audio backend (FIFO/pactl is Unix-only; `pipe_windows.go` returns
+     `ErrUnsupportedPlatform`) — plan in Session 35/36;
+   - darwin cross-link failure inside `golang.org/x/net` (upstream, needs a mac);
+   - `sawt status` still auto-starts the daemon — the user must decide;
+   - the app updates its UI every 500 ms, so `uiautomator dump` never sees an
+     idle window (blocks accessibility tooling) — fix by only setting changed
+     text, then re-verify the phone UI is still correct.
+4. Live-testing recipe that worked: `adb exec-out screencap -p` + cropping +
+   the vision tool for the phone; headless Firefox for
+   `http://127.0.0.1:8787` (the page is only fully populated after `/api`
+   returns — otherwise screenshot through a temporary read-only proxy that
+   inserts a slow image to delay the load event).
+5. The user granted ADB taps for this campaign only (see Standing rules).
+
 ## Standing rules
 
 - No commit, push, or release without the user's explicit approval.
@@ -34,6 +57,8 @@
 - The user drives all phone UI interaction (taps, Stop/Start, pairing,
   settings). The agent never taps or automates the phone UI and verifies
   from the host only: `adb logcat`, `dumpsys`, daemon API, CLI.
+  Exception: on 2026-11-22 the user explicitly granted ADB taps for the
+  fix campaign (used once for Stop and once for Start, focus-checked first).
 - The daemon runs only when the user starts it manually — no autostart.
 - USB hotplug auto-connect works only for previously-paired phones.
 - License GPLv3. Project status: experimental beta; the user is currently
@@ -44,24 +69,194 @@
 
 ## Open items
 
-- Fix campaign in progress (Muse in the sandbox does the code fixes;
-  the Fedora agent builds the APK and runs device end-to-end tests
-  afterwards): security, audio, reliability, battery/UX, and minor fixes
-  from the classified flaw review. No release until its full e2e passes.
+- Fix campaign: batch A (reliability), B (audio) and C (platforms) are done
+  and verified on the phone (Session 36). Still open from the flaw review:
+  security/battery items, and the full e2e release test. No release until it
+  passes.
 - Wi-Fi audio gaps: separate issue (PC power save + packet loss). A
   10-minute baseline test was proposed; awaiting the user's call.
 - Logo: the user's own design (square = bowl of ص with the plus inside,
   U-arc attached to its left, mic capsule with the grille inside).
   Draft `assets/logo-concepts/11-sad-mic-v2.svg` delivered; verdict
   pending. The logo does not block releases.
-- FreeBSD port: plausible but untested; the user has not yet said whether
-  he means FreeBSD or why.
-- Windows: the user wants the exact same experience as Linux (browser web
-  UI, same flow). He is researching Virtual Cables himself.
+- FreeBSD: now **compiles** (`GOOS=freebsd go build ./cmd/sawt`), untested at
+  runtime because there is no BSD host.
+- Windows: the daemon now **compiles** for Windows (config lock, detach and
+  pipe writes are split by build tag), but there is no Windows audio backend
+  yet, so it cannot deliver sound. The user wants the exact same experience as
+  Linux (browser web UI, same flow) and is researching Virtual Cables himself.
 - README screenshots: still missing; they must be real captures from the
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 36 (2026-11-22) — fix campaign batch A/B/C + one live crash found
+
+The user granted phone taps via ADB for this session (supersedes the "agent
+never taps" rule for the fix campaign only) and asked to fix the repair
+packages one at a time, verify each, and fix simple cross-platform gaps
+without breaking the Linux path. All changes stay uncommitted.
+
+### Batch A — reliability
+- **Real daemon log file**: `Daemon.Log()` now mirrors every line to an
+  `io.Writer` (`SetLogOutput`, `writeLogLine`) and `cmd/sawt/main.go`
+  (`runDaemon`) opens `~/.config/sawt-plus/daemon.log` with a 4 MB rotation
+  to `daemon.log.1`, so the banner/help promise is finally true.
+  Tests: `internal/daemon/log_test.go`.
+- **Rediscovery diagnostics**: one WARN when the saved address is unreachable
+  *and* the lookup found nothing, INFO for lookup failures / no match, and a
+  throttled "retrying" line, so a stale IP is no longer silent.
+- **`TlsFrontend.acceptLoop`**: a transient `accept()` IOException no longer
+  kills the listener for good (backoff `min(1s, 50ms·n)`, log 1st/50th).
+- **`WifiServer.onError`**: routine client drops no longer set
+  `ServiceState.error`, so the UI stops showing a permanent red banner.
+- **Durable Stop**: `user_stopped` is persisted (`TokenStore.KEY_USER_STOPPED`)
+  and restored on create, so reopening the app no longer restarts the mic.
+- **`AdbServer`**: capture no longer writes on the audio thread; each client
+  gets a 48-slot queue and its own writer thread (drop-oldest), so a stalled
+  USB client cannot stall capture.
+- **`AudioCapture.stop()`**: released the monitor before `stop()`/`join()`.
+- **API hardening**: `decodeBody` caps bodies at 1 MiB; `UpdateConfig` keeps
+  the current audio settings when a partial PUT omits the `[audio]` section
+  (it used to zero gain/mute). Tests in `internal/api/server_test.go` and
+  `internal/daemon/daemon_test.go`.
+- **Web UI**: "Saved devices: 0 — no saved devices yet" was wrong while the
+  only saved device was streaming (it moves to Active). Now shows
+  `savedConnected` ("...listed under Active devices above").
+
+### Batch B — audio
+- **Pipe writer**: `writeFrame` retries a full pipe for up to 150 ms and
+  always finishes a partial frame, so frames are no longer truncated to odd
+  byte counts (which byte-shifted `s16le`).
+- Verified live: 6 s of `parecord` from `sawt-plus` → 196608 samples, 94 %
+  non-zero, peak 258, rms 35; dropped counter grew by **3** during playback
+  (vs ~2500 in the same time with no consumer).
+
+### Batch C — platforms
+- Config lock split: `internal/config/lock_unix.go` (flock) +
+  `lock_windows.go` (`LockFileEx`).
+- Detach split: `cmd/sawt/detach_unix.go` (`Setsid`) +
+  `detach_windows.go` (`DETACHED_PROCESS`, no window).
+- Pipe size split: `internal/audio/pipesize_linux.go` (`F_SETPIPE_SZ`) +
+  `pipesize_other.go` (no-op); `pipe.go` is `!windows` and `pipe_windows.go`
+  returns `ErrUnsupportedPlatform`.
+- `GOOS=windows`, `GOOS=freebsd`, `GOOS=linux GOARCH=arm64` all build.
+  **darwin still fails at link** inside `golang.org/x/net/internal/socket`
+  (`invalid reference to syscall.recvmsg`) — an upstream cross-link limit,
+  not project code; needs a darwin host to confirm.
+- Windows has no audio backend yet (FIFO/pactl path is Unix-only); the
+  VB-Cable `audio` implementation is still open.
+
+### Crash found by live testing (fixed)
+After a cold start the phone logged
+`FATAL EXCEPTION: sawt-tls-client → IllegalArgumentException: port out of
+range:-1` at `TlsFrontend.handle` (:207), once per client: every connection
+died and the daemon saw a dropped socket.
+Root cause: `WifiServer.awaitInternalPort()` returned `getPort()` as soon as
+the value was `!= 0`, and Java-WebSocket reports **-1** before binding, so the
+TLS front end was built with `targetPort = -1`. Fixed in three places:
+`awaitInternalPort` waits for `port > 0` (5 s), `startServer` treats `<= 0` as
+failure, `TlsFrontend` rejects `targetPort <= 0` and also catches
+`RuntimeException` so no worker thread can ever die with a FATAL again.
+
+### Live verification (phone WKTK6XLZTCMZAI6P, PC 192.168.79.7)
+- Tapped Stop via `adb shell input tap` (focus checked first) →
+  `ServiceRecord` count 0, clean teardown logs, **no**
+  NetworkOnMainThreadException.
+- Relaunched the app → service stayed stopped (durable Stop works).
+- Tapped Start → `1` service, mDNS `Sawt-16ba9a`, daemon reconnected to
+  `192.168.79.23:8765` on its own, `streaming`, `1 connected`, rtt 12–100 ms.
+- Rebuilt the daemon binary and restarted it → it reconnected straight to the
+  saved address (no stale-IP loop).
+- `sawt adb run` streams over USB with the new queued sink.
+- logcat after the fix: no FATAL, no ANR; `Wi-Fi client authenticated`.
+- Web UI screenshotted with a temporary read-only proxy (slow image to delay
+  the load event): live device, streaming pill, gain/level, log all render.
+- `gofmt`, `go build`, `go vet`, `go test ./...` green; `:app:assembleDebug`
+  green and installed over the release build (`-d`, debug keystore).
+- **The phone now runs a debug build**, not the published 2.1.2 APK.
+
+### Next
+- Rebuild release artifacts (`apk/`, `bin/`) only after the user approves.
+- Full end-to-end release test (fresh pairing + audio + reconnect) still owed.
+- `sawt status` still auto-starts the daemon (`main.go`) — needs a user
+  decision, left unchanged.
+- UI accessibility: the 500 ms poller means `uiautomator dump` never sees an
+  idle window ("could not get idle state"), so accessibility tools/tests
+  cannot read the screen. Worth fixing (update only changed texts).
+
+## Session 35 (2026-11-21) — full audit, live inspection, no code changes
+
+Read-only audit of Go daemon/CLI, Android app and web UI, plus a live session
+(phone `WKTK6XLZTCMZAI6P` on USB, daemon started by the agent on 127.0.0.1:8787).
+Nothing was changed on the phone (read-only `dumpsys`/`uiautomator dump`/logcat)
+and no project code was modified.
+
+Live state: the phone app was open but **RecordService was stopped** (`dumpsys
+activity services` = nothing, UI shows "Stopped", code "—"), so nothing
+listened on 8765. The saved address was `192.168.81.23:8765` while the phone is
+at `192.168.79.23` (PC `192.168.79.7`): the daemon cycled `connecting` →
+`dial tcp … i/o timeout` → `reconnecting in 16s` and never rediscovered (mDNS
+needs the phone service). `go build/vet/test/-race` all green.
+
+Findings (verified, not yet fixed):
+
+1. `d.Log()` (internal/daemon/daemon.go:283) only keeps an in-memory ring of
+   300 entries and never writes `~/.config/sawt-plus/daemon.log`; the startup
+   banner and the help text (cmd/sawt/main.go:135,851) claim otherwise. Runtime
+   errors vanish on restart and `sawt logs` cannot show anything older.
+2. Stale saved IP: `wifiLoop` rediscovery is silent (no log at all when it
+   fails) and the UI only shows the raw Go error; no hint that the phone moved
+   or that the service is stopped.
+3. `ensureDaemon` (cmd/sawt/main.go:151) auto-starts a daemon for **every**
+   command (`sawt status`, `sawt logs`), which contradicts the "no autostart"
+   standing rule.
+4. Windows does not compile: `unix.Flock` (internal/config/config.go:41,58),
+   `syscall.SysProcAttr{Setsid}` (cmd/sawt/main.go:223), plus Linux-only
+   runtime deps (`pactl`/module-pipe-source, `/proc/net/route`, `iw`,
+   `/sys/bus/usb`). FreeBSD/darwin fail only on `unix.F_SETPIPE_SZ`
+   (internal/audio/pipe.go:98) — BSD is close, Windows needs a different audio
+   backend (virtual cable).
+5. `TlsFrontend.acceptLoop` (TlsFrontend.java:148-150) returns permanently on
+   any `accept()` IOException (EMFILE/ENFILE/transient), leaving the TLS port
+   bound but dead until the service is restarted.
+6. `AdbServer` sink writes to the socket on the capture thread with no queue
+   and no timeout (AdbServer.java:111) — a stalled USB client stalls the mic
+   and every other sink, unlike the Wi-Fi path which queues 48 frames.
+7. `AudioCapture.stop()` holds the AudioCapture monitor across
+   `thread.join(1000)` (AudioCapture.java:197) while `handleReadError()` needs
+   the same monitor, so every teardown can stall the main-thread caller ~1 s.
+8. Privacy: `MainActivity.onCreate` starts the service unconditionally
+   (MainActivity.java:102) and `ServiceState.userStopped` is process-lifetime
+   only (ServiceState.java:25), so Stop is not durable — reopening the app (or
+   the daemon's `am start`) restarts the microphone.
+9. `WifiServer.onError` (WifiServer.java:392) turns any per-client socket error
+   into `ServiceState.error`, so the phone UI shows an error after a normal
+   client drop.
+10. Small: `/api/config` (api/server.go:312) decodes the whole Config with no
+    body limit, and `UpdateConfig` copies `Audio` from the body, so a partial
+    JSON PUT can zero the gain; pipe writer drops whole frames on EAGAIN
+    (internal/audio/pipe.go:139) instead of buffering (audible gaps).
+
+Next: user picks the fix batch; the phone service must be started by the user
+to verify rediscovery of the new address end-to-end.
+
+## Session 34 (2026-11-21) — GitHub sync check, no code changes
+
+- Local `main` was 1 commit behind `origin/main`; fast-forwarded to `5cd3d32`
+  (STATE.md restructure). Working tree clean, no local commits, no divergence.
+- Verified against GitHub: latest release is `v2.1.2` (workflow run success),
+  and the release asset digests match the local artifacts exactly
+  (`sawt-plus.apk` `54bbd582…`, `sawt-linux-amd64` `d56ba19d…`);
+  `sha256sum -c SHA256SUMS` OK.
+- Version consistency: `versionCode 6`, `versionName 2.1.2`,
+  `internal/version.Version = "2.1.2"`, binary prints `sawt 2.1.2`.
+- `go build ./...`, `go vet ./...`, `go test ./...` all green. No Gradle run.
+- Notes raised (not fixed): `.gitignore` still lists `/STATE.md` although the
+  file is tracked and published; stray root build binaries `audiosource` and
+  `sawt` (~26 MB, gitignored) are clutter; `assembleRelease` still needs
+  `-x lintVital*` offline.
+- Next: user's decision on the open items (fix campaign, Wi-Fi gaps, logo).
 
 ## Session 33 (2026-10-24) — implement fixes; ADB relaunch/restart race
 

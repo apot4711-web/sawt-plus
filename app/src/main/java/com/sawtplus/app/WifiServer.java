@@ -168,8 +168,11 @@ final class WifiServer extends WebSocketServer {
 
         start(); // bind the internal loopback WebSocket server first
         int internalPort = awaitInternalPort();
-        if (internalPort == 0) {
-            Log.e(TAG, "Wi-Fi server failed to bind on loopback");
+        if (internalPort <= 0) {
+            // Java-WebSocket reports -1 while the internal server is not bound
+            // yet; treating only 0 as failure created a TLS front end with an
+            // invalid target port that crashed a worker on every connection.
+            Log.e(TAG, "Wi-Fi server failed to bind on loopback (port " + internalPort + ")");
             ServiceState.error = "Wi-Fi server failed to start";
             abortStart();
             return false;
@@ -195,10 +198,12 @@ final class WifiServer extends WebSocketServer {
     }
 
     private int awaitInternalPort() {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        // getPort() returns -1 until the internal server socket is bound, and
+        // the real port afterwards. Only a positive port means "ready".
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!shuttingDown.get() && System.nanoTime() < deadline) {
             int port = getPort();
-            if (port != 0) {
+            if (port > 0) {
                 return port;
             }
             try {
@@ -387,9 +392,11 @@ final class WifiServer extends WebSocketServer {
 
     @Override
     public void onError(WebSocket conn, Exception ex) {
+        // A per-client socket error is routine (Wi-Fi roaming, a PC that went
+        // to sleep). Log it, but do not surface it in the app UI: that used to
+        // leave a permanent "error" banner after any normal client drop.
         if (!shuttingDown.get()) {
             Log.e(TAG, "WebSocket error", ex);
-            ServiceState.error = ex.getMessage() == null ? ex.toString() : ex.getMessage();
         }
         if (conn != null) {
             cleanup(conn);

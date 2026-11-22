@@ -1089,6 +1089,7 @@ const I18N = {
     activeEmpty: "لا يوجد جهاز متصل حاليًا.",
     availableEmpty: "لا توجد أجهزة غير مقترنة قريبة.",
     savedEmpty: "لا توجد أجهزة محفوظة بعد.",
+    savedConnected: "أجهزتك المحفوظة متصلة الآن وتظهر في «الأجهزة النشطة» أعلاه.",
     saved: "محفوظ",
     notPaired: "غير مقترن",
     pairNow: "اقتران",
@@ -1186,6 +1187,7 @@ const I18N = {
     activeEmpty: "No device is connected right now.",
     availableEmpty: "No unpaired devices nearby.",
     savedEmpty: "No saved devices yet.",
+    savedConnected: "Your saved devices are connected right now and are listed under Active devices above.",
     saved: "saved",
     notPaired: "not paired",
     autoConnect: "Auto-connect",
@@ -1444,13 +1446,13 @@ function groupDevices() {
   return groups;
 }
 
-function renderGroup(key, devices) {
+function renderGroup(key, devices, emptyText) {
   const list = $(key + "List");
   const count = $(key + "Count");
   if (count) count.textContent = devices.length;
   list.replaceChildren();
   if (!devices.length) {
-    list.append(el("div", "group-empty", t(key + "Empty")));
+    list.append(el("div", "group-empty", emptyText || t(key + "Empty")));
     return;
   }
   devices.forEach((dev) => list.append(deviceRow(dev)));
@@ -1566,7 +1568,12 @@ function renderDevices() {
   const groups = groupDevices();
   renderGroup("active", groups.active);
   renderGroup("available", groups.available);
-  renderGroup("saved", groups.saved);
+  // A saved device that is currently streaming is listed under Active, so the
+  // saved list can be empty while saved pairings exist. Saying "no saved
+  // devices yet" in that case is wrong and confusing.
+  renderGroup("saved", groups.saved,
+    ui.saved.length ? t("savedConnected") : "");
+
   if (ui.dialog) renderDialog();
 }
 

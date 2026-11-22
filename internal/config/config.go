@@ -14,7 +14,6 @@ import (
 	"unicode"
 
 	"github.com/BurntSushi/toml"
-	"golang.org/x/sys/unix"
 )
 
 // Config is the on-disk configuration for the sawt daemon.
@@ -38,9 +37,9 @@ func AcquireDaemonLock() (*DaemonLock, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
-	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+	if err := lockExclusive(f); err != nil {
 		_ = f.Close()
-		if errors.Is(err, unix.EWOULDBLOCK) {
+		if isLockBusy(err) {
 			return nil, ErrDaemonRunning
 		}
 		return nil, fmt.Errorf("lock %s: %w", path, err)
@@ -55,7 +54,7 @@ func (l *DaemonLock) Close() error {
 	if l == nil || l.f == nil {
 		return nil
 	}
-	_ = unix.Flock(int(l.f.Fd()), unix.LOCK_UN)
+	_ = unlock(l.f)
 	err := l.f.Close()
 	l.f = nil
 	return err

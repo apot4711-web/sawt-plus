@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -103,26 +105,8 @@ final class AdbServer extends Thread {
 
                 OutputStream out = socket.getOutputStream();
 
-                final LocalSocket connected = socket;
-                sink = new StreamHub.Sink() {
-                    @Override
-                    public boolean send(byte[] data, int length) {
-                        try {
-                            out.write(data, 0, length);
-                            return true;
-                        } catch (IOException e) {
-                            return false;
-                        }
-                    }
-
-                    @Override
-                    public void close() {
-                        try {
-                            connected.close();
-                        } catch (IOException ignored) {
-                        }
-                    }
-                };
+                AdbClient client = new AdbClient(socket, out);
+                sink = client;
 
                 hub.addSink(sink);
                 ServiceState.transport = "ADB";
@@ -255,6 +239,72 @@ final class AdbServer extends Thread {
             try {
                 socket.close();
                 Log.i(TAG, "ADB server socket closed");
+            } catch (IOException ignored) {
+            }
+        }
+    }
+
+    /**
+     * USB sink with its own writer thread and a bounded frame queue.
+     *
+     * <p>Writing to the local socket on the audio capture thread (the old
+     * behaviour) meant one stalled PC — a paused {@code sawt adb run}, a busy
+     * USB link — blocked the microphone read loop and therefore every other
+     * sink as well. The queue drops the oldest frame when the client falls
+     * behind, exactly like the Wi-Fi path, so capture never blocks.
+     */
+    private static final class AdbClient implements StreamHub.Sink {
+        private final LocalSocket socket;
+        private final OutputStream out;
+        private final ArrayBlockingQueue<byte[]> queue = new ArrayBlockingQueue<>(48);
+        private final AtomicBoolean running = new AtomicBoolean(true);
+        private final Thread writer;
+
+        AdbClient(LocalSocket socket, OutputStream out) {
+            this.socket = socket;
+            this.out = out;
+            this.writer = new Thread(this::writeLoop, "sawt-adb-client");
+            this.writer.setDaemon(true);
+            this.writer.start();
+        }
+
+        @Override
+        public boolean send(byte[] data, int length) {
+            if (!running.get()) {
+                return false;
+            }
+            byte[] frame = Arrays.copyOf(data, length);
+            if (!queue.offer(frame)) {
+                queue.poll();
+                queue.offer(frame);
+                return false;
+            }
+            return true;
+        }
+
+        private void writeLoop() {
+            while (running.get()) {
+                try {
+                    out.write(queue.take());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (IOException e) {
+                    close();
+                    return;
+                }
+            }
+        }
+
+        @Override
+        public void close() {
+            if (!running.compareAndSet(true, false)) {
+                return;
+            }
+            queue.clear();
+            writer.interrupt();
+            try {
+                socket.close();
             } catch (IOException ignored) {
             }
         }

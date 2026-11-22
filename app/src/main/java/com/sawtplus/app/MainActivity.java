@@ -90,6 +90,10 @@ public class MainActivity extends AppCompatActivity {
             DynamicColors.applyToActivityIfAvailable(this);
         }
         tokens.deviceId();
+        // Stop must survive a process restart: without this, reopening the app
+        // (or the PC daemon bringing it to the front) started the microphone
+        // again after the user had explicitly stopped it.
+        ServiceState.userStopped = tokens.userStopped();
         setContentView(R.layout.activity_main);
         bindViews();
         applyInsets();
@@ -130,6 +134,14 @@ public class MainActivity extends AppCompatActivity {
         handler.removeCallbacks(poller);
     }
 
+    /** Keeps the in-memory flag and the persisted one in sync. */
+    private void setUserStopped(boolean stopped) {
+        ServiceState.userStopped = stopped;
+        if (tokens != null) {
+            tokens.setUserStopped(stopped);
+        }
+    }
+
     // ------------------------------------------------------------------
     // Permissions
     // ------------------------------------------------------------------
@@ -156,7 +168,7 @@ public class MainActivity extends AppCompatActivity {
         }
         if (missingPermissions().isEmpty()) {
             uiError = "";
-            ServiceState.userStopped = false;
+            setUserStopped(false);
             RecordService.start(this);
         } else {
             showError(getString(R.string.permission_microphone_required));
@@ -241,10 +253,10 @@ public class MainActivity extends AppCompatActivity {
     private void setupListeners() {
         startButton.setOnClickListener(v -> {
             if (ServiceState.running) {
-                ServiceState.userStopped = true;
+                setUserStopped(true);
                 RecordService.stop(this);
             } else if (missingPermissions().isEmpty()) {
-                ServiceState.userStopped = false;
+                setUserStopped(false);
                 RecordService.start(this);
             } else {
                 ActivityCompat.requestPermissions(this,

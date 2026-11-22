@@ -308,3 +308,26 @@ func TestUnpairByName(t *testing.T) {
 		t.Fatalf("device still saved: %+v", got)
 	}
 }
+
+func TestUpdateConfigKeepsAudioWhenOmitted(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := config.Default()
+	cfg.Audio.Gain = 1.7
+	cfg.Audio.Mute = true
+	d := New(cfg)
+	defer d.Shutdown()
+
+	// A partial PUT body (only the language field) must not reset gain/mute.
+	var incoming config.Config
+	incoming.UI = cfg.UI
+	if err := d.UpdateConfig(incoming); err != nil {
+		t.Fatalf("UpdateConfig: %v", err)
+	}
+	got := d.Config()
+	if got.Audio.Gain != 1.7 || !got.Audio.Mute || got.Audio.Rate != cfg.Audio.Rate {
+		t.Fatalf("audio settings were reset by a partial update: %+v", got.Audio)
+	}
+	if got.UI != cfg.UI {
+		t.Fatalf("ui settings were reset: %+v", got.UI)
+	}
+}

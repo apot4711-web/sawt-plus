@@ -1,3 +1,5 @@
+//go:build !windows
+
 // Package audio feeds PCM frames into PipeWire/PulseAudio through a pipe
 // source module.
 package audio
@@ -95,9 +97,8 @@ func (s *Source) Start(ctx context.Context) error {
 		return fmt.Errorf("open FIFO %s: %w", s.fifo, err)
 	}
 	if s.cfg.PipeSize > 0 {
-		if _, err := unix.FcntlInt(file.Fd(), unix.F_SETPIPE_SZ, s.cfg.PipeSize); err != nil {
-			// Not fatal: the default pipe size still works, just with more latency.
-		}
+		// Not fatal: the default pipe size still works, just with more latency.
+		_ = setPipeSize(file, s.cfg.PipeSize)
 	}
 	s.file = file
 	s.closed.Store(false)
@@ -124,6 +125,12 @@ func (s *Source) writer() {
 	}
 }
 
+// fifoWriteGrace bounds how long the writer goroutine waits for the audio
+// server to drain the pipe before giving up on the rest of a frame. Waiting a
+// little keeps transient stalls (a scheduler hiccup, the server opening the
+// pipe) from producing an audible gap; giving up keeps latency bounded.
+const fifoWriteGrace = 150 * time.Millisecond
+
 func (s *Source) writeFrame(frame []byte) {
 	s.mu.Lock()
 	file := s.file
@@ -132,6 +139,7 @@ func (s *Source) writeFrame(frame []byte) {
 		return
 	}
 
+	deadline := time.Now().Add(fifoWriteGrace)
 	for len(frame) > 0 {
 		n, err := file.Write(frame)
 		if n > 0 {
@@ -142,8 +150,18 @@ func (s *Source) writeFrame(frame []byte) {
 			continue
 		}
 		if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EWOULDBLOCK) {
-			s.dropped.Add(1)
-			return
+			// The reader is behind. Finish the rest of this frame instead of
+			// truncating it: a partial s16le write would shift every following
+			// sample by one byte. Drop only when the pipe stays full.
+			if len(frame) == 0 {
+				return
+			}
+			if time.Now().After(deadline) {
+				s.dropped.Add(1)
+				return
+			}
+			time.Sleep(2 * time.Millisecond)
+			continue
 		}
 		s.dropped.Add(1)
 		return

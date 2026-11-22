@@ -132,3 +132,25 @@ func TestPublicConfigHidesTokens(t *testing.T) {
 		t.Fatal("publicConfig must not mutate the caller's copy")
 	}
 }
+
+func TestDecodeBodyRejectsOversizedRequest(t *testing.T) {
+	huge := `{"gain":1,"pad":"` + strings.Repeat("x", maxRequestBody) + `"}`
+	req := httptest.NewRequest(http.MethodPut, "http://127.0.0.1:8787/api/config", strings.NewReader(huge))
+	var out map[string]any
+	if err := decodeBody(req, &out); err == nil {
+		t.Fatal("decodeBody accepted a body larger than maxRequestBody")
+	}
+}
+
+func TestDecodeBodyAcceptsNormalRequest(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPut, "http://127.0.0.1:8787/api/gain", strings.NewReader(`{"gain":1.5}`))
+	var out struct {
+		Gain float64 `json:"gain"`
+	}
+	if err := decodeBody(req, &out); err != nil {
+		t.Fatalf("decodeBody: %v", err)
+	}
+	if out.Gain != 1.5 {
+		t.Fatalf("gain = %v, want 1.5", out.Gain)
+	}
+}

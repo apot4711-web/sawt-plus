@@ -65,6 +65,13 @@ final class TlsFrontend {
     private Thread acceptThread;
 
     TlsFrontend(SSLContext sslContext, int preferredPort, int targetPort, String internalSecret) {
+        // A non-positive target port would make every client handler throw
+        // IllegalArgumentException ("port out of range") on a worker thread,
+        // which used to crash that thread for every connection. Fail at
+        // construction instead, where startServer() can report a real error.
+        if (targetPort <= 0) {
+            throw new IllegalArgumentException("internal WebSocket port not bound: " + targetPort);
+        }
         this.sslContext = sslContext;
         this.preferredPort = preferredPort;
         this.targetPort = targetPort;
@@ -135,6 +142,7 @@ final class TlsFrontend {
     }
 
     private void acceptLoop() {
+        int consecutiveErrors = 0;
         while (running.get()) {
             SSLServerSocket server = serverSocket;
             if (server == null) {
@@ -143,11 +151,27 @@ final class TlsFrontend {
             Socket raw;
             try {
                 raw = server.accept();
+                consecutiveErrors = 0;
             } catch (IOException e) {
-                if (running.get()) {
-                    Log.w(TAG, "TLS accept failed", e);
+                if (!running.get()) {
+                    return;
                 }
-                return;
+                // A transient failure (EMFILE/ENFILE under memory pressure, a
+                // client that vanished mid-accept) must not kill the listener:
+                // the port would stay bound but never accept again until the
+                // service restarts. Back off briefly and keep accepting.
+                consecutiveErrors++;
+                if (consecutiveErrors == 1 || consecutiveErrors % 50 == 0) {
+                    Log.w(TAG, "TLS accept failed (" + consecutiveErrors
+                            + "x), retrying: " + e.getMessage());
+                }
+                try {
+                    Thread.sleep(Math.min(1000L, 50L * consecutiveErrors));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                continue;
             }
             if (pendingHandshakes.incrementAndGet() > MAX_PENDING_HANDSHAKES) {
                 pendingHandshakes.decrementAndGet();
@@ -206,6 +230,12 @@ final class TlsFrontend {
             up.start();
         } catch (IOException e) {
             Log.w(TAG, "TLS client failed: " + e.getMessage());
+            closeQuietly(raw);
+            closeQuietly(plain);
+        } catch (RuntimeException e) {
+            // Never let an unexpected runtime failure kill the worker thread
+            // with a FATAL EXCEPTION: close both sides and keep serving.
+            Log.e(TAG, "TLS client handler failed", e);
             closeQuietly(raw);
             closeQuietly(plain);
         } finally {

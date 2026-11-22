@@ -25,6 +25,7 @@ final class TokenStore {
     private static final String KEY_THEME = "theme";
     private static final String KEY_LANGUAGE = "language";
     private static final String KEY_BATTERY_ACK = "battery_ack";
+    private static final String KEY_USER_STOPPED = "user_stopped";
 
     private static final String TRANSPORT_WIFI = "wifi";
     private static final String TRANSPORT_ADB = "adb";
@@ -94,6 +95,19 @@ final class TokenStore {
 
     boolean batteryAcknowledged() {
         return prefs.getBoolean(KEY_BATTERY_ACK, false);
+    }
+
+    /**
+     * Whether the user explicitly stopped the service. Persisted so a process
+     * restart (or the PC opening the app) cannot silently restart the
+     * microphone.
+     */
+    boolean userStopped() {
+        return prefs.getBoolean(KEY_USER_STOPPED, false);
+    }
+
+    void setUserStopped(boolean stopped) {
+        prefs.edit().putBoolean(KEY_USER_STOPPED, stopped).apply();
     }
 
     void setBatteryAcknowledged(boolean acknowledged) {

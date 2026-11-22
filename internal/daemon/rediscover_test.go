@@ -161,7 +161,7 @@ func TestAdoptRediscoveredAddress(t *testing.T) {
 func TestRediscoverWithoutIdentity(t *testing.T) {
 	// No ID and no name: returns false before any network I/O.
 	d := newTestDaemon(t)
-	if d.rediscover(context.Background(), &config.DeviceEntry{Address: "192.168.1.10:8765"}) {
+	if d.rediscover(context.Background(), &config.DeviceEntry{Address: "192.168.1.10:8765"}, true) {
 		t.Fatal("entry with no ID/name must not rediscover")
 	}
 }

@@ -293,8 +293,14 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 
 type jsonBody map[string]any
 
+// maxRequestBody bounds JSON request bodies. Every mutating endpoint is local
+// and carries a few hundred bytes; the limit keeps a buggy or hostile local
+// client from making the daemon allocate an arbitrarily large buffer.
+const maxRequestBody = 1 << 20 // 1 MiB
+
 func decodeBody(r *http.Request, out any) error {
 	defer r.Body.Close()
+	r.Body = http.MaxBytesReader(nil, r.Body, maxRequestBody)
 	dec := json.NewDecoder(r.Body)
 	return dec.Decode(out)
 }

@@ -130,6 +130,11 @@ type Daemon struct {
 	bytes   atomic.Uint64
 	dropped atomic.Uint64
 	rtt     atomic.Int64
+
+	// logOut receives a copy of every Log() line so the daemon log survives a
+	// restart. Guarded by logMu; nil means "memory only".
+	logMu  sync.Mutex
+	logOut io.Writer
 }
 
 func New(cfg *config.Config) *Daemon {
@@ -288,7 +293,32 @@ func (d *Daemon) Log(level, format string, args ...any) {
 		d.logs = d.logs[len(d.logs)-300:]
 	}
 	d.mu.Unlock()
+	d.writeLogLine(entry)
 	d.broadcast(Event{Type: "log", Status: d.Status(), Log: &entry})
+}
+
+// SetLogOutput mirrors every Log() line into w (typically the daemon log
+// file). Passing nil disables the file copy. Writes happen outside the daemon
+// lock so a slow disk cannot stall the audio path.
+func (d *Daemon) SetLogOutput(w io.Writer) {
+	d.logMu.Lock()
+	d.logOut = w
+	d.logMu.Unlock()
+}
+
+func (d *Daemon) writeLogLine(entry LogEntry) {
+	d.logMu.Lock()
+	w := d.logOut
+	d.logMu.Unlock()
+	if w == nil {
+		return
+	}
+	line := fmt.Sprintf("%s %-5s %s\n", entry.Time.Format("2006-01-02 15:04:05"),
+		strings.ToUpper(entry.Level), entry.Message)
+	if _, err := io.WriteString(w, line); err != nil {
+		// A failing log file must never break streaming: drop the copy.
+		d.SetLogOutput(nil)
+	}
 }
 
 func (d *Daemon) setState(state State, err error) {
@@ -661,10 +691,17 @@ func (d *Daemon) wifiLoop(ctx context.Context, entry config.DeviceEntry) {
 		// A changed DHCP lease leaves the saved IP stale. After a few failed
 		// attempts, look the phone up again by ID/name and retry immediately.
 		if failures >= 3 {
-			if d.rediscover(ctx, &entry) {
+			if d.rediscover(ctx, &entry, failures == 3 || failures%10 == 0) {
 				failures = 0
 				backoff = time.Second
 				continue
+			}
+			if failures == 3 {
+				// Say it once: the user needs to know that Sawt+ is not
+				// reachable AND that the automatic lookup found nothing.
+				d.Log("warn", "cannot reach %s at %s and the automatic lookup found no match; "+
+					"check that the phone shows \"Start service\" as running and is on this network",
+					firstNonEmpty(entry.Name, entry.ID, "the phone"), entry.Address)
 			}
 		}
 		d.Log("info", "reconnecting in %s", backoff)
@@ -685,7 +722,7 @@ func (d *Daemon) wifiLoop(ctx context.Context, entry config.DeviceEntry) {
 // presenting the pinned TLS certificate during a tokenless handshake. A
 // spoofed mDNS entry can therefore never become the saved device, and the
 // pairing token is never transmitted to it.
-func (d *Daemon) rediscover(ctx context.Context, entry *config.DeviceEntry) bool {
+func (d *Daemon) rediscover(ctx context.Context, entry *config.DeviceEntry, logResult bool) bool {
 	if entry.ID == "" && entry.Name == "" {
 		return false
 	}
@@ -693,9 +730,20 @@ func (d *Daemon) rediscover(ctx context.Context, entry *config.DeviceEntry) bool
 	defer cancel()
 	devices, err := discovery.Browse(browseCtx, 3*time.Second)
 	if err != nil && len(devices) == 0 {
+		if logResult {
+			d.Log("info", "automatic lookup for %s failed: %v",
+				firstNonEmpty(entry.Name, entry.ID), err)
+		}
 		return false
 	}
-	return d.adoptRediscoveredAddress(browseCtx, entry, devices, d.verifyRediscoverCandidate)
+	if !d.adoptRediscoveredAddress(browseCtx, entry, devices, d.verifyRediscoverCandidate) {
+		if logResult {
+			d.Log("info", "automatic lookup: %d device(s) found, no match for %s (saved %s)",
+				len(devices), firstNonEmpty(entry.Name, entry.ID), entry.Address)
+		}
+		return false
+	}
+	return true
 }
 
 // adoptRediscoveredAddress scans mDNS devices for the saved entry (stable ID
@@ -1430,10 +1478,17 @@ func (d *Daemon) SaveConfig() error {
 // device list are intentionally preserved: the API never accepts secrets.
 func (d *Daemon) UpdateConfig(incoming config.Config) error {
 	incoming.Devices = nil
+	// A body without an audio section (partial PUT) decodes to a zero
+	// AudioConfig; Normalize would then fill in defaults and wipe the user's
+	// gain/mute. Detect that case before normalising.
+	audioOmitted := incoming.Audio == (config.AudioConfig{})
 	incoming.Normalize()
 
 	d.cfgMu.Lock()
 	defer d.cfgMu.Unlock()
+	if audioOmitted {
+		incoming.Audio = d.cfg.Audio
+	}
 	if incoming.Daemon.WebAddr != d.cfg.Daemon.WebAddr {
 		return errors.New("web_addr cannot be changed while the daemon is running; edit config.toml and restart the daemon")
 	}

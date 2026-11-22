@@ -134,11 +134,12 @@ final class AudioCapture {
         }
 
         final int readSize = frameBytes;
+        final AudioRecord active = recorder;
         thread = new Thread(() -> {
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO);
             byte[] buffer = new byte[readSize];
             while (running) {
-                int n = recorder.read(buffer, 0, buffer.length);
+                int n = active.read(buffer, 0, buffer.length);
                 if (n > 0) {
                     listener.onFrame(buffer, n);
                 } else if (n < 0) {
@@ -181,28 +182,48 @@ final class AudioCapture {
         }
     }
 
-    synchronized void stop() {
-        if (!running) {
-            return;
+    void stop() {
+        final AudioRecord record;
+        final Thread worker;
+        synchronized (this) {
+            if (!running) {
+                return;
+            }
+            running = false;
+            record = recorder;
+            worker = thread;
         }
-        running = false;
+        // Never hold the AudioCapture monitor across stop()/join(): the capture
+        // thread calls handleReadError(), which needs that monitor, and stop()
+        // runs on the main thread (StreamHub). Holding it made every teardown
+        // wait for the whole join timeout.
         try {
-            if (recorder != null) {
-                recorder.stop();
+            if (record != null) {
+                record.stop();
             }
         } catch (Exception ignored) {
         }
-        if (thread != null) {
+        if (worker != null) {
             try {
-                thread.join(1000);
+                worker.join(1000);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            thread = null;
         }
-        if (recorder != null) {
-            recorder.release();
-            recorder = null;
+        boolean release = false;
+        synchronized (this) {
+            thread = null;
+            // handleReadError() may already have released and cleared it.
+            if (recorder == record) {
+                recorder = null;
+                release = record != null;
+            }
+        }
+        if (release) {
+            try {
+                record.release();
+            } catch (Exception ignored) {
+            }
         }
     }
 }
