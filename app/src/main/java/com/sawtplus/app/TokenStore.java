@@ -33,6 +33,8 @@ final class TokenStore {
     static final String THEME_SYSTEM = "system";
     static final String THEME_LIGHT = "light";
     static final String THEME_DARK = "dark";
+    /** Follows the device night mode and uses the device's own (Material You) palette. */
+    static final String THEME_DYNAMIC = "dynamic";
 
     private final SharedPreferences prefs;
     private final SecureRandom random = new SecureRandom();
@@ -73,10 +75,11 @@ final class TokenStore {
     }
 
     String theme() {
-        String stored = prefs.getString(KEY_THEME, THEME_SYSTEM);
+        // Dark is the app's primary look: a fresh install starts dark.
+        String stored = prefs.getString(KEY_THEME, THEME_DARK);
         // The monochrome theme was removed; fall back for old installs.
         if ("mono".equals(stored)) {
-            return THEME_SYSTEM;
+            return THEME_DARK;
         }
         return stored;
     }

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">صوت+</string>
-    <string name="app_subtitle">ميكروفون أندرويد لاسلكي</string>
+    <string name="app_subtitle">هاتفك لاقط صوت لحاسوبك</string>
 
     <string name="status_ready_wifi">● جاهز عبر Wi‑Fi</string>
     <string name="status_adb">● متصل عبر ADB</string>
@@ -19,7 +19,7 @@
     <string name="pairing_valid">متبقٍ %1$d دقيقة · %2$d متصل</string>
     <string name="clients_connected">%d متصل</string>
 
-    <string name="source_info">المصدر: %1$s · الإطارات %2$d · المفقودة %3$d</string>
+    <string name="source_info">المصدر: %1$s · إطارات: %2$d · مسقطة: %3$d</string>
     <string name="source_default">48 كيلوهرتز · أحادي</string>
 
     <string name="address_unavailable">عنوان Wi‑Fi غير متاح</string>
@@ -33,12 +33,12 @@
     <string name="transport_adb">USB/ADB</string>
 
     <string name="input_level">مستوى الصوت</string>
-    <string name="mute_title">كتم الميكروفون</string>
+    <string name="mute_title">كتم لاقط الصوت</string>
     <string name="mute_subtitle">إرسال صمت مع إبقاء الاتصال</string>
 
     <string name="battery_settings">إعدادات البطارية</string>
     <string name="battery_card_title">تحسين البطارية</string>
-    <string name="battery_card_body">اضبط استخدام البطارية على «غير مقيّد» حتى يبقي النظام خدمة الميكروفون تعمل في الخلفية.</string>
+    <string name="battery_card_body">اضبط استخدام البطارية على «غير مقيّد» حتى يُبقي النظام خدمة لاقط الصوت تعمل في الخلفية.</string>
     <string name="battery_card_action">فتح إعدادات البطارية</string>
 
     <string name="open_menu">فتح القائمة</string>
@@ -55,7 +55,7 @@
     <string name="unpair_none">لا توجد أجهزة مقترنة</string>
     <string name="settings_cert_fingerprint">بصمة الشهادة</string>
     <string name="cert_fingerprint_title">بصمة شهادة TLS</string>
-    <string name="cert_fingerprint_message">يتحقق الحاسوب من هذه البصمة عند الاتصال عبر Wi-Fi. البصمة:\n\n%s</string>
+    <string name="cert_fingerprint_message">يتحقق الحاسوب من هذه البصمة عند كل اتصال عبر Wi‑Fi. البصمة:\n\n%s</string>
     <string name="device_name_hint">الاسم الذي يظهر للحاسوب</string>
     <string name="device_name_saved">تم حفظ اسم الجهاز</string>
     <string name="settings_change">تغيير</string>
@@ -65,17 +65,18 @@
     <string name="theme_system">النظام</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
+    <string name="theme_dynamic">ألوان الجهاز</string>
 
     <string name="about">حول التطبيق</string>
     <string name="about_version">الإصدار %s</string>
-    <string name="about_body">يحوّل صوت+ هاتفك إلى ميكروفون لاسلكي يبثّ الصوت الحيّ إلى الحاسوب عبر Wi‑Fi، مع USB/ADB كبديل.\n\nمبني على المشروع الأصلي مفتوح المصدر «audiosource» للمطوّر gdzx. صيغة البث: PCM 16 بت، 48 كيلوهرتز، أحادي، إطار كل 20 مللي ثانية.</string>
+    <string name="about_body">«صوت+» يجعل هاتفك لاقط صوت (ميكروفون) لحاسوبك: يبثّ الصوت الحيّ عبر Wi‑Fi أو كابل USB، وهما طريقتان متكافئتان.\n\nبرنامج حرّ مفتوح المصدر برخصة GPLv3، مبني على مشروع «audiosource» المفتوح للمطوّر gdzx، وعلى عمل Romain Vimont (مشروعا scrcpy وsndcpy).\n\nصيغة البث: PCM 16 بت، 48 كيلوهرتز، أحادي، إطار كل 20 مللي ثانية.</string>
 
     <string name="how_to_connect">كيفية الاتصال</string>
-    <string name="how_to_connect_body">١. أبقِ الهاتف على نفس شبكة Wi‑Fi مع الحاسوب.\n٢. على الحاسوب شغّل: sawt discover\n٣. اقترن باستخدام الرمز المكوّن من ٦ أرقام.\n٤. يظهر الهاتف كميكروفون نظام.\n\nلا يزال USB/ADB يعمل كبديل: sawt adb run</string>
+    <string name="how_to_connect_body">الطريقة أ — Wi‑Fi:\n١. أبقِ الهاتف والحاسوب على الشبكة نفسها.\n٢. على الحاسوب شغّل: sawt web\n٣. اختر الهاتف من صفحة الويب، وأدخل الرمز المكوّن من ٦ أرقام.\n\nالطريقة ب — كابل USB:\n١. فعّل «تصحيح USB» على الهاتف، وصِل الكابل.\n٢. على الحاسوب شغّل: sawt adb run\n\nفي الحالتين يظهر الهاتف على الحاسوب باسم sawt-plus.</string>
 
-    <string name="hint">أبقِ الخدمة تعمل في الخلفية. على Realme/Oppo اضبط استخدام البطارية على «غير مقيّد» حتى لا يوقف النظام خدمة الميكروفون.\n\nأول مرة؟ ثبّت التطبيق مرة واحدة، ثم استخدم Wi‑Fi من عميل الحاسوب (`sawt discover` أو `sawt web`).</string>
+    <string name="hint">أبقِ الخدمة تعمل في الخلفية. على Realme/Oppo اضبط استخدام البطارية على «غير مقيّد» حتى لا يوقف النظام خدمة لاقط الصوت.\n\nأول مرة؟ ثبّت التطبيق مرة واحدة، ثم استخدمه من الحاسوب (`sawt discover` أو `sawt web`).</string>
 
-    <string name="permission_microphone_required">إذن الميكروفون مطلوب لبث الصوت.</string>
+    <string name="permission_microphone_required">إذن لاقط الصوت مطلوب لبثّ الصوت.</string>
 
     <string name="notification_starting">جارٍ التشغيل…</string>
     <string name="notification_waiting">بانتظار اتصال ADB أو Wi‑Fi…</string>
@@ -83,7 +84,7 @@
     <string name="notification_wifi_status">Wi‑Fi %1$s:%2$d · %3$s</string>
     <string name="action_stop">إيقاف</string>
     <string name="channel_name">صوت+</string>
-    <string name="channel_description">بث ميكروفون أندرويد</string>
+    <string name="channel_description">بثّ لاقط صوت أندرويد</string>
 
     <plurals name="notification_clients">
         <item quantity="zero">لا عملاء</item>

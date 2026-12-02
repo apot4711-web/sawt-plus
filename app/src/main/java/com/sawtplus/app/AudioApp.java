@@ -6,9 +6,11 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 
 /**
- * Applies the user's in-app language and theme (system/light/dark)
- * before any activity is created. The selection is stored in SharedPreferences
- * so it survives process restarts and reinstalls that keep app data.
+ * Applies the user's in-app language and theme before any activity is created.
+ * The theme is one of: system (follow the device light/dark mode with the
+ * Sawt+ palette), light, dark, or dynamic (follow the device mode and use the
+ * device's own colors, i.e. Material You). The selection is stored in
+ * SharedPreferences so it survives process restarts.
  */
 public class AudioApp extends Application {
     @Override
@@ -26,6 +28,7 @@ public class AudioApp extends Application {
         if (TokenStore.THEME_DARK.equals(theme)) {
             return AppCompatDelegate.MODE_NIGHT_YES;
         }
+        // Both "system" and "dynamic" follow the device night mode.
         return AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
     }
 

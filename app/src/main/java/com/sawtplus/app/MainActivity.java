@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -55,6 +56,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView statusView;
     private TextView addressView;
     private TextView codeView;
+    /** Theme row inside the open settings sheet, refreshed on selection. */
+    private TextView themeValueView;
     private TextView clientsView;
     private TextView sourceView;
     private TextView errorView;
@@ -73,6 +76,15 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean syncingUi;
     private String uiError = "";
+    /**
+     * Set right before a language/theme change recreates the activity, so the
+     * settings sheet is shown again with the new value. Without this the sheet
+     * vanishes on the recreate and the user has to open it again to see that
+     * anything changed.
+     */
+    private static boolean reopenSettingsAfterChange;
+    /** Set while a theme change is waiting for its fallback recreate. */
+    private boolean themeRecreatePosted;
 
     private final Runnable poller = new Runnable() {
         @Override
@@ -86,7 +98,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         tokens = new TokenStore(this);
         super.onCreate(savedInstanceState);
-        if (TokenStore.THEME_SYSTEM.equals(tokens.theme())) {
+        if (TokenStore.THEME_DYNAMIC.equals(tokens.theme())) {
             DynamicColors.applyToActivityIfAvailable(this);
         }
         tokens.deviceId();
@@ -111,6 +123,10 @@ public class MainActivity extends AppCompatActivity {
                     missingPermissions().toArray(new String[0]), REQUEST_PERMISSIONS);
         }
         updateUi();
+        if (reopenSettingsAfterChange) {
+            reopenSettingsAfterChange = false;
+            handler.post(this::showSettingsSheet);
+        }
     }
 
     @Override
@@ -238,6 +254,106 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /** Recreates the activity when the locale change was not applied. */
+    private void recreateIfLocaleStale() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        Locale want = AudioApp.locales(tokens.language()).get(0);
+        if (want == null) {
+            return;
+        }
+        Locale have = getResources().getConfiguration().getLocales().get(0);
+        if (have == null || !want.getLanguage().equals(have.getLanguage())) {
+            recreate();
+        }
+    }
+
+    /**
+     * Applies a theme choice and makes sure it is visible immediately.
+     *
+     * {@link AppCompatDelegate} recreates the activity itself on most devices,
+     * but the timing is not dependable for every transition: switching from
+     * "system" to "dark" was observed doing nothing until the user picked the
+     * same value a second time. We therefore recreate ourselves as a fallback;
+     * the posted check bails out on a destroyed instance, so an activity is
+     * never recreated twice.
+     */
+    private void applyThemeSelection(String theme) {
+        String previous = tokens.theme();
+        if (theme.equals(previous)) {
+            return;
+        }
+        tokens.setTheme(theme);
+        // The sheet now stays open behind the dialog, so refresh its row right
+        // here. Waiting for a recreate would leave the old label on screen and
+        // make the change look ignored (that is exactly why system <-> dark
+        // looked broken on a device whose system mode is dark: the appearance
+        // is identical, so the label is the only feedback).
+        if (themeValueView != null) {
+            setTextIfChanged(themeValueView, themeLabel(theme));
+        }
+
+        // Keep the delegate in sync even when nothing is redrawn.
+        AppCompatDelegate.setDefaultNightMode(AudioApp.nightMode(theme));
+
+        // A recreate is needed only when something is actually redrawn:
+        // the light/dark mode changed, or the palette changed (dynamic colors
+        // apply from onCreate, so re-creating is what turns them on or off).
+        boolean paletteChange = TokenStore.THEME_DYNAMIC.equals(theme)
+                || TokenStore.THEME_DYNAMIC.equals(previous);
+        boolean modeChange = isDarkNow() != wantsDark(theme);
+        if (!paletteChange && !modeChange) {
+            return;
+        }
+
+        reopenSettingsAfterChange = true;
+        if (!themeRecreatePosted) {
+            themeRecreatePosted = true;
+            handler.postDelayed(this::recreateForTheme, 300);
+        }
+    }
+
+    /**
+     * Recreate fallback for a theme change. The delegate recreates on most
+     * devices, but its timing is not dependable for every transition; a
+     * destroyed instance bails out here, so an activity is never recreated
+     * twice and the back stack stays single.
+     */
+    private void recreateForTheme() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        recreate();
+    }
+
+    /** True when the current configuration is dark. */
+    private boolean isDarkNow() {
+        return (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** True when the stored theme resolves to dark right now. */
+    private boolean wantsDark() {
+        return wantsDark(tokens.theme());
+    }
+
+    private boolean wantsDark(String theme) {
+        if (TokenStore.THEME_DARK.equals(theme)) {
+            return true;
+        }
+        if (TokenStore.THEME_LIGHT.equals(theme)) {
+            return false;
+        }
+        return systemIsDark();
+    }
+
+    /** The device's own night mode, unaffected by the app's override. */
+    private static boolean systemIsDark() {
+        return (Resources.getSystem().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     private static void setTextIfChanged(TextView view, CharSequence text) {
         if (!view.getText().toString().contentEquals(text)) {
             view.setText(text);
@@ -357,6 +473,7 @@ public class MainActivity extends AppCompatActivity {
         TextView pairedDevicesValue = content.findViewById(R.id.pairedDevicesValueView);
         TextView certFingerprintValue = content.findViewById(R.id.certFingerprintValueView);
         languageValue.setText(languageLabel(tokens.language()));
+        themeValueView = themeValue;
         themeValue.setText(themeLabel(tokens.theme()));
         deviceNameValue.setText(tokens.deviceName());
         pairedDevicesValue.setText(String.valueOf(tokens.tokens().size()));
@@ -365,26 +482,15 @@ public class MainActivity extends AppCompatActivity {
 
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         dialog.setContentView(content);
-        content.findViewById(R.id.rowLanguage).setOnClickListener(v -> {
-            dialog.dismiss();
-            showLanguageDialog();
-        });
-        content.findViewById(R.id.rowTheme).setOnClickListener(v -> {
-            dialog.dismiss();
-            showThemeDialog();
-        });
-        content.findViewById(R.id.rowDeviceName).setOnClickListener(v -> {
-            dialog.dismiss();
-            showDeviceNameDialog();
-        });
-        content.findViewById(R.id.rowPairedDevices).setOnClickListener(v -> {
-            dialog.dismiss();
-            showUnpairDialog();
-        });
-        content.findViewById(R.id.rowCertFingerprint).setOnClickListener(v -> {
-            dialog.dismiss();
-            showCertFingerprintDialog();
-        });
+        // The picker dialogs float above this sheet instead of replacing it: the
+        // sheet used to be dismissed first, so it vanished and had to be shown
+        // again after the change, which read as a flicker. Only rows that leave
+        // the app (battery settings) close the sheet.
+        content.findViewById(R.id.rowLanguage).setOnClickListener(v -> showLanguageDialog());
+        content.findViewById(R.id.rowTheme).setOnClickListener(v -> showThemeDialog());
+        content.findViewById(R.id.rowDeviceName).setOnClickListener(v -> showDeviceNameDialog());
+        content.findViewById(R.id.rowPairedDevices).setOnClickListener(v -> showUnpairDialog());
+        content.findViewById(R.id.rowCertFingerprint).setOnClickListener(v -> showCertFingerprintDialog());
         content.findViewById(R.id.rowBattery).setOnClickListener(v -> {
             dialog.dismiss();
             openBatterySettings();
@@ -413,42 +519,41 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle(R.string.settings_language)
                 .setSingleChoiceItems(labels, checked, (d, which) -> {
                     tokens.setLanguage(values[which]);
+                    reopenSettingsAfterChange = true;
                     AppCompatDelegate.setApplicationLocales(AudioApp.locales(values[which]));
                     d.dismiss();
+                    // Some devices do not recreate for a locale change. If the
+                    // configuration still has the old locale, force it so the
+                    // new language is visible immediately.
+                    handler.postDelayed(this::recreateIfLocaleStale, 150);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }
 
     private void showThemeDialog() {
-        final String[] values = {
-                TokenStore.THEME_SYSTEM,
-                TokenStore.THEME_LIGHT,
-                TokenStore.THEME_DARK
-        };
-        int checked = 0;
-        for (int i = 0; i < values.length; i++) {
-            if (values[i].equals(tokens.theme())) {
-                checked = i;
-                break;
-            }
+        // "System" follows the device light/dark mode with the Sawt+ palette;
+        // "Device colors" additionally takes the device palette (Material You)
+        // and is offered only where the platform supports it.
+        final List<String> values = new ArrayList<>();
+        final List<String> labels = new ArrayList<>();
+        values.add(TokenStore.THEME_SYSTEM);
+        labels.add(getString(R.string.theme_system));
+        values.add(TokenStore.THEME_LIGHT);
+        labels.add(getString(R.string.theme_light));
+        values.add(TokenStore.THEME_DARK);
+        labels.add(getString(R.string.theme_dark));
+        if (DynamicColors.isDynamicColorAvailable()) {
+            values.add(TokenStore.THEME_DYNAMIC);
+            labels.add(getString(R.string.theme_dynamic));
         }
-        String[] labels = {
-                getString(R.string.theme_system),
-                getString(R.string.theme_light),
-                getString(R.string.theme_dark)
-        };
+        int checked = Math.max(0, values.indexOf(tokens.theme()));
+
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.settings_theme)
-                .setSingleChoiceItems(labels, checked, (d, which) -> {
-                    tokens.setTheme(values[which]);
-                    int mode = AudioApp.nightMode(values[which]);
-                    if (AppCompatDelegate.getDefaultNightMode() != mode) {
-                        AppCompatDelegate.setDefaultNightMode(mode);
-                    } else {
-                        recreate();
-                    }
+                .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d, which) -> {
                     d.dismiss();
+                    applyThemeSelection(values.get(which));
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -552,6 +657,9 @@ public class MainActivity extends AppCompatActivity {
         if (TokenStore.THEME_DARK.equals(theme)) {
             return getString(R.string.theme_dark);
         }
+        if (TokenStore.THEME_DYNAMIC.equals(theme)) {
+            return getString(R.string.theme_dynamic);
+        }
         return getString(R.string.theme_system);
     }
 
@@ -605,7 +713,10 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (wifi && !address.isEmpty()) {
-            setTextIfChanged(addressView, address + ":" + port);
+            // Left-to-right isolate around "IP:PORT" only (same trick as the
+            // pairing code below): the Arabic sentence keeps its RTL order and
+            // start alignment, while the address itself is not bidi-reversed.
+            setTextIfChanged(addressView, "\u2066" + address + ":" + port + "\u2069");
         } else if (!wifiPref) {
             setTextIfChanged(addressView, getText(R.string.address_adb));
         } else {
@@ -614,8 +725,11 @@ public class MainActivity extends AppCompatActivity {
 
         String code = ServiceState.pairingCode;
         if (wifi && code != null && !code.isEmpty()) {
+            // Left-to-right isolate: without it the Arabic (RTL) paragraph
+            // reorders the two number runs and "123 456" is shown as
+            // "456 123", which no longer matches what copying yields.
             String pretty = code.length() == 6
-                    ? code.substring(0, 3) + " " + code.substring(3)
+                    ? "\u2066" + code.substring(0, 3) + " " + code.substring(3) + "\u2069"
                     : code;
             setTextIfChanged(codeView, pretty);
             long left = ServiceState.pairingExpiresAt - System.currentTimeMillis();
