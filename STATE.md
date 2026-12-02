@@ -89,6 +89,41 @@
 
 ## Recent sessions
 
+## Session 45 (2026-12-02) — decisions after phase 2: transport switch, web UI list, auto-start request
+
+### Done
+- Phase 1/2 work committed and pushed: `e0258e5` (app UI fixes) and
+  `9ead989` (STATE + PLAN), `e90f167..9ead989` on `origin/main`.
+- User decisions recorded in `PLAN.md`:
+  1. **Transport switch approved** (phase 3-ب): the binary `Wi‑Fi | USB/ADB`
+     toggle leaves the main screen (Start/Stop, status chip and address stay)
+     and becomes a switch **«السماح بالاتصال عبر Wi‑Fi»** in the settings
+     sheet, with the helper line «USB/ADB يعمل دائمًا ما دامت الخدمة تعمل»
+     and a confirmation dialog when switching off during a live Wi‑Fi
+     stream. `ACTION_RELOAD` must stop restarting Wi‑Fi when the value did not
+     change. Same `transport` pref, no migration.
+  2. **Web UI wording** (phase 3-أ): the brand is localized — «صوت+» in Arabic,
+     `Sawt+` in English — in the `h1`, footer, `<title>` and
+     `autoConnectHint`; tagline «هاتفك لاقط صوت لحاسوبك» /
+     "Your phone, a microphone for your computer"; state colour by state
+     (red `error`, amber `connecting/pairing`); no list flicker; LTR isolate
+     around the device name (it renders «+Sawt» in Arabic).
+  3. **Branding/logo deferred** to a new phase 8 after 2.1.3 (the user will
+     explain what is wrong with the current mark in a later session).
+  4. **Auto-start request** added as phase 7 (after 2.1.3, opt-in, off by
+     default): start on device boot, toggled by the user from the app, the
+     web UI or the CLI. Scope (phone service vs PC daemon) still to be
+     decided; it stays an explicit, documented exception to the "no
+     autostart" rule.
+- Verified facts behind the transport answer: `AdbServer` always runs while
+  the service runs (`RecordService.java:185-186`); only the Wi‑Fi listener is
+  gated by the preference (`:193-202`), so the cable works in both modes.
+
+### Next
+- Phase 3-أ (web UI) and 3-ب (transport switch); then 2.1.3 (phase 6) on the
+  user's approval, then phases 7–8.
+- Nothing is released; `apk/` and `bin/` are still the 2.1.2 artifacts.
+
 ## Session 44 (2026-12-02) — phase 2: full end-to-end release test (PASSED)
 
 Environment: phone `192.168.155.23` (RMX3710, Wi-Fi, service started by the
