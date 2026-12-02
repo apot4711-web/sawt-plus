@@ -14,6 +14,7 @@
     <img alt="أندرويد 5.0 فأحدث" src="https://img.shields.io/badge/Android-5.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white">
     <img alt="لينكس" src="https://img.shields.io/badge/Linux-PipeWire-ffbc00?style=for-the-badge&logo=linux&logoColor=black">
     <img alt="Wi-Fi" src="https://img.shields.io/badge/transport-Wi--Fi-1d99f3?style=for-the-badge&logo=wifi&logoColor=white">
+    <img alt="USB" src="https://img.shields.io/badge/transport-USB%2FADB-3ddc84?style=for-the-badge&logo=usb&logoColor=white">
   </p>
   <p>
     <a href="#start"><b>ابدأ</b></a> ·
@@ -175,6 +176,7 @@ Meeting and recording apps
 | لا يظهر `sawt-plus` كميكروفون | تأكد أن PipeWire أو PulseAudio يعمل، ثم أعد تشغيل البرنامج |
 | رمز الاقتران مرفوض | اضغط **رمز جديد** في التطبيق، ثم أدخل الرمز الجديد |
 | الصوت متقطع | قرّب الهاتف من الراوتر، أو استخدم شبكة 5GHz إن أمكن |
+| لا يظهر الهاتف عبر USB | تحقق من `adb devices` (أو `sawt adb devices`)؛ فعّل تصحيح USB ووافق على الحاسوب من الهاتف |
 
 التفاصيل الكاملة، بما فيها أوامر التثبيت اليدوي وإعدادات الجدار الناري وUSB/ADB،
 موجودة في [دليل المستخدم المتقدّم](docs/advanced.ar.md).
@@ -207,6 +209,14 @@ Meeting and recording apps
 <summary><b>هل يمر الصوت عبر خادم أو سحابة؟</b></summary>
 <br>
 لا. ينتقل الصوت مباشرة بين الهاتف والحاسوب عبر شبكة Wi-Fi المحلية.
+</details>
+
+<details>
+<summary><b>هل أستطيع استخدام الكابل بدل Wi-Fi؟</b></summary>
+<br>
+نعم. Wi-Fi وUSB/ADB اتصالان متكافئان: بالكابل لا تحتاج شبكة مشتركة، فصِل
+الكابل وابدأ البث. اقترن بالهاتف مرة واحدة عبر Wi-Fi أولًا؛ وبعدها يتصل
+الكابل تلقائيًا.
 </details>
 
 <details>

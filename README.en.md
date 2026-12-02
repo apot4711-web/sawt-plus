@@ -4,8 +4,8 @@
   <img src="assets/banner-en.svg" alt="Sawt+ — microphone for Linux" width="100%">
   <h3>Your phone, as your computer's microphone.</h3>
   <p>
-    Sawt+ turns an Android phone into a wireless microphone for a Linux computer
-    over your local Wi-Fi network. No account, no cloud, no extra setup.
+    Sawt+ turns an Android phone into a microphone for a Linux computer, over
+    your local Wi-Fi network or a USB cable. No account, no cloud, no extra setup.
   </p>
   <p dir="ltr"><b>English</b> · <a href="README.md">العربية</a></p>
   <p dir="ltr">
@@ -14,6 +14,7 @@
     <img alt="Android 5.0+" src="https://img.shields.io/badge/Android-5.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white">
     <img alt="Linux" src="https://img.shields.io/badge/Linux-PipeWire-ffbc00?style=for-the-badge&logo=linux&logoColor=black">
     <img alt="Wi-Fi" src="https://img.shields.io/badge/transport-Wi--Fi-1d99f3?style=for-the-badge&logo=wifi&logoColor=white">
+    <img alt="USB" src="https://img.shields.io/badge/transport-USB%2FADB-3ddc84?style=for-the-badge&logo=usb&logoColor=white">
   </p>
   <p>
     <a href="#start"><b>Get started</b></a> ·
@@ -178,6 +179,7 @@ The web page is optional, runs locally on your machine, and needs no Node.js.
 | `sawt-plus` does not appear as a microphone | Make sure PipeWire or PulseAudio is running, then restart the program |
 | The pairing code is rejected | Tap **New code** in the app, then enter the new code |
 | Audio cuts out | Move the phone closer to the router, or use a 5GHz network if possible |
+| The phone does not show up over USB | Check `adb devices` (or `sawt adb devices`); enable USB debugging and approve the computer on the phone |
 
 Full details, including manual install commands, firewall settings, and USB/ADB,
 are in the [advanced guide](docs/advanced.md).
@@ -212,6 +214,14 @@ No. You only need to grant the microphone permission on first launch.
 <br>
 No. Audio travels directly between the phone and the computer over the local
 Wi-Fi network.
+</details>
+
+<details>
+<summary><b>Can I use the cable instead of Wi-Fi?</b></summary>
+<br>
+Yes. Wi-Fi and USB/ADB are two equal connections: with the cable there is no
+shared network, simply plug it in and start streaming. Pair the phone once over
+Wi-Fi first; after that the cable connects on its own.
 </details>
 
 <details>

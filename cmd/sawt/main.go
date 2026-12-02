@@ -869,7 +869,7 @@ Commands:
   disconnect, stop    Stop streaming
   gain 1.5x           Set input level (0..8, or 0%..800%)
   mute [on|off]       Mute or unmute the microphone (default: toggle)
-  adb <cmd>           ADB fallback: devices, pair, connect, disconnect, run, install
+  adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install
   version             Print the version
   help                Show this help
 
@@ -878,7 +878,7 @@ The daemon log is at ~/.config/sawt-plus/daemon.log.
 
 Environment:
   SAWT_NO_AUTOSTART         set to 1 to require an explicit daemon
-  ANDROID_SERIAL            ADB serial for the fallback path
+  ANDROID_SERIAL            ADB serial for the USB/ADB transport
 `)
 }
 

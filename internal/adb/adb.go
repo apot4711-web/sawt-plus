@@ -1,5 +1,5 @@
 // Package adb wraps the Android Debug Bridge for the USB and wireless ADB
-// fallback paths.
+// transports, which are first-class alongside Wi-Fi rather than a fallback.
 package adb
 
 import (

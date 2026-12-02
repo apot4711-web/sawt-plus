@@ -153,7 +153,7 @@ $ sawt help
 | `gain 1.5x` | Set the PC-side input level (`0`..`8`, `0%`..`800%`). |
 | `mute [on\|off]` | Mute the microphone, or toggle with no argument. |
 | `shutdown`, `quit` | Stop a daemon running in the background. |
-| `adb <cmd>` | ADB fallback: `devices`, `pair`, `connect`, `disconnect`, `run`, `install`. |
+| `adb <cmd>` | USB/ADB: `devices`, `pair`, `connect`, `disconnect`, `run`, `install`. |
 | `version` | Print the version. |
 
 Most commands start `sawt daemon` in the background (detached, log at
@@ -196,17 +196,22 @@ two controls are independent: leave one at 1.00× and adjust the other. Both are
 named "مستوى الصوت" / "Input level" in the UI to avoid the technical term
 "gain" in user-facing text.
 
-## الوضع السلكي: USB/ADB
+## Wired mode: USB/ADB
 
-- **لاسلكي**: سرعة استجابة عالية وسهولة الوصول لشبكة Wi-Fi.
-- **سلكي**: موثوقية عالية ومعرفة دقيقة بالاتصال.
+Wi-Fi and USB/ADB are two equal transports; neither is a fallback for the
+other. Pick whichever suits the moment:
 
-Wi-Fi is the intended transport, but ADB still works when both devices are on
-different networks or when Wi-Fi is unreliable.
+- **Wireless (Wi-Fi)**: no cable, and any device on the same local network can
+  reach the computer.
+- **Wired (USB/ADB)**: no shared network is needed — the cable alone carries
+  the audio, latency is steadier, and plugging the cable back in reconnects
+  automatically once the phone is paired.
 
-1. Enable USB debugging on the phone and connect the cable.
-2. Check the device: `adb devices` (or `sawt adb devices`).
-3. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with
+1. Pair with the phone once over Wi-Fi — the USB handshake reuses that pairing
+   token (pairing straight over USB is a later change).
+2. Enable USB debugging on the phone and connect the cable.
+3. Check the device: `adb devices` (or `sawt adb devices`).
+4. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with
    `sawt adb run`, or pick the device labeled `USB/ADB` in the browser device
    list.
 

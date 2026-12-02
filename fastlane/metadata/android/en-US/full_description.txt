@@ -1,11 +1,11 @@
-Sawt+ turns your Android phone into a wireless microphone for a Linux computer. The phone captures its microphone and streams 48 kHz mono PCM over the local Wi-Fi network to a small headless daemon on the PC, which exposes it as a PipeWire or PulseAudio source.
+Sawt+ turns your Android phone into a microphone for a Linux computer. The phone captures its microphone and streams 48 kHz mono PCM over the local Wi-Fi network or a USB cable to a small headless daemon on the PC, which exposes it as a PipeWire or PulseAudio source.
 
 Features:
 
-* Wi-Fi first: both devices only need to be on the same local network.
+* Two equal connections: Wi-Fi on the local network, or a USB cable.
 * Device discovery over mDNS, avahi, and an active network scan.
 * Pair once with a short code; later connections are automatic.
-* USB/ADB fallback when Wi-Fi is unavailable.
+* USB/ADB over the cable: direct connection and auto-connect on plug-in, no shared network needed.
 * Control from the terminal or from an optional local web page.
 * Input level and mute controls on the phone and on the computer.
 * Arabic and English interface with Material 3 and RTL support.
@@ -16,6 +16,6 @@ Requirements:
 
 * Android 5.0 (API 21) or newer.
 * Linux with PipeWire or PulseAudio and pactl in PATH.
-* Both devices on the same local network for Wi-Fi mode, or USB debugging for the ADB fallback.
+* Wi-Fi: both devices on the same local network. USB/ADB: USB debugging enabled and the cable connected.
 
 Sawt+ is based on the original open-source audiosource project by gdzx. It is a separate project and does not replace the original app.
