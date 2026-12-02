@@ -14,6 +14,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -445,6 +446,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupDrawer() {
         com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        allowWrappedSubtitle(toolbar);
         drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar,
                 R.string.open_menu, R.string.close_menu);
         drawerLayout.addDrawerListener(drawerToggle);
@@ -459,6 +461,41 @@ public class MainActivity extends AppCompatActivity {
             }
             return true;
         });
+    }
+
+    /**
+     * The toolbar builds its subtitle as a single-line TextView with an end
+     * ellipsis, so the English tagline ("Your phone, a microphone for your
+     * computer") was cut off on a phone-width screen. Allowing two lines shows
+     * the whole sentence; the shorter Arabic tagline still fits on one line.
+     */
+    private static void allowWrappedSubtitle(
+            com.google.android.material.appbar.MaterialToolbar toolbar) {
+        CharSequence subtitle = toolbar.getSubtitle();
+        if (TextUtils.isEmpty(subtitle)) {
+            return;
+        }
+        for (int i = 0; i < toolbar.getChildCount(); i++) {
+            View child = toolbar.getChildAt(i);
+            if (!(child instanceof TextView)) {
+                continue;
+            }
+            TextView textView = (TextView) child;
+            if (!TextUtils.equals(textView.getText(), subtitle)) {
+                continue;
+            }
+            textView.setSingleLine(false);
+            textView.setMaxLines(2);
+            textView.setEllipsize(TextUtils.TruncateAt.END);
+            // A wrapped tagline ends flush against the toolbar's bottom edge:
+            // the subtitle TextView has no bottom padding of its own. Give it a
+            // small gap; the one-line Arabic tagline gets the same breathing
+            // room, which reads better anyway.
+            int bottom = Math.round(12 * textView.getResources().getDisplayMetrics().density);
+            textView.setPaddingRelative(textView.getPaddingStart(), textView.getPaddingTop(),
+                    textView.getPaddingEnd(), bottom);
+            return;
+        }
     }
 
     // ------------------------------------------------------------------
