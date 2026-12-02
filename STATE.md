@@ -89,6 +89,107 @@
 
 ## Recent sessions
 
+## Session 44 (2026-12-02) — phase 2: full end-to-end release test (PASSED)
+
+Environment: phone `192.168.155.23` (RMX3710, Wi-Fi, service started by the
+user), PC `192.168.155.7`; daemon built from current `main`
+(`go build -o /tmp/opencode/sawt ./cmd/sawt`, still reports `2.1.2`); web UI
+driven in the in-app Chromium; user drove every phone UI action.
+
+### Done (all green)
+- **Discovery**: `sawt discover` → `Sawt+ 192.168.155.23:8765` (wifi) plus the
+  `adb:WKTK6XLZTCMZAI6P` row; the usual PC power-save warning.
+- **Stale address + rediscovery**: the saved device was `192.168.84.23:8765`.
+  The daemon timed out there, ran the automatic lookup and logged
+  `rediscovered Sawt+ at 192.168.155.23:8765` (22:18:58) — adopted with the
+  pinned TLS cert and the existing token, **no re-pairing** — then
+  `streaming from Sawt+` (22:19:06), `rtt 12–88 ms`.
+- **Audio (Wi-Fi)**: `parecord --device=sawt-plus --raw` → 6.14 s, 78.7 %
+  non-zero, peak 8591, rms 894 while the user spoke (previous silent capture:
+  66.9 % non-zero, peak 96 — a quiet room).
+- **USB/ADB**: `sawt adb run` switched the daemon to `transport: adb`,
+  `rtt 17 ms`; 720896 bytes captured (7.51 s, 88.5 % non-zero) — real audio
+  over the cable. `sawt connect Sawt+` returned to Wi-Fi cleanly.
+- **Daemon restart**: `sawt shutdown` → `./sawt daemon` → `auto-connecting`
+  and `streaming` at once, no manual step (saved address now correct).
+- **Stop (user)**: `0` ServiceRecords, `0 FATAL`, no
+  `NetworkOnMainThreadException`; daemon `error` + `connection refused` with
+  the 1/2/4/8/16 s backoff — as designed, no app-relaunch loop.
+- **Start (user)**: `streaming` at 22:22:57 (`rtt 46 ms`). Worst-case wait is
+  the backoff cap (~16 s) if Start lands right after a retry.
+- **Fresh pairing**: `sawt unpair` then `sawt pair 192.168.155.23:8765 620567`
+  (code read from the phone screen) → `paired with Sawt+` in 3 s, new token
+  saved in `config.toml`, same `cert_sha256`, `streaming` again; audio after
+  pairing 97.1 % non-zero, peak 17482, rms 2053.
+- **Web UI** (English + Arabic/RTL): live streaming pill, address, transport,
+  `48 kHz · mono · 20 ms`, frames/dropped/rtt, log list, saved-devices hint;
+  theme light↔dark changes the background (`rgb(248,250,252)` ↔
+  `rgb(11,18,32)`); gain 1.5 → `/api/status gain 1.5` → reset to 1.0; mute
+  on/off reflected in the API; "Scan network" does not disturb the stream;
+  **0 console errors**.
+- Screenshot of the phone confirms the session-43 fixes: two-line English
+  tagline with the 12dp gap, code `620 567` LTR and right-aligned.
+
+### Findings (phase 3, not fixed)
+- Arabic web UI tagline is still «ميكروفون أندرويد لاسلكي» (should become
+  «هاتفك لاقط صوت لحاسوبك», already listed in `PLAN.md`).
+- **New**: in Arabic the brand flips to «+Sawt» in the active-device row (RTL
+  bidi); it needs an LTR isolate like the Android app uses.
+- Monitor/"استماع" was not clicked: it plays live audio through the speakers
+  and its silent-failure path is the known phase-3 item.
+- Cosmetic: `sawt connect`/`adb run` print the *previous* transport's traffic
+  counters in their status snapshot.
+
+### Next
+- Phase 3 (web UI polish) and/or the 2.1.3 release decision; both need the
+  user's explicit approval.
+- Still uncommitted: `MainActivity.java`, `values/strings.xml`, `STATE.md`,
+  untracked `PLAN.md`.
+
+## Session 43 (2026-12-02) — phase 1 visual check: two English UI fixes
+
+### Done
+- Phase 1 (visual check on the phone) was run by the user: overall correct —
+  Arabic address/code order, theme and language one-tap behaviour all pass.
+  Two English-locale defects were reported:
+  1. the toolbar tagline "Your phone, a microphone for your computer" is
+     truncated (MaterialToolbar builds its subtitle as a single-line TextView
+     with an end ellipsis, so only the drawer header showed it in full);
+  2. `about_body` (English) started with a bare `Sawt+`, unlike the Arabic
+     `«صوت+»`.
+- `MainActivity.allowWrappedSubtitle()`: after inflation, find the toolbar's
+  subtitle TextView (matched against `toolbar.getSubtitle()`) and allow two
+  lines with an end ellipsis, so the English tagline fits; the shorter Arabic
+  tagline is unchanged (one line).
+- `values/strings.xml`: `about_body` now starts with `“Sawt+”`, matching the
+  curly quotes already used for `“audiosource”`.
+- Follow-up from the user's second look: the wrapped English tagline ended
+  flush against the toolbar's bottom edge, because the subtitle TextView has
+  no bottom padding. `allowWrappedSubtitle()` now also sets a 6dp bottom
+  padding on that TextView (applies to both locales; the Arabic tagline gets
+  the same small gap). The user found 6dp still tight, so it is now 12dp.
+- `:app:assembleDebug --offline` → BUILD SUCCESSFUL (31 s, then 5 s).
+
+### Blocked
+- (Resolved) `adb install -r -d` failed the first two times: the phone went
+  `offline` mid-install and stayed `offline` across `adb reconnect offline` and
+  an `adb kill-server` restart (`lsusb` still listed `22d9:2769`). After the
+  user unlocked the phone a single retry succeeded.
+
+### Verified (user, on the phone, English locale)
+- Header tagline shows in full on two lines with a 12dp gap below.
+- About starts with `“Sawt+”`.
+- Arabic address/code order, theme one-tap and language one-tap all pass.
+- Installs: `22:09:19` (wrap + quotes), `22:15:28` (12dp gap); crash buffer
+  `0 FATAL` after each. **Phase 1 is closed.**
+
+### Next
+- Phase 2: full end-to-end release test (fresh pairing + audio + Stop/Start +
+  reconnect + `sawt adb run` + web UI round) — mandatory before 2.1.3.
+- The three changed files (`MainActivity.java`, `values/strings.xml`,
+  `STATE.md`) plus untracked `PLAN.md` are **uncommitted**; no commit without
+  the user's approval.
+
 ## Session 42 (2026-12-02) — phase 0: sessions 37–41 committed and pushed
 
 ### Done
