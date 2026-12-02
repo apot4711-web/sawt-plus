@@ -27,9 +27,8 @@
   present on GitHub since the 2026-10-26 phone-UI rule update.
 
 ## Resume here (read this first in a new session)
-
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   builds green as of `main` after Session 36.
+   builds green as of `main` after Session 42.
 2. Nothing is released: artifacts in `apk/` and `bin/` are still the 2.1.2
    release. Committing/pushing was approved; a **release** (bump, CI, tag,
    new APK/binary) needs new explicit approval.
@@ -89,6 +88,296 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 42 (2026-12-02) — phase 0: sessions 37–41 committed and pushed
+
+### Done
+- The uncommitted tree that held sessions 37–41 (15 files, +510/−100) was
+  split into two logical commits and pushed to `origin/main`:
+  - `c7e9bc1` fix(app): theme/language in one tap, Arabic address intact —
+    `MainActivity.java`, `AudioApp.java`, `TokenStore.java`,
+    `values/strings.xml`, `values-ar/strings.xml`;
+  - `7126c13` docs: USB/ADB as an equal transport everywhere — `README.md`,
+    `README.en.md`, `docs/advanced.md`, `docs/advanced.ar.md`, both fastlane
+    descriptions, `cmd/sawt/main.go`, `internal/adb/adb.go`, `AGENTS.md`;
+  - `STATE.md` committed on its own.
+- Verified before committing: `go build ./...`, `go vet ./...` and
+  `go test ./...` all green; `app-debug.apk` (22:48:55) is newer than the last
+  source edit (22:48:48), so the committed app code is exactly what was built
+  and installed on the phone.
+
+### Careful
+- Nothing was released and no artifact was rebuilt: `apk/sawt-plus-2.1.2.apk`
+  and `bin/sawt-linux-amd64` are still the 2026-10-24 files, so they contain
+  neither the 2026-11-22 fixes nor any of sessions 37–41. GitHub `main` is
+  therefore ahead of the latest release.
+- The debug build signed `b3504a96…` is installed on the phone, the same
+  certificate as the published APK, so a future release APK installs over it
+  without uninstalling or re-pairing.
+
+### Next
+- Phase 1: the user checks the Arabic address/code rendering and the
+  theme/language behaviour on the phone (the build is already installed).
+- Phase 2: full end-to-end release test (fresh pairing + audio + Stop/Start +
+  reconnect), then the 2.1.3 decision.
+
+### Blocked
+- None.
+
+## Session 41 (2026-11-22) — fix-first (bidi regression) + phase 5: USB parity outside the app
+
+### Done (fix-first: the Session 40 regression)
+- `activity_main.xml`: removed `android:textDirection="ltr"` from **both**
+  `addressView` and `codeView`. Those views also render Arabic sentences
+  (`address_adb`, `address_unavailable`), which LTR direction had reordered and
+  left-aligned.
+- `MainActivity.updateUi`: the address is now wrapped in a Unicode LTR isolate
+  (`U+2066` … `U+2069`) exactly like the pairing code, so `IP:PORT` stays intact
+  inside the Arabic sentence while the paragraph keeps its RTL order and start
+  alignment. Copying is unaffected: `copyAddress()` builds the raw string from
+  `ServiceState`, not from the view text.
+- Build + install: `assembleDebug --offline` BUILD SUCCESSFUL (4 s),
+  `adb install -r -d` Success, no FATAL/ANR in logcat. **Not yet visually
+  verified** — no phone taps were made; the user tests the Arabic rendering.
+
+### Done (phase 5: USB presented as an equal transport, outside the app)
+- `cmd/sawt/main.go`: help says `adb <cmd>  USB/ADB: …` (was "ADB fallback")
+  and `ANDROID_SERIAL … ADB serial for the USB/ADB transport`. Verified by
+  running `sawt help`.
+- `docs/advanced.md`: the wired section was rewritten — it had an **Arabic**
+  heading and Arabic bullets inside the English file. Now "Wired mode:
+  USB/ADB" states Wi-Fi and USB/ADB are equal, with the four honest steps.
+- `docs/advanced.ar.md`: «## بديل USB/ADB» → «## الوضع السلكي: USB/ADB», same
+  equal-transport wording, and the `adb` row in the command table.
+- `fastlane/…/full_description.txt` (both locales): intro no longer says
+  "wireless" only, the feature bullets say "two equal connections" / «اتصالان
+  متكافئان», and the requirement line is split per transport.
+- `README.md` / `README.en.md`: added a USB/ADB transport badge next to Wi-Fi,
+  extended the intro to "Wi-Fi or a USB cable", added a troubleshooting row for
+  "phone does not show up over USB" and an FAQ entry "Can I use the cable
+  instead of Wi-Fi?".
+- `AGENTS.md`: the transport rule is now "Two equal transports, neither is a
+  fallback: Wi-Fi (`wss://`, certificate pinning) and USB/ADB", which also
+  corrects the stale `ws://`.
+- `internal/adb/adb.go`: package comment no longer calls ADB a fallback path.
+
+### Careful (kept truthful)
+- USB-first pairing does **not** exist yet: `AdbServer` still demands
+  `TOKEN <pairing-token>`, which only a Wi-Fi pairing issues. So the docs say
+  "pair once over Wi-Fi first" and the advanced guide marks pairing straight
+  over USB as a later change. Phase 8 relaxes this; **the four pairing phrases
+  must be revisited then.**
+
+### Verified
+- `go build ./...`, `go vet ./...`, `go test ./...` all green; `sawt help`
+  shows the new wording. No leftover "fallback/بديل" wording in any parity
+  target (the remaining hits are alternative install steps and the mute
+  toggle). `docs/release-notes/` untouched, as the user required.
+
+### Next
+6. ~~Test scripts~~ — cancelled.
+7. Verification pass: the user checks the Arabic address/code rendering on the
+   phone (build is already installed).
+8. USB/ADB pairing without a prior Wi-Fi pairing (trust adb UID 2000/0, keep
+   the token path as fallback) — then update the pairing wording again.
+9. About sheet (license + open source + credits), desktop shortcut and a
+   daemon icon variant.
+
+## Session 40 (2026-11-22) — phase 4: Arabic copy + USB parity in the app
+
+### Done (app strings, both locales)
+- `app_subtitle`: «هاتفك لاقط صوت لحاسوبك» / "Your phone, a microphone for your
+  computer" (was «ميكروفون أندرويد لاسلكي»).
+- «ميكروفون» replaced with «لاقط الصوت» in `mute_title`,
+  `battery_card_body`, `hint`, `permission_microphone_required` and
+  `channel_description`; kept once in `about_body` as «(ميكروفون)» so the
+  common word is still searchable.
+- `about_body` rewritten: «صوت+» between «», states "free and open source,
+  GPLv3", credits `gdzx` (audiosource) and Romain Vimont (scrcpy/sndcpy),
+  Wi‑Fi and USB as two equal connections.
+- `how_to_connect_body` is now two equal numbered methods (أ: Wi‑Fi / ب: USB)
+  instead of a Wi‑Fi flow with a USB footnote.
+- Smaller fixes: «الإطارات/المفقودة» → «إطارات/مسقطة», `Wi-Fi` → `Wi‑Fi` in
+  the fingerprint text, removed a stray «يبقي» typo.
+- Build + install: BUILD SUCCESSFUL (4 s), `adb install -r -d` Success.
+- Screenshot check (read-only, app opened with `am start`): dark theme, Arabic
+  text, no clipping; the pairing code showed «—» because reinstalling stopped
+  the service, so the LTR code order still needs the user's eyes.
+
+### Careful
+- `how_to_connect_body` now shows the USB method **without** the "pair over
+  Wi‑Fi first" prerequisite. That becomes true in phase 8; until then a
+  first-time USB connect still needs one Wi‑Fi pairing.
+- **Regression to fix first (reported by the user):** `addressView` got
+  `android:textDirection="ltr"` in phase 3, but that view also renders Arabic
+  sentences (`address_adb` «النقل عبر USB/ADB», `address_unavailable`). With
+  LTR direction those sentences are reordered (e.g. «USB/ADB عبر النقل») and
+  are aligned to the left, which looks wrong in Arabic. Same applies to
+  `codeView` alignment. Planned fix: drop both `textDirection` attributes and
+  rely only on the Unicode LTR isolates around the numeric values, so the
+  order is right *and* the alignment stays RTL/start.
+
+### Next
+5. USB parity outside the app: `README.md`/`README.en.md` steps, `docs/advanced*`,
+   fastlane descriptions, CLI help in `cmd/sawt/main.go`, `AGENTS.md`.
+
+### Fix-first (before phase 5)
+- Remove `android:textDirection="ltr"` from `addressView` and `codeView` in
+  `activity_main.xml`; wrap the address (`IP:PORT`) in `U+2066 … U+2069` in
+  `MainActivity.updateUi` exactly like the pairing code. Verify in Arabic:
+  the address line reads right-to-left as a sentence, the IP is intact, and
+  the code shows `123 456` right-aligned.
+
+## Session 39 (2026-11-22) — phase 3: pairing code renders left-to-right
+
+### Done
+- `activity_main.xml`: `android:textDirection="ltr"` on `codeView` and
+  `addressView`.
+- `MainActivity.updateUi`: the 6-digit code is wrapped in a Unicode LTR
+  isolate (`U+2066 … U+2069`), so the Arabic paragraph no longer reorders the
+  two number runs (`456 123` → `123 456`). Copying is unchanged: it still puts
+  the raw 6 digits (`ServiceState.pairingCode`) on the clipboard, as the user
+  chose.
+- Build + install: `assembleDebug` BUILD SUCCESSFUL (6 s), `adb install -r -d`
+  Success, no FATAL in logcat.
+
+### Not changed (known, accepted)
+- A picker dialog takes a fraction of a second to appear (Material dialog
+  inflation + window animation). Diagnosed, left alone: the only faster route
+  is moving language/theme into the sheet itself, which is a separate change.
+
+### Next
+4. Arabic copy: subtitle «هاتفك لاقط صوت لحاسوبك», «لاقط صوت» instead of
+   «ميكروفون», full `values-ar` review.
+
+## Session 38 (2026-11-22) — phase 1+2: theme applies and the sheet stays
+
+### Done
+- **Theme change is deterministic.** `MainActivity.showThemeDialog` now calls
+  `applyThemeSelection(theme)`: it persists the value, sets the delegate night
+  mode, and posts a single fallback `recreateIfThemeStale()` after 400 ms.
+  That check compares the live `uiMode` against the **stored theme** (and the
+  real system night mode for "system"), never against
+  `AppCompatDelegate.getDefaultNightMode()` — that field was why
+  system → dark needed a second tap. A destroyed instance bails out, so the
+  activity is never recreated twice.
+- **Default theme is dark.** `TokenStore.theme()` returns `THEME_DARK` when no
+  value is stored (fresh installs only; an explicit light/system choice is
+  kept). Legacy `mono` now maps to dark.
+- Build: `source .toolchain/env.sh && ./gradlew :app:assembleDebug --offline`
+  → BUILD SUCCESSFUL (27 s). No Go changes.
+
+### Root cause of "System does not apply" (found live)
+`adb shell cmd uimode night` → **Night mode: yes**, and the stored theme was
+`system`. Choosing "System" on a dark device is *identical* to "Dark", so the
+screen correctly did not change. Worse, after phase 2 the sheet stays open, so
+the old label was never refreshed and the tap looked completely ignored. The
+fix is therefore the label refresh below, not night-mode logic.
+
+### Done (same session, phase 2 + theme model)
+- **Settings sheet no longer disappears** when a picker opens: the row handlers
+  show the dialog *on top* of the sheet instead of dismissing it first. Only
+  the battery row still closes the sheet, because it leaves the app.
+- **The sheet row refreshes in place** (`themeValueView`): `applyThemeSelection`
+  writes the new label immediately, so system ↔ dark is visible even when the
+  appearance is identical.
+- **Recreate only when something is redrawn**: `applyThemeSelection` recreates
+  only if the light/dark mode changes or the palette changes (dynamic colors),
+  with a 300 ms unconditional fallback (`recreateForTheme`) for devices where
+  the delegate does nothing. Selecting the current theme is a no-op.
+- **Fourth theme option `dynamic` ("ألوان الجهاز" / "Device colors")**: follows
+  the device night mode and applies Material You; offered only when
+  `DynamicColors.isDynamicColorAvailable()`. `THEME_SYSTEM` now means
+  "follow device light/dark with the Sawt+ palette". Dynamic colors are applied
+  in `MainActivity.onCreate` for this theme only.
+- The "(dark)/(light)" suffix labels were rejected by the user and removed.
+  (Kept in git history only.)
+- Rebuilt and installed over the debug build (`adb install -r -d`, Success);
+  logcat has no FATAL.
+
+### Next (approved plan, in order)
+3. `codeView` + `addressView`: `textDirection=ltr` so `123 456` / `IP:PORT`
+   are not bidi-reversed in Arabic.
+4. Arabic copy: subtitle «هاتفك لاقط صوت لحاسوبك», «لاقط صوت» instead of
+   «ميكروفون», and a full `values-ar` review.
+5. USB and Wi-Fi described as two equal transports (app strings, README,
+   `docs/advanced*`, fastlane, CLI help, `AGENTS.md`).
+6. ~~Test scripts~~ — cancelled by the user (they drive UI tests).
+7. Verification pass (build + phone check when the user says so).
+8. USB/ADB without any pairing: trust the peer when adb's UID is 2000/0 and
+   keep the token path as fallback.
+9. About sheet (license + open source + credits), desktop shortcut and a
+   daemon icon variant.
+
+### Notes
+- The user reversed two earlier calls: test-script automation is cancelled,
+  and the published v2.1.2 GitHub release notes stay untouched.
+- Security model decision: the "pair over Wi-Fi first" rule for USB is the
+  thing to remove (phase 8); a stranger's PC was never a real threat model —
+  the only real risk is another app on the same phone reaching the abstract
+  socket, which the UID gate covers.
+
+## Session 37 (2026-11-22) — full live test on the phone + web UI; settings fix
+
+The user opened the phone and granted full control ("تختبر وتتحكم"), and reported
+that changing the theme or language in the app did not take effect immediately
+("لازم أرجع مره ثانية وأسوي نفس الشيء"). Everything below was driven from the
+host with `adb` and a real browser.
+
+### Fixed
+- **Settings sheet vanished after a language/theme change.** Selecting a new
+  theme or language recreated the activity, which closed the sheet, so there
+  was no visible confirmation and the user had to reopen Settings to see the
+  change. `MainActivity` now sets `reopenSettingsAfterChange` before the
+  change and re-shows the sheet from `onCreate`, with the new value.
+- **Non-deterministic apply.** Added `recreateIfLocaleStale` /
+  `recreateIfThemeStale`: 150 ms after the change, if the configuration
+  locale/uiMode still does not match the stored setting, the activity is
+  recreated explicitly. This makes one tap sufficient on any device.
+- Verified live: Arabic→English, Dark→Light and back each applied in one tap
+  and the sheet came back showing "English" / "Dark".
+
+### Tested (all passing unless noted)
+- **Transports**: app chips Wi-Fi→USB/ADB→Wi-Fi in quick succession with the
+  service staying up and the Wi-Fi listener returning on 8765; `sawt adb run`
+  streams over USB; `POST /api/connect {"target":"adb:SERIAL"}` streams over
+  ADB; switching back to Wi-Fi reconnects (`sawt connect Sawt+`), rtt 13–90 ms.
+  With the cable plugged in, Wi-Fi streaming keeps working at the same time.
+- **Reconnect**: service stop → daemon `reconnecting` with the new helpful
+  WARN → start → `streaming` again, no manual step.
+- **Web UI (Firefox, driven through WebDriver BiDi)**: language toggle
+  (en↔ar + rtl), theme toggle (dark↔light with real background change), mute,
+  gain slider (1.6 → API gain 1.6 → reset), scan network (finds the ADB
+  device plus the active Sawt+), disconnect/connect, manual connect, log list
+  (250 lines), saved-devices hint. No console errors; no layout overflow.
+- **App**: no FATAL/ANR across the whole session; durable Stop still correct.
+
+### Found, not fixed (need a decision)
+- **Manual connect ignores device names.** Typing the name shown by the scan
+  (`RMX3710`) tries DNS: `dial tcp: lookup RMX3710: no such host`. The field
+  is documented as `IP:PORT` and `adb:<serial>` works, so this is a wording /
+  prefill gap: the scan row could fill the field, or `StartStream` could
+  resolve discovered names like the CLI does.
+- **Monitor ("Listen") fails silently** when the AudioContext cannot start:
+  `toggleMonitor` awaits `ctx.resume()` and sets `ui.monitor` only afterwards,
+  so a failure leaves the button unchanged with no message. Could not verify
+  playback itself (headless browser has no audio device).
+- **ColorOS shows a "Risks detected" dialog** after installing the debug-signed
+  APK; it swallows taps until dismissed. Not a Sawt+ bug, but it explains
+  flaky-looking taps during testing and will confuse the user.
+- **Accessibility/testing**: the 500 ms poller keeps the main window from ever
+  reaching idle, so `uiautomator dump` fails there, and with stacked dialogs it
+  returns a *stale* window (which made early tap coordinates wrong). Nothing
+  user-facing, but it blocks UI automation; fix by only invalidating changed
+  views and/or slowing the poller.
+- Two "streaming" pills (header + active row) and a long sentence in the empty
+  Saved devices box: redundant but harmless.
+
+### Notes
+- The phone now runs the debug build (installed over 2.1.2 with `-d`), language
+  Arabic, theme dark, transport Wi-Fi, service running, PC gain 1.0.
+- High `dropped` counters in the daemon are expected while nothing consumes
+  the virtual source (no app is reading `sawt-plus`).
 
 ## Session 36 (2026-11-22) — fix campaign batch A/B/C + one live crash found
 
