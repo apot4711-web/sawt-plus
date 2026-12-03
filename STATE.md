@@ -132,6 +132,12 @@
   `-ldflags="-s -w"` (`SHA-256 854a4a0a…8debb039`); `SHA256SUMS` updated.
 - Installed the release APK over the debug build on the phone (versionCode 7),
   launched it, saw 0 `FATAL`, and confirmed a Wi‑Fi stream with the 2.1.3 CLI.
+- Pushed `main` (`d97e0ef`) and annotated tag `v2.1.3`. GitHub Actions run
+  `47123519546` succeeded and created
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.3> with
+  `sawt-plus.apk` (`eb2d9546…`), `sawt-linux-amd64` (`854a4a0a…`),
+  `sawt-plus-source.zip`, and `SHA256SUMS`; the asset hashes match the local
+  artifacts.
 
 ### Verified
 - `go build ./...`, `go vet ./...`, `go test ./...` green before packaging.
