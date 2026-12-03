@@ -51,7 +51,8 @@
      idle window (blocks accessibility tooling) — fix by only setting changed
      text, then re-verify the phone UI is still correct.
    - `PLAN.md` order (2026-12-03): ٣-ب (Wi‑Fi switch) is **done and released**
-     in 2.1.3; next is ٣-ج (README/Arabic terminology), before phases 4–6.
+     in 2.1.3; ٣-ج (README/Arabic terminology) is done too — next is phase ٩
+     (desktop shortcut) or phase ٤ (UI indicator), before phases 5–8.
    - phase ٩ (desktop shortcut + daemon icon) was found missing from the plan
      (it only survived as item 9 in the Session 38/40 notes) and was added on
      2026-12-03.
@@ -107,6 +108,41 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 51 (2026-12-03) — phase 3-ج: Arabic README and terminology
+
+### Done
+- `README.md`: «ميكروفون» → «لاقط الصوت» in all 10 places except one
+  deliberate definition on the first mention («لاقط صوت (ميكروفون)»), matching
+  `about_body`. Footer and hero heading now use the app tagline
+  «هاتفك، لاقط صوت لحاسوبك».
+- `assets/banner-ar.svg`: `<title>`, `<desc>` and the visible line now read
+  «Sawt+ — هاتفك لاقط صوت لحاسوبك» / «هاتفك لاقط صوت لحاسوبك»; README `alt`
+  matches. The new line is shorter than the old one, so the 26 px text still
+  fits the 1200 px banner.
+- `docs/advanced.ar.md`: the five «ميكروفون» places now say «لاقط الصوت»
+  (heading «اختيار لاقط الصوت», mute row, the background-service sentence).
+- `fastlane/metadata/android/ar/`: full and short descriptions updated.
+- `Wi-Fi` → `Wi‑Fi` (U+2011) in Arabic prose; code blocks, URLs and the ASCII
+  protocol diagram were left untouched.
+- ADB is no longer framed as secondary: the requirements table, the USB note
+  and the FAQ now present the two transports as equal and explain the
+  one-time pairing as the security gate for the ADB socket, not a hierarchy.
+  The Wi-Fi-first pairing itself is unchanged (phase ٥ would remove it).
+
+### Decisions
+- README keeps its three `<!-- IMAGE SLOT -->` placeholders: the referenced
+  `assets/media/*.png` were never added, and no fabricated screenshots are
+  allowed. They get real Arabic-UI captures later (phase ٨).
+- The ASCII diagram in README stays English (`Phone microphone`) because
+  Arabic inside a `text` code block breaks its alignment.
+
+### Verified
+- `grep` finds no stray «ميكروفون» in the Arabic files (only the definition).
+- `xml.dom.minidom` parses both banners; README anchors unchanged and
+  `docs/advanced.ar.md#حاسوب-لينكس` still resolves.
+- `git diff` touches only Arabic docs, the Arabic banner and fastlane Arabic;
+  `README.en.md` and `docs/advanced.md` are untouched.
 
 ## Session 50 (2026-12-03) — plan gap: the desktop shortcut was never a phase
 
