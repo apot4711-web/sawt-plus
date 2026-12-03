@@ -52,6 +52,9 @@
      text, then re-verify the phone UI is still correct.
    - `PLAN.md` order (2026-12-03): ٣-ب (Wi‑Fi switch) is **done and released**
      in 2.1.3; next is ٣-ج (README/Arabic terminology), before phases 4–6.
+   - phase ٩ (desktop shortcut + daemon icon) was found missing from the plan
+     (it only survived as item 9 in the Session 38/40 notes) and was added on
+     2026-12-03.
 4. Live-testing recipe that worked: `adb exec-out screencap -p` + cropping +
    the vision tool for the phone; headless Firefox for
    `http://127.0.0.1:8787` (the page is only fully populated after `/api`
@@ -104,6 +107,20 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 50 (2026-12-03) — plan gap: the desktop shortcut was never a phase
+
+### Done
+- While reviewing "what is left", found that the desktop shortcut and the
+  daemon icon variant only existed as item 9 in the Session 38/40 notes; they
+  were never carried into `PLAN.md` and did not block 2.1.3.
+- Added **phase ٩** to `PLAN.md`: `contrib/sawt-plus.desktop`, one shared SVG
+  icon, an explicit `sawt desktop install|remove`, no autostart, and an
+  outside-repo write that needs approval at execution time.
+
+### Next
+- Phase ٣-ج (Arabic README/terminology), or phase ٩ if the user prefers it
+  first.
 
 ## Session 49 (2026-12-03) — release 2.1.3 (app + binary + GitHub Release)
 
