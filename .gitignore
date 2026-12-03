@@ -27,3 +27,6 @@ web/dist/
 
 # Private session handoff
 /STATE.md
+
+# local development build (not a release artifact)
+/bin/sawt

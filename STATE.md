@@ -51,8 +51,8 @@
      idle window (blocks accessibility tooling) — fix by only setting changed
      text, then re-verify the phone UI is still correct.
    - `PLAN.md` order (2026-12-03): ٣-ب (Wi‑Fi switch) is **done and released**
-     in 2.1.3; ٣-ج (README/Arabic terminology) is done too — next is phase ٩
-     (desktop shortcut) or phase ٤ (UI indicator), before phases 5–8.
+     in 2.1.3; ٣-ج is done too, and phase ٩ (desktop shortcuts) is implemented
+     and installed. Next is phase ٤ (UI indicator), then the pending ٥/٧/٨.
    - phase ٩ (desktop shortcut + daemon icon) was found missing from the plan
      (it only survived as item 9 in the Session 38/40 notes) and was added on
      2026-12-03.
@@ -108,6 +108,54 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 52 (2026-12-03) — phase 9: desktop shortcuts (implemented, installed)
+
+### Design
+- Two entries like Syncthing: **«صوت+ — تشغيل»** runs `sawt web --no-open`
+  (starts the detached daemon, opens nothing) and **«صوت+ — الواجهة»** runs
+  `sawt web` (starts it when needed and opens the browser).
+- New package `internal/desktop` (install/remove/status) and the CLI command
+  `sawt desktop install [--desktop] | remove | status`; help text updated.
+- Icon PNGs are embedded with `go:embed`, so the downloaded single binary can
+  install them; no sibling asset files are required.
+
+### Robustness for future updates
+- The entries store the absolute real path (`EvalSymlinks`), so they work when
+  `sawt` is not in `PATH`. `desktop status` compares the installed bytes with
+  what install would write and reports `outdated` after the binary moves;
+  re-running install fixes it.
+- `TryExec` makes launchers grey the entry out instead of failing silently if
+  the binary is deleted.
+- Writes are atomic (temp file + rename) and only touch `sawt-plus*` names.
+  Remove is idempotent and deletes nothing else.
+- Icons are installed at 48/64/128/256/512 px under hicolor, so DEs without SVG
+  support still work; `--desktop` copies are 0755 and marked trusted with `gio`
+  when available; desktop/icon caches are refreshed (`update-desktop-database`,
+  `gtk-update-icon-cache`, `kbuildsycoca6/5` on KDE), all best-effort.
+- Arabic and English names/comments; no autostart.
+- `bin/sawt` is now the local build used by the shortcuts and is gitignored;
+  `bin/sawt-linux-amd64` remains the released 2.1.3 artifact.
+
+### Verified
+- `go test ./internal/desktop/` covers quoting (spaces, `%`, `"`, `$`,
+  Arabic), rendering, install/status/remove, the `--desktop` mode and the
+  moved-binary case; `go build ./...`, `go vet ./...`, `go test ./...` green.
+- Sandbox install in a temporary HOME: 4 shortcuts + 5 icons, modes correct,
+  `desktop-file-validate` clean.
+- Real install on this machine (user request): entries in
+  `~/.local/share/applications` and `~/Desktop`, icons in
+  `~/.local/share/icons/hicolor`, `sawt desktop status` all `ok`,
+  `gtk-launch sawt-plus-start` returned 0.
+
+### Note
+- The daemon was in its ADB wait loop (phone unplugged): `adb wait-for-device`
+  is killed every 2 min by design and `status` shows `error` meanwhile. Not
+  related to this phase.
+
+### Next
+- Phase ٤ (UI indicator/uiautomator), then the pending decisions (٥, ٧) and
+  phase ٨ for the final icon.
 
 ## Session 51 (2026-12-03) — phase 3-ج: Arabic README and terminology
 

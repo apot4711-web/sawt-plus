@@ -256,6 +256,7 @@ Everything technical is documented in the **[advanced guide](docs/advanced.md)**
 - Firewall and discovery settings.
 - Connecting over USB/ADB.
 - Verifying file checksums (SHA-256).
+- Desktop shortcuts (`sawt desktop`).
 - Extra troubleshooting steps.
 
 ---

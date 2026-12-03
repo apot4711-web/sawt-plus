@@ -69,6 +69,8 @@ func run(args []string) int {
 		return runMute(rest)
 	case "adb":
 		return runADB(rest)
+	case "desktop":
+		return runDesktop(rest)
 	case "build":
 		return runBuild(rest)
 	case "install":
@@ -870,6 +872,7 @@ Commands:
   gain 1.5x           Set input level (0..8, or 0%..800%)
   mute [on|off]       Mute or unmute the microphone (default: toggle)
   adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install
+  desktop [action]    Linux shortcuts: install, remove, status [--desktop]
   version             Print the version
   help                Show this help
 
