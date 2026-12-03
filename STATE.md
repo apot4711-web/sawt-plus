@@ -37,32 +37,27 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   builds green as of `main` after Session 42.
+   is green as of `main` after Session 54 (`internal/desktop` tests included).
 2. Nothing is unreleased: `apk/sawt-plus-2.1.3.apk` and
    `bin/sawt-linux-amd64` are the 2.1.3 release, tagged `v2.1.3`. Code changes
    now need a new version bump and explicit release approval again.
+   `bin/sawt` is a gitignored local build used by the desktop shortcuts.
 3. Remaining work, in the order the user cares about:
-   - full end-to-end release test: fresh pairing, audio, Stop/Start, reconnect;
-   - Windows audio backend (FIFO/pactl is Unix-only; `pipe_windows.go` returns
-     `ErrUnsupportedPlatform`) — plan in Session 35/36;
-   - darwin cross-link failure inside `golang.org/x/net` (upstream, needs a mac);
-   - `sawt status` still auto-starts the daemon — the user must decide;
-   - the app updates its UI every 500 ms, so `uiautomator dump` never sees an
-     idle window (blocks accessibility tooling) — fix by only setting changed
-     text, then re-verify the phone UI is still correct.
-   - `PLAN.md` order (2026-12-03): ٣-ب (Wi‑Fi switch) is **done and released**
-     in 2.1.3; ٣-ج is done too, and phase ٩ (desktop shortcuts) is implemented
-     and installed. Next is phase ٤ (UI indicator), then phases ١٠ (web stop
-     for the phone service) and the pending ٥/٧/٨.
-   - phase ٩ (desktop shortcut + daemon icon) was found missing from the plan
-     (it only survived as item 9 in the Session 38/40 notes) and was added on
-     2026-12-03.
-4. Live-testing recipe that worked: `adb exec-out screencap -p` + cropping +
-   the vision tool for the phone; headless Firefox for
-   `http://127.0.0.1:8787` (the page is only fully populated after `/api`
-   returns — otherwise screenshot through a temporary read-only proxy that
-   inserts a slow image to delay the load event).
-5. The user granted ADB taps for this campaign only (see Standing rules).
+   - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
+     (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
+     ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
+     5 GHz network. Recorded in Session 54.
+   - phase ٤ — `uiautomator` idle/500 ms indicator (next).
+   - phase ١٠ — "stop Sawt+ completely" from the web (phone service + daemon).
+   - pending decisions: ٥ (USB without prior pairing, security), ٧ (autostart
+     scope), ٨ (logo), and whether `sawt status` should keep auto-starting.
+   - Windows audio backend and the darwin `x/net` link failure stay out of
+     scope (Sessions 35/36).
+4. Live-testing recipe that works: the in-app browser opens
+   `http://127.0.0.1:8787/?token=…` (get it from `sawt web --no-open`) and
+   `evaluate`/screenshots drive the page; for the phone use
+   `adb exec-out screencap -p` plus the vision tool.
+5. The user granted full phone control on 2026-12-03 (see Standing rules).
 
 ## Standing rules
 
