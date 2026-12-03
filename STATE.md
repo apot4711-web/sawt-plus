@@ -124,14 +124,25 @@
   app-only today.
 
 ### Plan changes
-- New **phase ١٠**: a confirmed "stop phone service" button that sends a new
-  `stop_service` control message over the authenticated transport and runs the
-  existing `ACTION_STOP` path; the daemon must also suppress ADB auto-reconnect
-  after an intentional stop, or the "off" would not stick. The existing
-  `/api/shutdown` gets a confirmed button (stops the PC daemon). Remote start
-  is listed as an optional decision.
+- New **phase ١٠**: one confirmed "stop Sawt+ completely" button that first
+  sends a new `stop_service` message to the phone (authenticated transport,
+  runs the existing `ACTION_STOP` path), then shuts the daemon down, so the
+  page itself closes. The user explicitly does **not** want a remote-start
+  button. The daemon must suppress ADB auto-reconnect after an intentional
+  stop.
 - **Phase ٧** now says explicitly that the web/CLI autostart switches are not
-  implemented yet and are part of that phase.
+  implemented yet, and that autostart will default to **XDG autostart** so it
+  works on distributions without systemd; a user systemd unit is optional.
+- **Phase ٤** gained a real bug found while using the page: after
+  "Disconnect" the device does not return to "Available devices" until the
+  user presses "Search network". The fix is to refresh status/saved
+  immediately and run a short silent discovery after a disconnect.
+
+### Answers given
+- No systemd is required for anything that exists today: the daemon is a
+  plain process and audio depends on PipeWire/PulseAudio only.
+- The web page has no autostart switch and never calls the existing
+  `/api/shutdown`.
 
 ## Session 52 (2026-12-03) — phase 9: desktop shortcuts (implemented, installed)
 
