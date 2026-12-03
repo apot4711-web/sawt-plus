@@ -16,6 +16,6 @@ Requirements:
 
 * Android 5.0 (API 21) or newer.
 * Linux with PipeWire or PulseAudio and pactl in PATH.
-* Wi-Fi: both devices on the same local network. USB/ADB: USB debugging enabled and the cable connected.
+* Wi-Fi: both devices on the same local network. USB/ADB: pair once (the code protects the ADB socket), then enable USB debugging and connect the cable.
 
 Sawt+ is based on the original open-source audiosource project by gdzx. It is a separate project and does not replace the original app.

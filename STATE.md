@@ -130,6 +130,20 @@
   one-time pairing as the security gate for the ADB socket, not a hierarchy.
   The Wi-Fi-first pairing itself is unchanged (phase ٥ would remove it).
 
+### Follow-up (same day, user request): brand and English parity
+- The Arabic banner now shows «صوت+» only (66 px, RTL, baseline 136) instead of
+  the Latin wordmark; the tagline moved to y=204 to keep clearance. `<title>`
+  keeps both names («صوت+ (Sawt+) — …») so search and screen readers still
+  find Sawt+. Rendered with ImageMagick and checked: no clipping or overlap.
+- `assets/banner-en.svg`: title and visible line are now
+  "Your phone, a microphone for your computer" (the `app_subtitle` wording);
+  README.en `alt`, `<h3>` and footer match. Rendered and checked.
+- English now frames ADB exactly like the Arabic: network table, USB note and
+  the FAQ question/answer, `docs/advanced.md` pairing step, and the en-US
+  fastlane requirements. The word "microphone" stays in English text (correct
+  there); the protocol and the one-time pairing are unchanged.
+- Legacy `assets/banner.svg` stays untouched (unused, kept for compatibility).
+
 ### Decisions
 - README keeps its three `<!-- IMAGE SLOT -->` placeholders: the referenced
   `assets/media/*.png` were never added, and no fabricated screenshots are

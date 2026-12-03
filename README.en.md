@@ -1,8 +1,8 @@
 <a id="top"></a>
 
 <div align="center">
-  <img src="assets/banner-en.svg" alt="Sawt+ — microphone for Linux" width="100%">
-  <h3>Your phone, as your computer's microphone.</h3>
+  <img src="assets/banner-en.svg" alt="Sawt+ — your phone, a microphone for your computer" width="100%">
+  <h3>Your phone, a microphone for your computer.</h3>
   <p>
     Sawt+ turns an Android phone into a microphone for a Linux computer, over
     your local Wi-Fi network or a USB cable. No account, no cloud, no extra setup.
@@ -45,7 +45,7 @@
 | --- | --- |
 | Computer | Linux with PipeWire or PulseAudio (most modern distributions) |
 | Phone | Android 5.0 or newer |
-| Network | Both devices on the same Wi-Fi network (for wireless; USB needs Wi-Fi only for the first pairing) |
+| Network | Both devices on one Wi-Fi network for wireless; the cable needs no shared network |
 
 **Steps**
 
@@ -72,7 +72,7 @@
 > executable is all you need; no extra packages are required on the computer.
 
 > [!NOTE]
-> **About USB:** the cable needs no shared Wi-Fi network, but the first pairing must happen over Wi-Fi: pair once as described above, and afterwards auto-connect works when you plug the cable in.
+> **About USB:** the cable needs no shared network. The pairing code protects the ADB socket from other apps on the phone, so pair once as described above; after that the cable connects automatically when you plug it in.
 
 > [!IMPORTANT]
 > **If you are updating from 2.0.2 or older:** update the phone app and the computer program together — old and new versions cannot talk to each other. If pairing is rejected after the update, tap **New code** in the app and pair again, and open **Settings → Certificate fingerprint** on the phone on the first connection so the computer pins the new certificate.
@@ -217,11 +217,12 @@ Wi-Fi network.
 </details>
 
 <details>
-<summary><b>Can I use the cable instead of Wi-Fi?</b></summary>
+<summary><b>Does the cable work on its own, without Wi-Fi?</b></summary>
 <br>
-Yes. Wi-Fi and USB/ADB are two equal connections: with the cable there is no
-shared network, simply plug it in and start streaming. Pair the phone once over
-Wi-Fi first; after that the cable connects on its own.
+Yes. Wi-Fi and USB/ADB are two equal transports: with the cable there is no
+shared network — plug it in and start streaming. Pair the phone once (the code
+protects the ADB socket from other apps on the phone); after that the cable
+connects on its own.
 </details>
 
 <details>
@@ -274,6 +275,6 @@ GPLv3. See [LICENSE](LICENSE).
 ---
 
 <div align="center">
-  <p>Sawt+ — an open-source wireless microphone for Linux.</p>
+  <p>Sawt+ — an open-source wireless microphone for your computer.</p>
   <p><a href="#top">Back to top</a></p>
 </div>

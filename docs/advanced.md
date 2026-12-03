@@ -207,8 +207,9 @@ other. Pick whichever suits the moment:
   the audio, latency is steadier, and plugging the cable back in reconnects
   automatically once the phone is paired.
 
-1. Pair with the phone once over Wi-Fi — the USB handshake reuses that pairing
-   token (pairing straight over USB is a later change).
+1. Pair with the phone once — the USB handshake reuses that pairing token (the
+   code protects the ADB socket from other apps on the phone; pairing straight
+   over USB is a later change).
 2. Enable USB debugging on the phone and connect the cable.
 3. Check the device: `adb devices` (or `sawt adb devices`).
 4. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with

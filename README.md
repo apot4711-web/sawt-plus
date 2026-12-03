@@ -1,7 +1,7 @@
 <a id="top"></a>
 
 <div align="center" dir="rtl">
-  <img src="assets/banner-ar.svg" alt="صوت+ — هاتفك لاقط صوت لحاسوبك" width="100%">
+  <img src="assets/banner-ar.svg" alt="صوت+ (Sawt+) — هاتفك لاقط صوت لحاسوبك" width="100%">
   <h3>هاتفك، لاقط صوت لحاسوبك.</h3>
   <p>
     يحوّل صوت+ هاتف أندرويد إلى لاقط صوت (ميكروفون) لاسلكي أو سلكي للحاسوب لينكس، عبر شبكة Wi‑Fi المحلية أو كابل USB.
