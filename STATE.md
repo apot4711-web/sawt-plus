@@ -89,6 +89,60 @@
 
 ## Recent sessions
 
+## Session 46 (2026-12-02/03) — phase 3-أ: web UI polish (done, not committed)
+
+Scope: only ٣-أ (the user deferred ٣-ب). File: `internal/web/dist/index.html`
+(+212/−54). The page is embedded with `go:embed`, so a daemon rebuild is
+required to see it.
+
+### Done
+- Brand localized: `brand` key «صوت+» / `Sawt+` in the `h1`; `pageTitle` for
+  `<title>`; `footer` («لوحة تحكم محلية»); Arabic `autoConnectHint` now says
+  «صوت+». Tagline is «هاتفك لاقط صوت لحاسوبك» / "Your phone, a microphone for
+  your computer".
+- Active-row tag no longer repeats the header state ("streaming" pill). It now
+  names the transport (Wi-Fi / USB/ADB) and its colour follows the real state:
+  green streaming, amber connecting/pairing/discovering, red error.
+- List flicker removed: `renderGroup`/`deviceRow` are keyed
+  (`kind:id/address`) and update text in place; `row-in` now animates only a
+  genuinely new row. Presence dot pulses slowly only while streaming
+  (reduced-motion still disables it).
+- Bidi: device names use `<bdi>` (+ CSS isolate) and the dialog title uses
+  `dir="auto"`, so the name renders `Sawt+`, never `+Sawt`, in Arabic.
+- Manual connect resolves a typed device name/ID against active, saved and
+  discovered devices and sends its address; an unknown bare name shows a
+  message instead of a DNS failure. Addresses/hostnames still pass through.
+- Monitor: `ctx.resume()` is awaited in try/catch; failure shows
+  «تعذّر تشغيل الاستماع» and opens no WebSocket; the context is closed in
+  `onclose` too. Success state is set only after resume.
+- Removed the long «الأجهزة المحفوظة متصلة الآن…» sentence: the saved group is
+  simply empty while its counter shows the real number.
+- Skipped PLAN item 9 (`id, kind, name, state`): no `t("…")` call site exists
+  for them in the file.
+
+### Verified (in-app Chromium, daemon rebuilt from this tree at /tmp/opencode)
+- Arabic: `h1` «صوت+», tagline, footer, `<title>`; English: `Sawt+` and the
+  English tagline. 0 console errors in both.
+- Node identity of a row survives repeated `renderDevices()`/`renderStatus()`
+  (no list rebuild), and `row-in` is removed after the entry animation.
+- Tag colours measured: streaming `rgb(16,56,43)` / `rgb(52,211,153)`,
+  connecting `rgb(59,42,10)` / `rgb(251,191,36)`,
+  error `rgb(63,29,36)` / `rgb(254,205,211)`; tag text is the transport.
+- Manual connect: "Sawt+" → saved address; "RMX3710" → `adb:…` address;
+  unknown bare name → message, no connect call; `IP:PORT` unchanged.
+- Monitor failure (stubbed AudioContext) → status + toast, `ui.monitor.ws`
+  false.
+- `go build ./...`, `go vet ./...`, `go test ./...`,
+  `./gradlew :app:assembleDebug --offline` all green.
+
+### State / next
+- Nothing committed; tree has one modified file (`internal/web/dist/index.html`)
+  plus this STATE entry.
+- The running test daemon (`/tmp/opencode/sawt daemon`, PID changed) was
+  restarted with the new build; the phone service is stopped, so it correctly
+  shows `error` + reconnect backoff. No phone UI action was taken.
+- Phase ٣-ب (Wi-Fi switch in settings) is untouched; docs changes belong to it.
+
 ## Session 45 (2026-12-02) — decisions after phase 2: transport switch, web UI list, auto-start request
 
 ### Done
