@@ -143,8 +143,28 @@
   contains the new logic; `node --check` clean.
 - Still needs the live phone check.
 
+### Live check (browser, 2026-12-03)
+- Opened the page with the token, no console errors. Clicked the active
+  device → Disconnect: the row moved out at once, Active shows 0, the phone
+  appears under "Saved" (paired) and the ADB device under "Available".
+- The earlier "needs a second click" behaviour is gone.
+
+### Wi-Fi diagnosis (same session)
+- After the rebuild the daemon connected, stalled for ~10 s and reconnected;
+  the log shows repeated `i/o timeout` handshakes and `stream closed:
+  i/o timeout`.
+- The phone kept showing "1 connected" and its frame counter kept rising, so
+  the app was sending; the PC side is where the link stalls.
+- PC link: USB adapter `rtw88_8821au`, 2.4 GHz channel 10 (2457 MHz), signal
+  drifting -52…-64 dBm, rx bitrate 26 Mbit/s, 154 tx failures, 448 rx drops,
+  and **power save is ON** (the CLI warns about exactly this). A 5 GHz SSID
+  (`Zain_H155-383_0880`, ch 36) is visible.
+- Not caused by the 3-د changes (they only touch Disconnect, the status key and
+  the page). Next step needs the user: disable power save (sudo) and/or move
+  both devices to 5 GHz.
+
 ### Next
-- Phone check of ٣-د, then phase ٤ (UI indicator/uiautomator).
+- Fix the Wi-Fi link (power save / 5 GHz), then phase ٤ (UI indicator).
 
 ## Session 53 (2026-12-03) — plan additions: web control of the phone service
 
