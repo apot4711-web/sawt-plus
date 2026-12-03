@@ -52,7 +52,8 @@
      text, then re-verify the phone UI is still correct.
    - `PLAN.md` order (2026-12-03): ٣-ب (Wi‑Fi switch) is **done and released**
      in 2.1.3; ٣-ج is done too, and phase ٩ (desktop shortcuts) is implemented
-     and installed. Next is phase ٤ (UI indicator), then the pending ٥/٧/٨.
+     and installed. Next is phase ٤ (UI indicator), then phases ١٠ (web stop
+     for the phone service) and the pending ٥/٧/٨.
    - phase ٩ (desktop shortcut + daemon icon) was found missing from the plan
      (it only survived as item 9 in the Session 38/40 notes) and was added on
      2026-12-03.
@@ -108,6 +109,29 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 53 (2026-12-03) — plan additions: web control of the phone service
+
+### Request
+- The user wants the web page to stop the phone service and shut it down
+  completely, and believes an autostart switch already exists.
+
+### Facts checked
+- The web UI has **no** autostart switch and no shutdown control at all.
+- The daemon already exposes `POST /api/shutdown`, but the embedded page never
+  calls it.
+- Nothing lets the computer stop `RecordService` on the phone; stopping is
+  app-only today.
+
+### Plan changes
+- New **phase ١٠**: a confirmed "stop phone service" button that sends a new
+  `stop_service` control message over the authenticated transport and runs the
+  existing `ACTION_STOP` path; the daemon must also suppress ADB auto-reconnect
+  after an intentional stop, or the "off" would not stick. The existing
+  `/api/shutdown` gets a confirmed button (stops the PC daemon). Remote start
+  is listed as an optional decision.
+- **Phase ٧** now says explicitly that the web/CLI autostart switches are not
+  implemented yet and are part of that phase.
 
 ## Session 52 (2026-12-03) — phase 9: desktop shortcuts (implemented, installed)
 
