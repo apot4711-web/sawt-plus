@@ -12,6 +12,8 @@ public final class ServiceState {
     public static volatile String pairingCode = "";
     public static volatile long pairingExpiresAt;
     public static volatile int clients;
+    /** Authenticated Wi-Fi clients only; `clients` also counts ADB sinks. */
+    public static volatile int wifiClients;
     public static volatile String error = "";
     public static volatile String deviceName = "";
     public static volatile String deviceId = "";
@@ -35,6 +37,7 @@ public final class ServiceState {
         pairingCode = "";
         pairingExpiresAt = 0;
         clients = 0;
+        wifiClients = 0;
         error = "";
         source = "";
         frames = 0;

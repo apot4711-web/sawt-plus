@@ -1,3 +1,21 @@
+# Sawt+ 2.1.3 — Wi‑Fi switch, battery, and UI polish
+
+- The `Wi‑Fi | USB/ADB` toggle is replaced by an **Allow Wi‑Fi connection**
+  switch on the home screen, with a confirmation before dropping an active
+  stream. USB/ADB always works while the service runs.
+- `WIFI_MODE_FULL_HIGH_PERF` is held only while a Wi‑Fi client streams, and
+  saving the same settings no longer restarts the listener.
+- Stop is durable across app restarts; ADB frames are queued per client; the
+  TLS front end survives transient `accept()` errors; a client drop no longer
+  leaves a permanent error.
+- The daemon writes a rotated `daemon.log`; API bodies are capped at 1 MiB;
+  FIFO writes never emit a partial frame (no byte-shifted samples).
+- Windows builds are unblocked (the audio backend there is still unsupported).
+- Web UI: full Arabic (brand «صوت+»), red errors, no list flicker, in-place
+  row updates, name resolution for manual connect, monitor failure feedback.
+- App: one-tap theme/language, correct address and pairing-code order in
+  Arabic, full English tagline, consistent About text.
+
 # Sawt+ 2.1.2 — Reliability fixes
 
 - Stop Service no longer throws `NetworkOnMainThreadException`: TLS/WebSocket

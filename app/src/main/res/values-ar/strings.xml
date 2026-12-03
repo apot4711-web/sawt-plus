@@ -28,9 +28,11 @@
     <string name="action_start">تشغيل الخدمة</string>
     <string name="action_stop_service">إيقاف الخدمة</string>
 
-    <string name="transport">النقل</string>
-    <string name="transport_wifi">Wi‑Fi</string>
-    <string name="transport_adb">USB/ADB</string>
+    <string name="settings_wifi_allow">السماح بالاتصال عبر Wi‑Fi</string>
+    <string name="settings_wifi_allow_hint">USB/ADB يعمل دائمًا ما دامت الخدمة تعمل</string>
+    <string name="wifi_off_title">إيقاف Wi‑Fi؟</string>
+    <string name="wifi_off_message">سيُقطع اتصال Wi‑Fi الحالي؛ يبقى USB/ADB يعمل.</string>
+    <string name="wifi_off_confirm">إيقاف Wi‑Fi</string>
 
     <string name="input_level">مستوى الصوت</string>
     <string name="mute_title">كتم لاقط الصوت</string>

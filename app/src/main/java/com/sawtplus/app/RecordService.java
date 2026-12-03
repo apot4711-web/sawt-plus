@@ -68,6 +68,12 @@ public class RecordService extends Service {
     private AdbServer adbServer;
     private WifiServer wifiServer;
     private TokenStore tokens;
+    /**
+     * Device name the running Wi-Fi server was built with. The name is captured
+     * in the WifiServer constructor and advertised over mDNS, so a reload must
+     * restart Wi-Fi only when the name actually changed.
+     */
+    private String appliedDeviceName;
     private PowerManager.WakeLock wakeLock;
 
     static void start(Context context) {
@@ -151,7 +157,10 @@ public class RecordService extends Service {
                 ensureStarted();
 
                 if (ACTION_RELOAD.equals(action)) {
-                    stopWifi();
+                    // Reloading must be idempotent: only touch Wi-Fi when the
+                    // transport preference or the advertised device name
+                    // changed. The old implementation always stopped Wi-Fi,
+                    // dropping a healthy client even when nothing had changed.
                     applyTransportPreference();
                 } else if (ACTION_NEW_CODE.equals(action) && wifiServer != null) {
                     wifiServer.rotatePairingCode();
@@ -194,10 +203,15 @@ public class RecordService extends Service {
         if (tokens == null) {
             tokens = new TokenStore(this);
         }
-        if (tokens.transportWifi()) {
-            startWifi();
-        } else {
+        boolean wantWifi = tokens.transportWifi();
+        boolean wifiRunning = wifiServer != null;
+        boolean nameChanged = wifiRunning
+                && !tokens.deviceName().equals(appliedDeviceName);
+        if (wifiRunning && (!wantWifi || nameChanged)) {
             stopWifi();
+        }
+        if (wantWifi && wifiServer == null) {
+            startWifi();
         }
     }
 
@@ -209,6 +223,7 @@ public class RecordService extends Service {
             wifiServer = new WifiServer(this, hub, tokens, App.PORT);
             if (wifiServer.startServer()) {
                 ServiceState.error = "";
+                appliedDeviceName = tokens.deviceName();
             } else {
                 wifiServer = null;
             }
@@ -224,6 +239,7 @@ public class RecordService extends Service {
             wifiServer.stopServer();
             wifiServer = null;
         }
+        appliedDeviceName = null;
         ServiceState.wifiEnabled = false;
         ServiceState.address = "";
         ServiceState.port = 0;

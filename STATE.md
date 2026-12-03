@@ -6,14 +6,23 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.1.2, 2026-10-26)
+## Current state (Sawt+ 2.1.3, 2026-12-03)
 
-- Released: **2.1.2** (versionCode 6, versionName 2.1.2), 2026-10-26:
-  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.2>.
-  Same signing cert as 2.1.1, so it installs over 2.1.1 with no re-pair.
-  APK SHA-256 `54bbd582…597bac5c6`, Linux binary `d56ba19d…c29125084`.
-- What it is: an Android phone becomes a microphone for a Linux PC —
-  Wi-Fi (TLS, cert pinning) first, USB/ADB second. Phone server port 8765;
+- Released: **2.1.3** (versionCode 7, versionName 2.1.3), 2026-12-03:
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.3>.
+  Same signing cert as 2.1.2 (debug key), so it installs over 2.1.2 with no
+  re-pair. APK SHA-256 `eb2d9546…0849bc7` (rebuilt after review), Linux
+  binary `854a4a0a…8debb039`
+  (`sawt 2.1.3`). APK installed on the phone and streamed over Wi‑Fi.
+- 2.1.3 adds, over 2.1.2: the home-screen **Allow Wi‑Fi connection** switch
+  (with a confirmation before dropping a live stream), a Wi‑Fi high-perf lock
+  held only while a client streams, idempotent settings reloads, durable Stop,
+  per-client ADB queues, a rotated daemon log, the 1 MiB API body cap, the
+  FIFO partial-frame fix, and the full Arabic web interface. Details in
+  `docs/release-notes/v2.1.3.md`.
+- What it is: an Android phone becomes a microphone for a Linux PC over two
+  equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
+  fallback. Phone server port 8765;
   PC web UI on 127.0.0.1:8787. Protocol: WebSocket text control + binary
   `s16le` 48 kHz mono 20 ms frames; virtual mic via a PipeWire source.
 - 2.1.2 fixed, over 2.1.1: Stop Service no longer crashes (TLS close off
@@ -29,9 +38,9 @@
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
    builds green as of `main` after Session 42.
-2. Nothing is released: artifacts in `apk/` and `bin/` are still the 2.1.2
-   release. Committing/pushing was approved; a **release** (bump, CI, tag,
-   new APK/binary) needs new explicit approval.
+2. Nothing is unreleased: `apk/sawt-plus-2.1.3.apk` and
+   `bin/sawt-linux-amd64` are the 2.1.3 release, tagged `v2.1.3`. Code changes
+   now need a new version bump and explicit release approval again.
 3. Remaining work, in the order the user cares about:
    - full end-to-end release test: fresh pairing, audio, Stop/Start, reconnect;
    - Windows audio backend (FIFO/pactl is Unix-only; `pipe_windows.go` returns
@@ -41,6 +50,8 @@
    - the app updates its UI every 500 ms, so `uiautomator dump` never sees an
      idle window (blocks accessibility tooling) — fix by only setting changed
      text, then re-verify the phone UI is still correct.
+   - `PLAN.md` order (2026-12-03): ٣-ب (Wi‑Fi switch) is **done and released**
+     in 2.1.3; next is ٣-ج (README/Arabic terminology), before phases 4–6.
 4. Live-testing recipe that worked: `adb exec-out screencap -p` + cropping +
    the vision tool for the phone; headless Firefox for
    `http://127.0.0.1:8787` (the page is only fully populated after `/api`
@@ -52,12 +63,17 @@
 
 - No commit, push, or release without the user's explicit approval.
 - No release until a full end-to-end test passes (fresh pairing + audio +
-  reconnect).
+  reconnect). Exception: 2.1.3 shipped 2026-12-03 without a fresh pairing at
+  the user's request — the protocol, TLS certificate and tokens were
+  unchanged; install-over-upgrade + Wi‑Fi streaming were verified instead.
 - The user drives all phone UI interaction (taps, Stop/Start, pairing,
   settings). The agent never taps or automates the phone UI and verifies
   from the host only: `adb logcat`, `dumpsys`, daemon API, CLI.
   Exception: on 2026-11-22 the user explicitly granted ADB taps for the
   fix campaign (used once for Stop and once for Start, focus-checked first).
+  Exception: on 2026-12-03 the user granted full phone control for the
+  phase-3-ب test (switch, settings sheet, dialogs; results verified from the
+  host).
 - The daemon runs only when the user starts it manually — no autostart.
 - USB hotplug auto-connect works only for previously-paired phones.
 - License GPLv3. Project status: experimental beta; the user is currently
@@ -88,6 +104,139 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 49 (2026-12-03) — release 2.1.3 (app + binary + GitHub Release)
+
+### Decision
+- The user approved the full recommended release: bump to 2.1.3, build the
+  release APK and the Linux binary, update `apk/`, `bin/`, `SHA256SUMS` and the
+  notes, commit, tag `v2.1.3`, push, and publish with `gh`.
+- The user noted that `gh` is authenticated on this machine (account
+  `apot4711-web`), so GitHub releases can be created/checked directly instead
+  of waiting on CI.
+
+### Done
+- `app/build.gradle`: `versionCode 7`, `versionName '2.1.3'`.
+- `internal/version/version.go`: `Version = "2.1.3"` (the binary reports
+  `sawt 2.1.3`).
+- `CHANGELOG.md` + `docs/release-notes/v2.1.3.md` (English + Arabic sections):
+  Wi‑Fi switch and confirmation, per-client high-perf lock, idempotent reload,
+  durable Stop, ADB queue, log rotation, 1 MiB body cap, FIFO frame fix,
+  Windows build unblock, web UI Arabic polish, one-tap theme/language.
+- `AGENTS.md`: ready artifact is now `apk/sawt-plus-2.1.3.apk`.
+- Built `apk/sawt-plus-2.1.3.apk`: `assembleRelease -x lintVital*` (offline),
+  `zipalign -p 4`, signed with `~/.android/debug.keystore`. Signed by the same
+  certificate as 2.1.2 (`b3504a96…aa9e78`), non-debuggable, `SHA-256
+  f7257b1a…0d3b5c20`. The old 2.1.2 APK was removed from `apk/`.
+- Rebuilt `bin/sawt-linux-amd64` with `CGO_ENABLED=0`, `-trimpath`,
+  `-ldflags="-s -w"` (`SHA-256 854a4a0a…8debb039`); `SHA256SUMS` updated.
+- Installed the release APK over the debug build on the phone (versionCode 7),
+  launched it, saw 0 `FATAL`, and confirmed a Wi‑Fi stream with the 2.1.3 CLI.
+
+### Verified
+- `go build ./...`, `go vet ./...`, `go test ./...` green before packaging.
+- `:app:assembleRelease` BUILD SUCCESSFUL (53 s, lint tasks excluded because
+  the offline cache lacks the lint artifacts).
+- `apksigner verify --print-certs` → SHA-256
+  `b3504a9678cd616de0bbdc28f8a3b1c2ff617914fb8b089b39ff617738aa9e78`.
+- `aapt2 dump badging` → `versionCode='7'`, `versionName='2.1.3'`.
+- `sawt connect Sawt+` after the install → `streaming` over Wi‑Fi.
+
+### Review round (before tagging)
+- `reviewer` checked the diff; three real issues were fixed and the APK rebuilt:
+  - the confirm dialog used `ServiceState.clients`, which also counts ADB
+    sinks, so it could claim a Wi‑Fi stream would drop when only USB/ADB was
+    connected. Added `ServiceState.wifiClients` (set in
+    `WifiServer.authenticate`/`cleanup`) and the dialog now checks it.
+  - `releaseStreamingWifiLock` re-checks `clients` inside the same monitor as
+    `acquireStreamingWifiLock`, closing a TOCTOU window that could drop the
+    high-perf lock while a new client was authenticating.
+  - stale snapshot lines in `PLAN.md` (2.1.2 artifact, head commit) and the
+    "Wi‑Fi first, USB/ADB second" wording in `STATE.md` were corrected;
+    `CHANGELOG.md` grammar fixed.
+- Phone check of the fix: with only an ADB client streaming, turning the
+  switch off **did not** show the dialog, closed 8765, and the ADB stream
+  continued (`transport: adb`, 1 connected). Turning it back on reopened
+  8765; `0 FATAL`. New APK `SHA-256 eb2d9546…0849bc7` installed over 2.1.3.
+
+### Next
+- Phase ٣-ج (Arabic README/terminology). Nothing else is pending from 2.1.3.
+
+## Session 48 (2026-12-03) — phase 3-ب: Wi‑Fi switch on the home screen (implemented, not committed)
+
+### Decision
+- User reversed the 2026-12-02 plan: the control stays on the **home screen**
+  (one tap) instead of the settings sheet, and asked for the idle battery cost
+  to be addressed. Agreed: compact switch + smart Wi‑Fi lock.
+- `PLAN.md` §3-ب rewritten accordingly (home screen, lock per active client).
+
+### Done
+- `activity_main.xml`: removed `transportGroup`/`transportWifi`/`transportAdb`;
+  added the `wifiSwitch` row + helper under the address block.
+- `MainActivity`: `wifiSwitch` listener (no-op when unchanged), confirm dialog
+  only when `clients > 0`, `applyWifiPreference` / `confirmDisableWifi` /
+  `syncWifiSwitch`; `updateUi` syncs the switch from the preference.
+- `RecordService`: `ACTION_RELOAD` is now idempotent via
+  `applyTransportPreference` + `appliedDeviceName`; device-name changes still
+  restart Wi‑Fi (the name is captured inside `WifiServer`).
+- `WifiServer`: `WIFI_MODE_FULL_HIGH_PERF` is acquired when the first client
+  authenticates and released when the last leaves
+  (`acquireStreamingWifiLock` / `releaseStreamingWifiLock`); `MulticastLock`
+  stays for discovery, so an idle listener no longer keeps the radio hot.
+- `strings.xml` ar/en: `settings_wifi_allow`, `settings_wifi_allow_hint`,
+  `wifi_off_title`, `wifi_off_message`, `wifi_off_confirm`; removed the old
+  `transport*` keys.
+- `docs/advanced.md` + `docs/advanced.ar.md`: home-screen description updated.
+
+### Verified
+- `./gradlew :app:assembleDebug --offline` → BUILD SUCCESSFUL (6 s).
+- `go build ./...`, `go vet ./...`, `go test ./...` green.
+
+### Phone test (2026-12-03, user granted full control)
+- Installed the debug APK (`adb install -r -d`, 6.7 MB), `0 FATAL`.
+- **Arabic helper line fixed**: it starts with the Latin "USB/ADB", so
+  `firstStrong` made the paragraph LTR and left-aligned. Added
+  `android:textDirection="locale"` + `android:textAlignment="viewStart"` to
+  that TextView; screenshot confirms it is right-aligned and reads
+  «USB/ADB يعمل دائمًا ما دامت الخدمة تعمل». (ColorOS "Risks detected"
+  appeared once; tapped Ignore, known non-Sawt+ dialog.)
+- **Off during streaming**: the confirmation dialog appears with
+  «سيُقطع اتصال Wi‑Fi الحالي؛ يبقى USB/ADB يعمل.». Cancel left the stream
+  intact; confirm closed `8765` (host: connection refused) and the daemon
+  logged `stream closed`. `sawt adb run` still streamed over the cable.
+- **On again**: `8765` open, new code `328 807`, `sawt connect Sawt+` →
+  `streaming` over Wi‑Fi.
+- **Idempotent reload**: saving the same device name during streaming did not
+  disconnect; the daemon stayed `streaming`, 1 connected.
+- **Idle lock**: with no client, `dumpsys wifi` reported balanced
+  acquired/released high-perf and low-latency counts and no active streaming
+  lock; only the Multicaster (mDNS) remained.
+
+### Caveat
+- After a long idle period the first TLS handshake once timed out
+  (`context deadline exceeded`) and the daemon's retry recovered. If this
+  repeats in normal use, the fallback is to hold `WIFI_MODE_FULL` while the
+  listener is on and upgrade to HIGH_PERF only while a client streams.
+
+### Next
+- Phase ٣-ج (README/Arabic terminology), then a final pass and the 2.1.3
+  decision.
+
+## Session 47 (2026-12-03) — plan addition: README Arabic terminology (٣-ج)
+
+### Decision / plan
+- User asked to add «تعريب README» (Arabic terminology) to the plan. Added as
+  **phase ٣-ج** inside `PLAN.md` §3, after ٣-ب, with five tasks and five success
+  criteria (no change to English docs or command names).
+- Surveyed current state: «ميكروفون» appears 10× in `README.md`, 5× in
+  `docs/advanced.ar.md`, 3× in `assets/banner-ar.svg`, and in
+  `fastlane/metadata/android/ar/{short,full}_description.txt`. App strings
+  (`values-ar/strings.xml`) already use «لاقط الصوت» with one deliberate
+  «(ميكروفون)» in `about_body`.
+- Updated the phase-3 status line and the bottom checklist in `PLAN.md`.
+
+### Next
+- ٣-ب still comes first, then ٣-ج. Nothing else changed; no code touched.
 
 ## Session 46 (2026-12-02/03) — phase 3-أ: web UI polish (done, not committed)
 

@@ -145,39 +145,43 @@
                             android:text="@string/action_start"
                             android:textAllCaps="false" />
 
-                        <TextView
+                        <LinearLayout
+                            android:id="@+id/wifiRow"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingTop="16dp"
-                            android:text="@string/transport"
-                            android:textAppearance="?attr/textAppearanceTitleSmall" />
+                            android:layout_marginTop="16dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
 
-                        <com.google.android.material.button.MaterialButtonToggleGroup
-                            android:id="@+id/transportGroup"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            app:selectionRequired="true"
-                            app:singleSelection="true">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/transportWifi"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="@string/transport_wifi"
-                                android:textAllCaps="false" />
+                                android:orientation="vertical">
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/transportAdb"
-                                style="@style/Widget.Material3.Button.OutlinedButton"
-                                android:layout_width="0dp"
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/settings_wifi_allow"
+                                    android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/settings_wifi_allow_hint"
+                                    android:textAlignment="viewStart"
+                                    android:textAppearance="?attr/textAppearanceBodySmall"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textDirection="locale" />
+                            </LinearLayout>
+
+                            <com.google.android.material.materialswitch.MaterialSwitch
+                                android:id="@+id/wifiSwitch"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/transport_adb"
-                                android:textAllCaps="false" />
-                        </com.google.android.material.button.MaterialButtonToggleGroup>
+                                android:layout_marginStart="12dp"
+                                android:contentDescription="@string/settings_wifi_allow" />
+                        </LinearLayout>
 
                         <LinearLayout
                             android:layout_width="match_parent"

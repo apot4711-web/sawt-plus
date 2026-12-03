@@ -37,7 +37,6 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -65,7 +64,7 @@ public class MainActivity extends AppCompatActivity {
     private MaterialButton startButton;
     private MaterialButton batteryButton;
     private MaterialButton newCodeButton;
-    private MaterialButtonToggleGroup transportGroup;
+    private MaterialSwitch wifiSwitch;
     private MaterialSwitch muteSwitch;
     private Slider gainSlider;
     private TextView gainValueView;
@@ -208,7 +207,7 @@ public class MainActivity extends AppCompatActivity {
         batteryButton = findViewById(R.id.batteryButton);
         newCodeButton = findViewById(R.id.newCodeButton);
         batteryCard = findViewById(R.id.batteryCard);
-        transportGroup = findViewById(R.id.transportGroup);
+        wifiSwitch = findViewById(R.id.wifiSwitch);
         muteSwitch = findViewById(R.id.muteSwitch);
         gainSlider = findViewById(R.id.gainSlider);
         gainValueView = findViewById(R.id.gainValueView);
@@ -381,18 +380,20 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        transportGroup.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked || syncingUi) {
+        wifiSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (syncingUi || isChecked == tokens.transportWifi()) {
                 return;
             }
-            boolean wifi = checkedId == R.id.transportWifi;
-            tokens.setTransportWifi(wifi);
-            // Switching transport never starts the service on its own; only
-            // reload it if the service is already running.
-            if (ServiceState.running) {
-                RecordService.reload(this);
+            // Turning Wi-Fi off while a client is streaming drops that
+            // connection: ask first. The switch is put back on the real value
+            // (and updateUi keeps it there) until the user confirms.
+            if (!isChecked && ServiceState.running && ServiceState.wifiEnabled
+                    && ServiceState.wifiClients > 0) {
+                syncWifiSwitch();
+                confirmDisableWifi();
+                return;
             }
-            updateUi();
+            applyWifiPreference(isChecked);
         });
 
         muteSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -434,6 +435,41 @@ public class MainActivity extends AppCompatActivity {
             tokens.setGain(value);
             ServiceState.gain = value;
         });
+    }
+
+    private void applyWifiPreference(boolean wifi) {
+        tokens.setTransportWifi(wifi);
+        // Changing the switch never starts the service on its own; only reload
+        // it if the service is already running.
+        if (ServiceState.running) {
+            RecordService.reload(this);
+        }
+        updateUi();
+        syncWifiSwitch();
+    }
+
+    private void confirmDisableWifi() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.wifi_off_title)
+                .setMessage(R.string.wifi_off_message)
+                .setPositiveButton(R.string.wifi_off_confirm,
+                        (d, which) -> applyWifiPreference(false))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Aligns the switch with the stored preference without firing its listener. */
+    private void syncWifiSwitch() {
+        if (wifiSwitch == null) {
+            return;
+        }
+        boolean on = tokens.transportWifi();
+        if (wifiSwitch.isChecked() == on) {
+            return;
+        }
+        syncingUi = true;
+        wifiSwitch.setChecked(on);
+        syncingUi = false;
     }
 
     private static float clampGain(float gain) {
@@ -803,9 +839,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         syncingUi = true;
-        int transportId = wifiPref ? R.id.transportWifi : R.id.transportAdb;
-        if (transportGroup.getCheckedButtonId() != transportId) {
-            transportGroup.check(transportId);
+        if (wifiSwitch.isChecked() != wifiPref) {
+            wifiSwitch.setChecked(wifiPref);
         }
         if (muteSwitch.isChecked() != tokens.muted()) {
             muteSwitch.setChecked(tokens.muted());

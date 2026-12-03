@@ -220,8 +220,11 @@ with the original `audiosource` app.
 
 ## Android app details
 
-- The home screen shows the connection status, address, pairing code, transport
-  (Wi-Fi / USB-ADB), input level, and mute.
+- The home screen shows the connection status, address, pairing code, input
+  level, mute, and an **Allow Wi-Fi connection** switch. Turning it off closes
+  the Wi-Fi listener and the mDNS advertisement; the USB/ADB connection always
+  works while the service runs. It asks for confirmation when a Wi-Fi client is
+  streaming.
 - Tap the address to copy it; long-press the pairing code to copy that.
 - The menu (top-left) opens Settings and About. Settings uses rows that open a
   choice dialog for Language (system/English/Arabic), Theme

@@ -28,9 +28,11 @@
     <string name="action_start">Start service</string>
     <string name="action_stop_service">Stop service</string>
 
-    <string name="transport">Transport</string>
-    <string name="transport_wifi">Wi‑Fi</string>
-    <string name="transport_adb">USB/ADB</string>
+    <string name="settings_wifi_allow">Allow Wi‑Fi connection</string>
+    <string name="settings_wifi_allow_hint">USB/ADB always works while the service is running</string>
+    <string name="wifi_off_title">Turn off Wi‑Fi?</string>
+    <string name="wifi_off_message">The current Wi‑Fi connection will be dropped; USB/ADB keeps working.</string>
+    <string name="wifi_off_confirm">Turn off Wi‑Fi</string>
 
     <string name="input_level">Input level</string>
     <string name="mute_title">Mute microphone</string>

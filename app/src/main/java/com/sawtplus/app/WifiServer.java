@@ -432,8 +432,10 @@ final class WifiServer extends WebSocketServer {
         // the handshake with "unexpected handshake message stats".
         sendReady(conn, clients.size() + 1);
         clients.put(conn, client);
+        acquireStreamingWifiLock();
         hub.addSink(client);
         ServiceState.clients = clients.size();
+        ServiceState.wifiClients = clients.size();
         ServiceState.transport = "Wi-Fi";
         ServiceState.error = "";
         Log.i(TAG, "Wi-Fi client authenticated");
@@ -446,7 +448,9 @@ final class WifiServer extends WebSocketServer {
             hub.removeSink(client);
         }
         ServiceState.clients = clients.size();
+        ServiceState.wifiClients = clients.size();
         if (clients.isEmpty()) {
+            releaseStreamingWifiLock();
             ServiceState.transport = ServiceState.wifiEnabled ? "Wi-Fi" : "idle";
         }
     }
@@ -780,9 +784,42 @@ final class WifiServer extends WebSocketServer {
             multicastLock.acquire();
             wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "sawtplus");
             wifiLock.setReferenceCounted(false);
-            wifiLock.acquire();
+            // The high-performance lock is not taken here: it is only needed
+            // while a client is actually streaming. Holding it while the
+            // listener is idle keeps the Wi-Fi radio hot for nothing (most
+            // visible when the cable is in use), so it is acquired per active
+            // client in authenticate() and released in cleanup().
         } catch (Exception e) {
             Log.w(TAG, "Wi-Fi locks", e);
+        }
+    }
+
+    /**
+     * Keeps Wi-Fi at high performance while at least one client streams.
+     * Without the lock the radio may enter power save mid-stream.
+     */
+    private synchronized void acquireStreamingWifiLock() {
+        try {
+            if (wifiLock != null && !wifiLock.isHeld()) {
+                wifiLock.acquire();
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Wi-Fi streaming lock", e);
+        }
+    }
+
+    private synchronized void releaseStreamingWifiLock() {
+        // A client may have authenticated since cleanup() removed the last
+        // one; acquiring the lock is synchronized on the same monitor, so
+        // re-checking here cannot race with it.
+        if (!clients.isEmpty()) {
+            return;
+        }
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Exception ignored) {
         }
     }
 
