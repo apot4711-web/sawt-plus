@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
-  <title>Sawt+ - Wireless and Wired Microphone</title>
+  <title>Sawt+ — Your phone, a microphone for your computer</title>
   <script>
     try {
       if (localStorage.getItem("sawtplus-theme") === "light") {
@@ -378,10 +378,13 @@
       text-align: start;
       cursor: pointer;
       overflow: hidden;
-      animation: row-in 220ms var(--ease) both;
       transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease),
         transform var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
     }
+    /* Entry animation only for a row that is actually new. Reused rows are
+       updated in place, so a poll or a state change cannot make the list
+       flicker. */
+    .device.row-in { animation: row-in 220ms var(--ease) both; }
     .device::after {
       content: "";
       position: absolute;
@@ -424,13 +427,17 @@
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent);
     }
     .device-main { flex: 1; min-width: 0; display: block; }
-    .device-main b {
+    .device-main b,
+    .device-main bdi {
       display: block;
       font-size: 16px;
       font-weight: 600;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      /* Isolate the name so an English brand such as "Sawt+" keeps its order
+         inside an Arabic (RTL) row instead of rendering as "+Sawt". */
+      unicode-bidi: isolate;
     }
     .device-main small {
       display: block;
@@ -467,6 +474,20 @@
     .tag.saved { background: var(--secondary-container); color: var(--on-secondary-container); }
     .tag.available { background: var(--warn-container); color: var(--warn); }
     .tag.adb { background: var(--primary-container); color: var(--on-primary-container); }
+    /* The active row carries a transport tag whose colour follows the real
+       state: green only while streaming, amber while connecting/pairing, red
+       on error. These rules come after .tag.adb so an active USB row is
+       coloured by its state too. */
+    .tag[data-state="streaming"] { background: var(--ok-container); color: var(--ok); }
+    .tag[data-state="connecting"],
+    .tag[data-state="pairing"],
+    .tag[data-state="discovering"] { background: var(--warn-container); color: var(--warn); }
+    .tag[data-state="error"] { background: var(--error-container); color: var(--on-error-container); }
+    .device[data-state="streaming"] .presence { animation: presence-pulse 2.6s var(--ease) infinite; }
+    @keyframes presence-pulse {
+      0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent); }
+      50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 8%, transparent); }
+    }
     .chevron { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on-surface-variant); opacity: 0.75; }
     .chevron .icon { width: 20px; height: 20px; }
     html[dir="rtl"] .chevron .icon { transform: scaleX(-1); }
@@ -666,6 +687,7 @@
       font-weight: 600;
       line-height: 1.3;
       overflow-wrap: anywhere;
+      unicode-bidi: isolate;
     }
     .dialog-title p {
       margin-top: 4px;
@@ -755,7 +777,8 @@
       .card { border-radius: var(--radius-lg); }
       .device { gap: 10px; padding: 12px; min-height: 68px; }
       .device-icon { width: 44px; height: 44px; border-radius: 14px; }
-      .device-main b { font-size: 15px; }
+      .device-main b,
+      .device-main bdi { font-size: 15px; }
       .device-meta .tag { font-size: 10px; padding: 3px 8px; }
       .auto-mark { display: none; }
       .state-chip { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; }
@@ -806,8 +829,8 @@
       <svg class="icon"><use href="#i-mic"></use></svg>
     </div>
     <div>
-      <h1 dir="ltr">Sawt+</h1>
-      <p data-i18n="tagline">Wireless Android microphone</p>
+      <h1 data-i18n="brand">Sawt+</h1>
+      <p data-i18n="tagline">Your phone, a microphone for your computer</p>
     </div>
   </div>
   <div class="app-actions">
@@ -949,7 +972,7 @@
     </div>
     <div class="status-grid">
       <div class="kv">
-        <div><span data-i18n="device">Device</span><strong id="deviceText">—</strong></div>
+        <div><span data-i18n="device">Device</span><strong id="deviceText" dir="auto">—</strong></div>
         <div><span data-i18n="address">Address</span><strong id="addressText" class="mono">—</strong></div>
         <div><span data-i18n="transport">Transport</span><strong id="transportText">—</strong></div>
         <div><span data-i18n="audioFormat">Audio</span><strong id="formatText">—</strong></div>
@@ -978,7 +1001,7 @@
   </section>
 </main>
 
-<footer>Sawt+ · local control panel · ws://127.0.0.1</footer>
+<footer data-i18n="footer">Sawt+ · local control panel · ws://127.0.0.1</footer>
 <div id="toast" class="toast hidden" role="status"></div>
 
 <div id="deviceDialog" class="dialog-scrim hidden" aria-hidden="true">
@@ -988,7 +1011,7 @@
         <svg class="icon"><use href="#i-devices"></use></svg>
       </span>
       <div class="dialog-title">
-        <h2 id="dialogTitle">—</h2>
+        <h2 id="dialogTitle" dir="auto">—</h2>
         <p id="dialogAddress" class="mono">—</p>
       </div>
       <button id="dialogClose" class="icon-btn" type="button" aria-label="close">
@@ -1048,7 +1071,10 @@
 <script>
 const I18N = {
   ar: {
-    tagline: "ميكروفون أندرويد لاسلكي",
+    brand: "صوت+",
+    pageTitle: "صوت+ — هاتفك لاقط صوت لحاسوبك",
+    footer: "صوت+ · لوحة تحكم محلية · ws://127.0.0.1",
+    tagline: "هاتفك لاقط صوت لحاسوبك",
     statusTitle: "الحالة",
     device: "الجهاز",
     address: "العنوان",
@@ -1062,7 +1088,7 @@ const I18N = {
     connection: "الاتصال",
     connectionSub: "اختر جهازاً قريباً ثم اقترن مرة واحدة.",
     target: "الهدف",
-    targetAddress: "عنوان الجهاز (IP:PORT)",
+    targetAddress: "عنوان الجهاز أو اسمه (IP:PORT)",
     connect: "اتصال",
     disconnect: "قطع الاتصال",
     unpair: "قطع الاقتران",
@@ -1089,18 +1115,17 @@ const I18N = {
     activeEmpty: "لا يوجد جهاز متصل حاليًا.",
     availableEmpty: "لا توجد أجهزة غير مقترنة قريبة.",
     savedEmpty: "لا توجد أجهزة محفوظة بعد.",
-    savedConnected: "أجهزتك المحفوظة متصلة الآن وتظهر في «الأجهزة النشطة» أعلاه.",
     saved: "محفوظ",
     notPaired: "غير مقترن",
     pairNow: "اقتران",
     pairCodeHint: "أدخل الرمز المكوّن من 6 أرقام الظاهر في تطبيق الأندرويد.",
     autoConnect: "الاتصال التلقائي",
-    autoConnectHint: "يبدأ الاتصال عند تشغيل Sawt+ مع الأجهزة المحفوظة.",
+    autoConnectHint: "يبدأ الاتصال عند تشغيل صوت+ مع الأجهزة المحفوظة.",
     autoConnectOn: "تم تفعيل الاتصال التلقائي",
     autoConnectOff: "تم إيقاف الاتصال التلقائي",
     autoConnectFailed: "تعذّر تحديث الاتصال التلقائي",
     manualConnect: "اتصال يدوي",
-    manualHint: "استخدمه إذا لم يظهر الجهاز في القائمة.",
+    manualHint: "استخدمه إذا لم يظهر الجهاز في القائمة؛ يمكنك كتابة الاسم الظاهر فيها.",
     nearby: "قريب",
     connectAction: "اتصال",
     noDevices: "لا توجد أجهزة بعد. شغّل التطبيق على الجوال واضغط «بحث في الشبكة».",
@@ -1135,8 +1160,10 @@ const I18N = {
     monitorOn: "الاستماع مفعّل",
     monitorOff: "الاستماع متوقف",
     monitorUnsupported: "المتصفح لا يدعم تشغيل الصوت",
+    monitorFailed: "تعذّر تشغيل الاستماع",
     monitorWaiting: "بانتظار وصول الصوت…",
     needTarget: "أدخل عنوان الجهاز أولاً",
+    deviceNotFound: "لا يوجد جهاز بهذا الاسم. اختره من القائمة أو أدخل IP:PORT.",
     needCode: "أدخل رمز الاقتران",
     copy: "نسخ",
     close: "إغلاق",
@@ -1144,7 +1171,10 @@ const I18N = {
     darkMode: "الوضع الداكن"
   },
   en: {
-    tagline: "Wireless Android microphone",
+    brand: "Sawt+",
+    pageTitle: "Sawt+ — Your phone, a microphone for your computer",
+    footer: "Sawt+ · local control panel · ws://127.0.0.1",
+    tagline: "Your phone, a microphone for your computer",
     statusTitle: "Status",
     device: "Device",
     address: "Address",
@@ -1158,7 +1188,7 @@ const I18N = {
     connection: "Connection",
     connectionSub: "Pick a nearby device, then pair once.",
     target: "Target",
-    targetAddress: "Device address (IP:PORT)",
+    targetAddress: "Device address or name (IP:PORT)",
     connect: "Connect",
     disconnect: "Disconnect",
     unpair: "Unpair",
@@ -1187,7 +1217,6 @@ const I18N = {
     activeEmpty: "No device is connected right now.",
     availableEmpty: "No unpaired devices nearby.",
     savedEmpty: "No saved devices yet.",
-    savedConnected: "Your saved devices are connected right now and are listed under Active devices above.",
     saved: "saved",
     notPaired: "not paired",
     autoConnect: "Auto-connect",
@@ -1196,7 +1225,7 @@ const I18N = {
     autoConnectOff: "Auto-connect disabled",
     autoConnectFailed: "Could not update auto-connect",
     manualConnect: "Manual connect",
-    manualHint: "Use this if the device does not appear in the list.",
+    manualHint: "Use this if the device does not appear in the list; you can type the name shown there.",
     nearby: "nearby",
     connectAction: "Connect",
     noDevices: "No devices yet. Start the phone app and tap “Scan network”.",
@@ -1231,8 +1260,10 @@ const I18N = {
     monitorOn: "Monitor on",
     monitorOff: "Monitor off",
     monitorUnsupported: "This browser cannot play audio",
+    monitorFailed: "Could not start monitoring",
     monitorWaiting: "Waiting for audio…",
     needTarget: "Enter a device address first",
+    deviceNotFound: "No device with that name. Pick it from the list or enter IP:PORT.",
     needCode: "Enter the pairing code",
     copy: "Copy",
     close: "Close",
@@ -1276,10 +1307,13 @@ const ui = {
   activityKey: "",
   pollTimer: null
 };
+/** Guards the await between the click and the WebSocket being stored. */
+let monitorStarting = false;
 
 function applyLanguage() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.title = t("pageTitle");
   $("langBtn").textContent = lang === "ar" ? "English" : "العربية";
   applyTheme();
   document.querySelectorAll("[data-i18n]").forEach((el) => {
@@ -1326,7 +1360,9 @@ async function api(path, method = "GET", body) {
 }
 
 function stateLabel(state) {
-  return t("state_" + state) || state || t("none");
+  if (!state) return t("none");
+  const key = "state_" + state;
+  return (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || state;
 }
 
 function transportLabel(transport) {
@@ -1446,16 +1482,76 @@ function groupDevices() {
   return groups;
 }
 
-function renderGroup(key, devices, emptyText) {
+function rowKey(dev) {
+  return dev.kind + ":" + (dev.id || dev.address || dev.name || "");
+}
+
+function travelIcon(dev) {
+  return dev.transport === "adb"
+    ? "usb"
+    : dev.kind === "active" ? "sensors" : dev.kind === "saved" ? "bookmark" : "wifi";
+}
+
+function setNodeText(node, text) {
+  const value = text == null ? "" : String(text);
+  if (node.textContent !== value) node.textContent = value;
+}
+
+/**
+ * Renders one device group by reusing its rows. The old version rebuilt the
+ * whole list on every poll (every 2 s, plus each state/uptime tick), which
+ * restarted the row-in animation and made the page look like it was
+ * flickering. Rows are keyed by kind + id/address now: an unchanged row is
+ * never touched, and only a genuinely new row animates in.
+ */
+function renderGroup(key, devices, emptyText, total) {
   const list = $(key + "List");
   const count = $(key + "Count");
-  if (count) count.textContent = devices.length;
-  list.replaceChildren();
+  if (count) count.textContent = total == null ? devices.length : total;
+
   if (!devices.length) {
-    list.append(el("div", "group-empty", emptyText || t(key + "Empty")));
+    const text = emptyText === undefined ? t(key + "Empty") : emptyText;
+    const holder = list.firstElementChild;
+    if (text == null) {
+      if (holder) list.replaceChildren();
+      return;
+    }
+    if (holder && holder.className === "group-empty" && list.children.length === 1) {
+      setNodeText(holder, text);
+      return;
+    }
+    list.replaceChildren(el("div", "group-empty", text));
     return;
   }
-  devices.forEach((dev) => list.append(deviceRow(dev)));
+
+  const wanted = new Set(devices.map(rowKey));
+  const rows = new Map();
+  Array.from(list.children).forEach((node) => {
+    const rowId = node.dataset.rowKey;
+    if (rowId && wanted.has(rowId)) rows.set(rowId, node);
+    else node.remove();
+  });
+
+  devices.forEach((dev, index) => {
+    const rowId = rowKey(dev);
+    let row = rows.get(rowId);
+    if (row) {
+      updateDeviceRow(row, dev);
+    } else {
+      row = deviceRow(dev);
+      row.dataset.rowKey = rowId;
+      row.classList.add("row-in");
+      const clearEntry = () => {
+        row.classList.remove("row-in");
+        row.removeEventListener("animationend", clearEntry);
+        row.removeEventListener("animationcancel", clearEntry);
+      };
+      row.addEventListener("animationend", clearEntry);
+      row.addEventListener("animationcancel", clearEntry);
+    }
+    const at = list.children[index];
+    if (at !== row) list.insertBefore(row, at || null);
+  });
 }
 
 function deviceRow(dev) {
@@ -1463,48 +1559,74 @@ function deviceRow(dev) {
   row.type = "button";
 
   const iconWrap = el("span", "device-icon " + dev.kind);
-  const iconName = dev.transport === "adb"
-    ? "usb"
-    : dev.kind === "active" ? "sensors" : dev.kind === "saved" ? "bookmark" : "wifi";
-  iconWrap.append(icon(iconName));
-  if (dev.kind === "active") iconWrap.append(el("span", "presence"));
+  const glyph = icon(travelIcon(dev));
+  row._iconUse = glyph.querySelector("use");
+  iconWrap.append(glyph);
+  row._presence = el("span", "presence");
+  if (dev.kind === "active") iconWrap.append(row._presence);
   row.append(iconWrap);
 
   const main = el("span", "device-main");
-  main.append(el("b", null, dev.name || t("none")));
-  main.append(el("small", "mono", dev.address || ""));
+  row._name = el("bdi");
+  row._address = el("small", "mono");
+  main.append(row._name, row._address);
   row.append(main);
 
   const meta = el("span", "device-meta");
-  if (autoConnectEnabled() && dev.kind !== "active") {
-    const mark = el("span", "auto-mark");
-    mark.title = t("autoConnect");
-    mark.append(icon("autorenew"));
-    meta.append(mark);
-  }
-  const tag = el("span", "tag");
-  if (dev.transport === "adb") {
-    tag.className = "tag adb";
-    tag.textContent = t("transport_adb");
-  } else if (dev.kind === "active") {
-    tag.className = "tag active";
-    tag.textContent = stateLabel(dev.state || (ui.status && ui.status.state));
-  } else if (dev.kind === "saved") {
-    tag.className = "tag saved";
-    tag.textContent = t("saved");
-  } else {
-    tag.className = "tag available";
-    tag.textContent = t("notPaired");
-  }
-  meta.append(tag);
+  row._autoMark = el("span", "auto-mark");
+  row._autoMark.title = t("autoConnect");
+  row._autoMark.append(icon("autorenew"));
+  row._tag = el("span", "tag");
+  meta.append(row._autoMark, row._tag);
   row.append(meta);
 
   const chevron = el("span", "chevron");
   chevron.append(icon("chevron"));
   row.append(chevron);
 
-  row.addEventListener("click", () => openDeviceDialog(dev));
+  row.addEventListener("click", () => openDeviceDialog(row._dev));
+  updateDeviceRow(row, dev);
   return row;
+}
+
+function updateDeviceRow(row, dev) {
+  row._dev = dev;
+  const state = dev.kind === "active" ? (dev.state || (ui.status && ui.status.state) || "") : "";
+  // The kind never changes for a keyed row, so the class list stays as built;
+  // rewriting className here would also cancel an in-flight entry animation.
+  if (state) row.dataset.state = state;
+  else delete row.dataset.state;
+
+  setNodeText(row._name, dev.name || t("none"));
+  setNodeText(row._address, dev.address || "");
+
+  const iconName = travelIcon(dev);
+  if (row._iconName !== iconName) {
+    row._iconName = iconName;
+    row._iconUse.setAttribute("href", "#i-" + iconName);
+  }
+
+  row._autoMark.hidden = !(autoConnectEnabled() && dev.kind === "saved");
+  row._autoMark.title = t("autoConnect");
+
+  const tag = row._tag;
+  tag.dataset.state = state;
+  if (dev.transport === "adb") {
+    tag.className = "tag adb";
+    setNodeText(tag, t("transport_adb"));
+  } else if (dev.kind === "active") {
+    // The header chip already says "streaming"; repeating the state here was
+    // the duplicate pill. The row names the transport instead, while its
+    // colour still follows the real state (green, amber, red).
+    tag.className = "tag";
+    setNodeText(tag, t("transport_wifi"));
+  } else if (dev.kind === "saved") {
+    tag.className = "tag saved";
+    setNodeText(tag, t("saved"));
+  } else {
+    tag.className = "tag available";
+    setNodeText(tag, t("notPaired"));
+  }
 }
 
 function renderStatus(st) {
@@ -1568,11 +1690,11 @@ function renderDevices() {
   const groups = groupDevices();
   renderGroup("active", groups.active);
   renderGroup("available", groups.available);
-  // A saved device that is currently streaming is listed under Active, so the
-  // saved list can be empty while saved pairings exist. Saying "no saved
-  // devices yet" in that case is wrong and confusing.
-  renderGroup("saved", groups.saved,
-    ui.saved.length ? t("savedConnected") : "");
+  // A saved device that is currently streaming moves to Active, so the saved
+  // list can be empty while saved pairings exist. The counter still shows the
+  // number of saved pairings, so no long redundant sentence is needed.
+  renderGroup("saved", groups.saved, ui.saved.length ? null : t("savedEmpty"),
+    ui.saved.length);
 
   if (ui.dialog) renderDialog();
 }
@@ -1620,9 +1742,14 @@ function renderDialog() {
   $("dialogIcon").replaceChildren(icon(iconName, "icon"));
 
   const state = $("dialogState");
+  const stateName = dev.kind === "active"
+    ? (dev.state || (ui.status && ui.status.state) || "")
+    : "";
+  if (stateName) state.dataset.state = stateName;
+  else delete state.dataset.state;
   if (dev.kind === "active") {
-    state.className = "tag active";
-    state.textContent = stateLabel(dev.state || (ui.status && ui.status.state));
+    state.className = "tag";
+    state.textContent = stateLabel(stateName);
   } else if (dev.kind === "saved") {
     state.className = "tag saved";
     state.textContent = t("saved");
@@ -1806,7 +1933,7 @@ async function dialogPair() {
     const entry = await api("/api/pair", "POST", { target: dev.address, code });
     const name = entry.Name || entry.name || dev.name;
     const address = entry.Address || entry.address || dev.address;
-    toast(t("paired") + ": " + (name || address));
+    toast(t("paired") + ": " + "\u2068" + (name || address) + "\u2069");
     $("dialogPairCode").value = "";
     closeDeviceDialog();
     await loadSaved();
@@ -1818,8 +1945,50 @@ async function dialogPair() {
   }
 }
 
-function manualConnect() {
-  connectTo($("targetInput").value);
+function findKnownDevice(value) {
+  const needle = String(value || "").trim().toLowerCase();
+  if (!needle) return null;
+  const active = activeDevice();
+  const pool = (active ? [active] : []).concat(ui.saved, ui.discovered);
+  return pool.find((dev) =>
+    (dev.id && String(dev.id).toLowerCase() === needle)
+    || (dev.name && String(dev.name).toLowerCase() === needle)
+    || (dev.host && String(dev.host).toLowerCase() === needle)
+  ) || null;
+}
+
+/** True when the text can be handed to the daemon as an address. */
+function looksLikeAddress(value) {
+  return /[:.]/.test(value) || /^adb\b/i.test(value) || /^\d+$/.test(value)
+    || value.toLowerCase() === "localhost";
+}
+
+async function manualConnect() {
+  const raw = $("targetInput").value.trim();
+  if (!raw) {
+    toast(t("needTarget"), "error");
+    return;
+  }
+  // A device name keeps its human spelling ("Sawt+", "RMX3710"). Sending it to
+  // the daemon turns it into a DNS lookup that always fails; resolve it
+  // against the devices we have seen and connect to the address behind it.
+  let known = findKnownDevice(raw);
+  if (!known && !looksLikeAddress(raw)) {
+    // A device paired from the CLI after the page loaded would be missing from
+    // ui.saved. Refresh once before calling the name unknown.
+    await loadSaved();
+    known = findKnownDevice(raw);
+  }
+  if (known && known.address) {
+    $("targetInput").value = known.address;
+    connectTo(known.address);
+    return;
+  }
+  if (!looksLikeAddress(raw)) {
+    toast(t("deviceNotFound"), "error");
+    return;
+  }
+  connectTo(raw);
 }
 
 async function doGain(value) {
@@ -1865,13 +2034,33 @@ async function toggleMonitor() {
     stopMonitor();
     return;
   }
+  // Two quick clicks used to pass this check while resume() was pending and
+  // leave two contexts/WebSockets alive (doubled audio). The flag closes that
+  // window.
+  if (monitorStarting) return;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) {
     toast(t("monitorUnsupported"), "error");
     return;
   }
-  const ctx = new Ctx({ sampleRate: 48000 });
-  await ctx.resume();
+  monitorStarting = true;
+  let ctx = null;
+  // The old code awaited resume() without catching it: a blocked AudioContext
+  // left the button unchanged and said nothing. Only report "on" after the
+  // context actually started, and show the failure explicitly.
+  try {
+    ctx = new Ctx({ sampleRate: 48000 });
+    await ctx.resume();
+  } catch (err) {
+    if (ctx) {
+      try { await ctx.close(); } catch (_) {}
+    }
+    monitorStarting = false;
+    $("monitorStatus").textContent = t("monitorFailed");
+    toast(t("monitorFailed"), "error");
+    return;
+  }
+  monitorStarting = false;
   const scheme = location.protocol === "https:" ? "wss://" : "ws://";
   const ws = new WebSocket(scheme + location.host + "/api/stream");
   ws.binaryType = "arraybuffer";
@@ -1886,7 +2075,11 @@ async function toggleMonitor() {
   };
   ws.onerror = () => toast(t("daemonOffline"), "error");
   ws.onclose = () => {
+    const audio = ui.monitor.ctx;
     ui.monitor = { ws: null, ctx: null, next: 0 };
+    if (audio) {
+      try { audio.close(); } catch (_) {}
+    }
     renderMonitor();
   };
   renderMonitor();
