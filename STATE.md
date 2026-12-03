@@ -128,6 +128,21 @@
   PC (USB unplugged, Wi-Fi port closed). The user will try Disconnect once the
   phone is connected.
 
+### Follow-up (the user still saw the bug)
+- The first fix re-rendered too early: `Status().Active` stays true for the
+  3 s active window after the last frame, and `Disconnect()` did not clear
+  `LastFrameAt`. The page therefore re-rendered the same "active" row, and a
+  second click (now >3 s later) moved it.
+- Fixed at both layers: `Daemon.Disconnect()` clears `LastFrameAt` before
+  `setState(StateIdle)`, `renderStatus` includes `active` in its change key,
+  and `refreshAfterDisconnect` polls up to 2 s until `active` is false before
+  re-grouping. Added `TestDisconnectClearsActive`.
+
+### Verified
+- `TestDisconnectClearsActive` passes; `go test ./...` green; the served page
+  contains the new logic; `node --check` clean.
+- Still needs the live phone check.
+
 ### Next
 - Phone check of ٣-د, then phase ٤ (UI indicator/uiautomator).
 

@@ -1658,7 +1658,8 @@ function renderStatus(st) {
   $("muteBtn").classList.toggle("filled", !!st.mute);
   $("muteBtn").classList.toggle("outlined", !st.mute);
 
-  const nextKey = [st.state || "", st.address || "", st.device_id || ""].join("|");
+  const nextKey = [st.state || "", st.address || "", st.device_id || "",
+    st.active ? "1" : "0"].join("|");
   if (nextKey !== ui.activeKey) {
     ui.activeKey = nextKey;
     renderDevices();
@@ -1871,7 +1872,16 @@ async function disconnectDevice() {
 // active device is filtered out of it. Refresh the status and the saved list,
 // then rediscover quietly so the device returns on its own.
 async function refreshAfterDisconnect() {
-  try { renderStatus(await api("/api/status")); } catch (_) {}
+  // A device counts as active until its last frame is 3 s old. Poll the flag
+  // away (the daemon clears it on disconnect) before regrouping, otherwise
+  // the row is re-rendered as "active" and nothing seems to happen.
+  for (let i = 0; i < 8; i++) {
+    let st;
+    try { st = await api("/api/status"); } catch (_) { break; }
+    renderStatus(st);
+    if (!st.active) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   try { await loadSaved(); } catch (_) {}
   try {
     const data = await api("/api/devices?timeout=2s");

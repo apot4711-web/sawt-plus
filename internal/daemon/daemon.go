@@ -659,6 +659,11 @@ func (d *Daemon) Disconnect() {
 	if ws != nil {
 		_ = ws.Close()
 	}
+	// A disconnected device must stop counting as active at once, otherwise
+	// the UI keeps rendering it for the 3 s active window and looks stale.
+	d.mu.Lock()
+	d.status.LastFrameAt = time.Time{}
+	d.mu.Unlock()
 	d.setState(StateIdle, nil)
 }
 
