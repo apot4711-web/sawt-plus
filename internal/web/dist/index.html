@@ -1857,11 +1857,29 @@ async function disconnectDevice() {
   try {
     await api("/api/disconnect", "POST", {});
     toast(t("disconnected"));
+    // Fire and forget: close the dialog at once and let the list settle.
+    refreshAfterDisconnect();
     return true;
   } catch (err) {
     toast(err.message, "error");
     return false;
   }
+}
+
+// A disconnected device stayed hidden from "Available devices" until the user
+// pressed "Search network": the list only reflects the last discovery, and the
+// active device is filtered out of it. Refresh the status and the saved list,
+// then rediscover quietly so the device returns on its own.
+async function refreshAfterDisconnect() {
+  try { renderStatus(await api("/api/status")); } catch (_) {}
+  try { await loadSaved(); } catch (_) {}
+  try {
+    const data = await api("/api/devices?timeout=2s");
+    if (data && Array.isArray(data.devices)) {
+      ui.discovered = data.devices;
+      renderDevices();
+    }
+  } catch (_) {}
 }
 
 async function unpairDevice(target) {

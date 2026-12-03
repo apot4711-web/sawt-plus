@@ -110,6 +110,27 @@
 
 ## Recent sessions
 
+## Session 54 (2026-12-03) — phase 3-د: the device list after Disconnect
+
+### Fix
+- `disconnectDevice()` now fires `refreshAfterDisconnect()` without blocking the
+  dialog: it re-reads `/api/status`, reloads `/api/saved`, then runs a quiet
+  `/api/devices?timeout=2s` and re-renders. The device therefore returns to
+  "Available devices" on its own instead of staying hidden until "Search
+  network" is pressed.
+- Silent failures are ignored (the list simply keeps its previous content).
+
+### Verified
+- `node --check` on the page's inline scripts: clean.
+- Rebuilt the daemon and confirmed the served page contains the new code
+  (`curl -sL` on the tokenised URL, HTTP 200); `go build`/`go test` green.
+- Not yet exercised with a real device: the phone was not reachable from the
+  PC (USB unplugged, Wi-Fi port closed). The user will try Disconnect once the
+  phone is connected.
+
+### Next
+- Phone check of ٣-د, then phase ٤ (UI indicator/uiautomator).
+
 ## Session 53 (2026-12-03) — plan additions: web control of the phone service
 
 ### Request
