@@ -136,8 +136,8 @@ required to see it.
   `./gradlew :app:assembleDebug --offline` all green.
 
 ### State / next
-- Nothing committed; tree has one modified file (`internal/web/dist/index.html`)
-  plus this STATE entry.
+- Committed and pushed to `origin/main`: `415e9d9` (web UI) and `68b6558`
+  (STATE + PLAN). The tree was clean after the push.
 - The running test daemon (`/tmp/opencode/sawt daemon`, PID changed) was
   restarted with the new build; the phone service is stopped, so it correctly
   shows `error` + reconnect backoff. No phone UI action was taken.
