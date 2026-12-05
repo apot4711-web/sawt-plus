@@ -6,28 +6,25 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.1.4 released + 2.2.0 on main, 2026-12-05)
+## Current state (Sawt+ 2.2.0, 2026-12-05)
 
-- Released: **2.1.4** (versionCode 8, versionName 2.1.4), 2026-12-05:
-  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>.
-  Same signing cert as 2.1.3 (debug key), so it installs over 2.1.3 with no
-  re-pair. APK SHA-256 `e1a8372b…f58d0208f`, Linux binary
-  `ddf24ec6…98ab5290` (`sawt 2.1.4`). The release APK is installed on the
-  phone (versionCode 8) and streamed over USB/ADB.
-- 2.1.4 adds, over 2.1.3: the top-bar **power button** (daemon-only stop with a
-  confirmation dialog and a quiet final state), the saved Wi‑Fi row staying
-  visible while USB/ADB streams, automatic USB/ADB discovery, the saved-active
-  hint, the streaming-tile pulse, and the phase-4 accessibility-idle app fix.
-  Details in `docs/release-notes/v2.1.4.md`.
-- Previous release: **2.1.3** (versionCode 7), 2026-12-03 — the Wi‑Fi switch,
-  battery/reliability work and the Arabic web interface; details in
-  `docs/release-notes/v2.1.3.md`.
-- Unreleased on `main`: **2.2.0** (versionCode 9, versionName 2.2.0) — USB/ADB
-  works without a prior Wi‑Fi pairing (the phone trusts adbd UIDs 2000/0 and
-  keeps the token as a fallback), plus the `auto_transport` preference
-  (`auto|usb|wifi`) with `sawt autotransport` and a “Preferred connection”
-  select in the web device dialog. The phone currently runs the 2.2.0
-  **debug** APK (same debug key), so a 2.2.0 release installs over it.
+- Released: **2.2.0** (versionCode 9, versionName 2.2.0), 2026-12-05:
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>.
+  Same signing cert as 2.1.4 (debug key), so it installs over 2.1.4 with no
+  re-pair. APK SHA-256 `332215d5…5ba0356`, Linux binary
+  `28114f3d…493368b` (`sawt 2.2.0`). The release APK is installed on the
+  phone (versionCode 9) and streams over USB/ADB.
+- 2.2.0 adds: USB/ADB without a prior Wi‑Fi pairing (the phone trusts adbd
+  UIDs 2000/0 and keeps the token as a fallback), the `auto_transport`
+  preference (`auto|usb|wifi`) with `sawt autotransport` and a “Preferred
+  connection” select in the web device dialog, bare `adb:` serial/model
+  resolution, and the USB takeover on idle/failure. Details in
+  `docs/release-notes/v2.2.0.md`.
+- Previous release: **2.1.4** (versionCode 8), 2026-12-05 — the top-bar power
+  button, device-list fixes and the accessibility-idle app fix; details in
+  `docs/release-notes/v2.1.4.md`.
+- Older: **2.1.3** (versionCode 7), 2026-12-03 — the Wi‑Fi switch,
+  battery/reliability work and the Arabic web interface.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -45,23 +42,21 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 61 (2.2.0 work, not released yet).
-2. `apk/sawt-plus-2.1.4.apk` and `bin/sawt-linux-amd64` are still the 2.1.4
-   release, tagged `v2.1.4` and published at
-   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>. The phone
-   runs the **2.2.0 debug APK** (versionCode 9, same debug key), built from
-   the current tree, so a 2.2.0 release installs over it with no re-pair.
-   `bin/sawt` is a gitignored local build used by the desktop shortcuts.
+   is green as of `main` after Session 62 (2.2.0 released).
+2. `apk/sawt-plus-2.2.0.apk` and `bin/sawt-linux-amd64` are the 2.2.0 release,
+   tagged `v2.2.0` and published at
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>; `main` is
+   one release-record documentation commit ahead of the tag. The phone runs the
+   **2.2.0 release APK** (versionCode 9, same debug key), so future releases
+   install over it with no re-pair. `bin/sawt` is a gitignored local build used
+   by the desktop shortcuts.
 3. Remaining work, in the order the user cares about:
-   - **Release 2.2.0** (pending explicit approval): build the release APK and
-     binary, update `apk/`/`bin/`/`SHA256SUMS`, release notes, commit, tag,
-     publish.
    - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
      (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
      ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
      5 GHz network. Recorded in Session 54.
    - **Next feature:** phase ٧ (autostart scope: phone, computer, or both),
-     then phase ٨ (logo). Phase ٥ is done and waits for the 2.2.0 release.
+     then phase ٨ (logo).
    - pending decisions: ٧, ٨, and whether `sawt status` should keep
      auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
@@ -117,6 +112,35 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 62 (2026-12-05) — release 2.2.0
+
+### Done
+- `app/build.gradle`: `versionCode 9`, `versionName '2.2.0'`;
+  `internal/version.Version = "2.2.0"`.
+- Built `apk/sawt-plus-2.2.0.apk` (offline `assembleRelease`, excluding the
+  three lintVital tasks, `zipalign -p 4`, signed with the debug keystore) and
+  `bin/sawt-linux-amd64` (`CGO_ENABLED=0`, `-trimpath`, `-ldflags="-s -w"`).
+  Same certificate `b3504a96…`.
+- Removed the 2.1.4 APK; updated `SHA256SUMS`, `AGENTS.md`, and the CHANGELOG
+  heading. `docs/release-notes/v2.2.0.md` is the release body.
+- Committed `5a00b32` (feature) and `dd5b4fc` (release), tagged `v2.2.0`, and
+  pushed. GitHub Actions run `47565157873` succeeded and published
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>.
+- Installed the release APK over the debug build: versionCode 9 /
+  versionName 2.2.0, `0 FATAL`; the daemon streamed over USB/ADB with
+  `rtt 0 ms`.
+
+### Verified
+- `apksigner verify --print-certs` → same SHA-256 cert as 2.1.2/2.1.3/2.1.4.
+- `aapt2 dump badging` → `versionCode 9`, `versionName 2.2.0`.
+- `zipalign -c -p 4` clean; `sha256sum -c SHA256SUMS` passes.
+- APK `332215d5…5ba0356`, binary `28114f3d…493368b`; downloaded release assets
+  match the local files exactly.
+- `go build ./...`, `go vet ./...`, `go test ./...`, `node --check` green.
+
+### Next
+- Phase ٧ (autostart scope), phase ٨ (logo), and the Wi‑Fi power-save fix.
 
 ## Session 61 (2026-12-05) — phase 5: USB without a Wi‑Fi pairing + auto-transport preference
 
@@ -181,7 +205,7 @@
   different-UID rejection test was not run (needs a second app).
 
 ### Next
-- Release 2.2.0 with explicit approval, then phase ٧ (autostart scope).
+- Released in **2.2.0** (Session 62), then phase ٧ (autostart scope).
 
 ## Session 60 (2026-12-05) — release 2.1.4
 
