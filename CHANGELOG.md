@@ -1,3 +1,21 @@
+# Unreleased
+
+- App: the window stays accessibility-idle while audio flows, so
+  `uiautomator dump` returns in ~3 s instead of timing out (phase 4).
+- Web UI: a red power button in the top bar stops the **daemon on the computer
+  only**, behind a confirmation dialog. The page shows a final banner and no
+  false “daemon offline” error; the phone keeps recording and `sawt shutdown`
+  behaves as before.
+- Web UI: the saved Wi‑Fi pairing stays under “Saved devices” while the same
+  phone streams over USB/ADB (previously count `1`, empty list).
+- Web UI: the USB/ADB row appears automatically on page load and when the page
+  regains focus; pressing “Scan network” is no longer required.
+- Web UI: “Saved devices” explains when its saved pairings are currently
+  active, and the streaming device pulses around its rounded icon tile instead
+  of carrying a small status dot.
+- Web UI: the confirmation uses the localized brand — «إيقاف «صوت+» على هذا
+  الحاسوب؟» and `Stop “Sawt+” on this computer?`.
+
 # Sawt+ 2.1.3 — Wi‑Fi switch, battery, and UI polish
 
 - The `Wi‑Fi | USB/ADB` toggle is replaced by an **Allow Wi‑Fi connection**

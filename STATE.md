@@ -6,7 +6,7 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.1.3, 2026-12-05)
+## Current state (release 2.1.3 + unreleased main, 2026-12-05)
 
 - Released: **2.1.3** (versionCode 7, versionName 2.1.3), 2026-12-03:
   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.3>.
@@ -21,6 +21,13 @@
   per-client ADB queues, a rotated daemon log, the 1 MiB API body cap, the
   FIFO partial-frame fix, and the full Arabic web interface. Details in
   `docs/release-notes/v2.1.3.md`.
+- Unreleased on `main`: phase 4's accessibility-idle app fix (committed
+  `b7ce2e9`) plus the **uncommitted** web work of Sessions 57–59 — the
+  phase-10 red power button in the top bar (daemon-only stop, confirmation
+  dialog, quiet final state), the saved Wi‑Fi row staying visible while
+  USB/ADB streams, automatic discovery of the USB/ADB row, the saved-devices
+  active hint, and the tile pulse. Listed under “Unreleased” in
+  `CHANGELOG.md`.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -38,11 +45,12 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 56 (phase 4 included).
+   is green as of `main` after Session 57 (phases 4 and 10 included).
 2. `apk/sawt-plus-2.1.3.apk` and `bin/sawt-linux-amd64` are still the 2.1.3
-   release, tagged `v2.1.3`. `main` is 12 commits ahead of that tag (phase 9,
-   ٣-ج, ٣-د) **and Session 56 (phase 4) is not even committed yet**, so the
-   next release is **2.1.4**: version bump + explicit release approval.
+   release, tagged `v2.1.3`. `main` is 14 commits ahead of that tag (phase 9,
+   ٣-ج, ٣-د, phase 4) and the web work of **Sessions 57–59 is not committed
+   yet**, so the next release is **2.1.4**: version bump + explicit release
+   approval.
    The phone currently runs the Session-56 **debug APK** (versionCode 7,
    debug-signed with the same key), installed over 2.1.3, so a 2.1.4 release
    installs over it without uninstalling or re-pairing.
@@ -53,9 +61,11 @@
      ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
      5 GHz network. Recorded in Session 54.
    - phase ٤ — `uiautomator` idle/500 ms indicator: **done and live-verified**
-     (Session 56). Next: phase ١٠ (daemon-only stop button).
-   - phase ١٠ — "stop Sawt+ on this computer" from the web (daemon only;
-     the phone service and the protocol are untouched).
+     (Session 56). Phase ١٠ (top-bar stop button + confirmation) is **done and
+     browser-verified** (Session 57), not committed yet.
+   - phase ١٠ — "stop Sawt+ on this computer" from the web (daemon only; the
+     phone service and the protocol are untouched): implemented; button in the
+     top bar corner, modal confirmation, final banner, no false offline error.
    - pending decisions: ٥ (USB without prior pairing, security), ٧ (autostart
      scope), ٨ (logo), and whether `sawt status` should keep auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
@@ -112,7 +122,147 @@
 
 ## Recent sessions
 
-## Session 56 (2026-12-05) — phase 4: accessibility-idle fix (implemented, not yet live-tested)
+## Session 59 (2026-12-05) — the USB/ADB row now appears without pressing “Scan network”
+
+### Symptom (user)
+- With the phone streaming over Wi-Fi, the USB/ADB cable device was missing from
+  the “Available devices” list.
+
+### Cause
+- The page only filled `ui.discovered` from the “Scan network” button or from
+  an SSE `devices` event. A fresh load started empty, and the daemon pushes no
+  ADB hotplug event, so the cable row stayed absent while Wi-Fi streamed.
+
+### Fix (`internal/web/dist/index.html`)
+- Added `quietDiscover(timeout)`: it calls `/api/devices` and updates the
+  available list with no toast and no button state. It runs on page load, on
+  `visibilitychange` when the page becomes visible, and on window `focus`,
+  throttled to once per 4 s. `refreshAfterDisconnect()` now reuses it.
+- The daemon's `Discover` leaves the state untouched while streaming, so the
+  quiet scan does not disturb audio.
+
+### Verified
+- Fresh page load while Wi-Fi was streaming: “Available devices” showed
+  `RMX3710 · adb:WKTK6XLZTCMZAI6P · USB/ADB` (count 1) within ~2 s, while the
+  active Wi-Fi row stayed and the badge remained “streaming”; 0 console errors.
+- `node --check` clean, `go build ./...` / `go test ./...` green.
+
+### Note
+- “Saved devices” kept the total saved-pairing counter while the active saved
+  row lived under “Active devices”, so it could show `1` with no row. To
+  explain that instead of leaving a blank list, `renderDevices()` now shows
+  `savedActiveHint` (Arabic: «الأجهزة المحفوظة متصلة الآن؛ تجدها في الأجهزة
+  النشطة.» / English: “Saved devices are connected now; they are listed under
+  Active devices.”) whenever saved pairings exist but all of them are active.
+  The cable case still shows the saved Wi-Fi row normally, without the hint.
+
+## Session 58 (2026-12-05) — fix: the saved Wi-Fi pairing vanished while USB/ADB was active
+
+### Symptom (user)
+- With the cable connected, “Saved devices” showed the count `1` but no row.
+
+### Cause
+- `sameDevice()` in `internal/web/dist/index.html` matched by device `id`
+  alone. The saved Wi-Fi entry and the active ADB row are the same phone, so
+  `groupDevices()` treated the saved pairing as the active device and skipped
+  it, while the counter still used `ui.saved.length`.
+
+### Fix
+- `sameDevice()` now also compares the transport (default `wifi`) when matching
+  by id; addresses still match on their own. A saved Wi-Fi pairing therefore
+  stays under “Saved devices” while the same phone streams over USB/ADB, and
+  still moves to “Active” while it streams over Wi-Fi.
+- `openDeviceDialog()` stores `transport` in `ui.dialog`, so clicking the saved
+  Wi-Fi row resolves the dialog to that saved entry, not to the active ADB row
+  with the same id.
+
+### Verified
+- Browser simulation with ADB-active data: Active shows the `USB/ADB` row;
+  Saved shows `Sawt+ · 192.168.181.23:8765 · محفوظ`, count `1`; the saved row's
+  dialog resolves as `saved` (Wi-Fi address), not active.
+- Wi-Fi-active data still moves the saved row to Active (Saved list empty, as
+  designed); 0 console errors; `go build ./...` / `go test ./...` green.
+- **Real cable test (host side, 2026-12-05):** `sawt adb run` → the page's
+  Active list showed the `USB/ADB` row while Saved still showed
+  `Sawt+ · 192.168.181.23:8765 · محفوظ` with count `1`; clicking that row
+  resolved to the saved Wi-Fi entry (`kind: saved`, `transport: wifi`).
+  `sawt connect Sawt+` returned to Wi-Fi and the saved row moved to Active
+  again. 0 console errors.
+
+### Note
+- `/api/saved` still marks the Wi-Fi entry `active` by device id while ADB
+  streams (`internal/daemon/daemon.go:SavedDevices`). The page no longer relies
+  on that flag for grouping; aligning the API later is optional.
+
+## Session 57 (2026-12-05) — phase 10: stop the daemon from the web (done, not committed)
+
+### Scope
+- Daemon-only stop, as rescoped in Session 55. The phone service and the
+  protocol are untouched; no app build and no lock-step release.
+
+### Placement (user request during execution)
+- First built as a full card at the bottom of the page; the user asked for the
+  button in the **top bar corner** with a **modal popup** after pressing, so
+  the card was removed and the final design is:
+  - a red power `icon-btn` (`#shutdownBtn`) in `.app-actions`, after the theme
+    button; localized `aria-label`/`title` (Arabic and English);
+  - a dedicated `role="alertdialog"` scrim (`#shutdownDialog`) with cancel,
+    close, scrim-click and Escape handling, focus on Cancel, and body scroll
+    lock.
+- The dialog text says explicitly that the phone keeps recording until the
+  user stops it in the app or from its notification.
+- Follow-up (user, same session): the Arabic dialog now says
+  «إيقاف «صوت+» على هذا الحاسوب؟» with the Arabic brand inside guillemets,
+  and English uses “Sawt+”.
+- Follow-up 2 (user, same session): the small presence dot inside the active
+  device tile is **removed**. Instead the rounded tile itself pulses:
+  `.device[data-state="streaming"] .device-icon.active` runs `device-pulse`,
+  a `--primary` halo growing from 2 px / 38 % to 7 px / 10 % around the 16 px
+  radius. (The top bar was left as the original translucent glass; the user
+  did not mean it.)
+
+### Behaviour (`internal/web/dist/index.html`, served from `go:embed`)
+- Confirm → `POST /api/shutdown` (the existing endpoint), double-press guarded
+  by `ui.shuttingDown` + disabled buttons.
+- After the 200 response: close the EventSource (`ui.events.close()`), stop
+  polling and the uptime timer, stop monitor audio, set the badge to idle,
+  hide/disable the power button, and show the existing top banner with
+  «أُغلق الخادم، يمكنك إغلاق التبويب.» / "The daemon is closed. You can close
+  this tab.".
+- `EventSource.onerror`, `startPolling` and the initial status catch ignore
+  failures once `ui.shuttingDown` is true, so an intentional stop shows no
+  «الديمون غير متصل» banner and starts no polling.
+- On a failed request the dialog closes, the button is re-enabled, and an
+  error toast is shown.
+
+### Docs
+- `docs/advanced.md` / `docs/advanced.ar.md`: one paragraph under “Running and
+  pairing” pointing to the top-bar power button and stating that only the
+  computer daemon closes (`sawt shutdown` is equivalent).
+
+### Verified (in-app Chromium, daemon built from this tree)
+- Arabic and English: power button in the top bar, red colour, localized
+  label/title; dialog title/text correct (`إيقاف «صوت+» على هذا الحاسوب؟` and
+  `Stop “Sawt+” on this computer?`); **0 console errors** in both.
+- No `.presence` node exists any more; the active tile runs `device-pulse` and
+  its computed halo changes over time (≈2 px / 38 % → 7 px / 10 %), visible in
+  both themes in element screenshots.
+- Dialog focus lands on Cancel; Cancel, scrim/Escape and the close button
+  close it; Cancel returns focus.
+- Confirm: the `/api/shutdown` call returns, the dialog closes, the page shows
+  the final banner, badge `idle`, no offline class, no polling, EventSource
+  closed, and host checks show the daemon process gone and **8787 closed**.
+- Restarting `bin/sawt web --no-open` reconnected the phone automatically
+  (`streaming`, `rtt 11 ms`), so the phone service had kept running.
+- `go build ./...`, `go vet ./...`, `go test ./...` green; `node --check` on
+  both inline scripts clean.
+
+### Next
+- Pending decisions ٥ (USB without prior pairing) and ٧ (autostart scope), then
+  phase ٨ (logo). All Session 56/57 changes are uncommitted; next release is
+  2.1.4 with explicit approval.
+
+## Session 56 (2026-12-05) — phase 4: accessibility-idle fix (done, live-verified)
 
 ### Root cause (confirmed in AOSP docs)
 - `uiautomator dump` calls `UiAutomation.waitForIdle(1000, 10000)`: it needs
