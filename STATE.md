@@ -41,11 +41,12 @@
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
    is green as of `main` after Session 60 (2.1.4 released).
 2. `apk/sawt-plus-2.1.4.apk` and `bin/sawt-linux-amd64` are the 2.1.4 release,
-   tagged `v2.1.4`; `main` and the tag match apart from the release-record
-   documentation commit. The phone runs the **2.1.4 release APK**
-   (versionCode 8, same debug key), so future releases install over it with no
-   re-pair. `bin/sawt` is a gitignored local build used by the desktop
-   shortcuts.
+   tagged `v2.1.4` and published at
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>; `main` is
+   one release-record documentation commit ahead of the tag. The phone runs the
+   **2.1.4 release APK** (versionCode 8, same debug key), so future releases
+   install over it with no re-pair. `bin/sawt` is a gitignored local build used
+   by the desktop shortcuts.
 3. Remaining work, in the order the user cares about:
    - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
      (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
@@ -130,8 +131,11 @@
 - Installed the release APK over the debug build: versionCode 8 /
   versionName 2.1.4, `0 FATAL`; the service streamed over USB/ADB
   (`rtt 15 ms`) after the install.
-- Committed, tagged `v2.1.4`, and pushed; GitHub Actions publishes the
-  release.
+- Committed, tagged `v2.1.4` (`2f0aff7`), and pushed. GitHub Actions run
+  `47558483916` succeeded and published
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4> with
+  `sawt-plus.apk`, `sawt-linux-amd64`, `sawt-plus-source.zip`, and
+  `SHA256SUMS`.
 
 ### Verified
 - `apksigner verify --print-certs` → same SHA-256 certificate as 2.1.2/2.1.3.
@@ -140,6 +144,9 @@
 - Phone: versionCode 8, versionName 2.1.4; `adb logcat -b crash` has
   `0 FATAL`; daemon status `streaming` over `adb:` with `rtt 15 ms`.
 - `go build ./...`, `go vet ./...`, `go test ./...` green before packaging.
+- Downloaded the published assets and compared hashes: `sawt-plus.apk`
+  `e1a8372b…f58d0208f` and `sawt-linux-amd64` `ddf24ec6…98ab5290`, exactly the
+  local files. The release body is `docs/release-notes/v2.1.4.md`.
 
 ### Next
 - Verify the GitHub Release assets and hashes after CI, then decide phase ٧
