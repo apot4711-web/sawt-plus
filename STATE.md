@@ -6,28 +6,22 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (release 2.1.3 + unreleased main, 2026-12-05)
+## Current state (Sawt+ 2.1.4, 2026-12-05)
 
-- Released: **2.1.3** (versionCode 7, versionName 2.1.3), 2026-12-03:
-  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.3>.
-  Same signing cert as 2.1.2 (debug key), so it installs over 2.1.2 with no
-  re-pair. APK SHA-256 `eb2d9546…0849bc7` (rebuilt after review), Linux
-  binary `854a4a0a…8debb039`
-  (`sawt 2.1.3`). APK installed on the phone and streamed over Wi‑Fi (the
-  phone now carries the Session-56 debug build).
-- 2.1.3 adds, over 2.1.2: the home-screen **Allow Wi‑Fi connection** switch
-  (with a confirmation before dropping a live stream), a Wi‑Fi high-perf lock
-  held only while a client streams, idempotent settings reloads, durable Stop,
-  per-client ADB queues, a rotated daemon log, the 1 MiB API body cap, the
-  FIFO partial-frame fix, and the full Arabic web interface. Details in
+- Released: **2.1.4** (versionCode 8, versionName 2.1.4), 2026-12-05:
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>.
+  Same signing cert as 2.1.3 (debug key), so it installs over 2.1.3 with no
+  re-pair. APK SHA-256 `e1a8372b…f58d0208f`, Linux binary
+  `ddf24ec6…98ab5290` (`sawt 2.1.4`). The release APK is installed on the
+  phone (versionCode 8) and streamed over USB/ADB.
+- 2.1.4 adds, over 2.1.3: the top-bar **power button** (daemon-only stop with a
+  confirmation dialog and a quiet final state), the saved Wi‑Fi row staying
+  visible while USB/ADB streams, automatic USB/ADB discovery, the saved-active
+  hint, the streaming-tile pulse, and the phase-4 accessibility-idle app fix.
+  Details in `docs/release-notes/v2.1.4.md`.
+- Previous release: **2.1.3** (versionCode 7), 2026-12-03 — the Wi‑Fi switch,
+  battery/reliability work and the Arabic web interface; details in
   `docs/release-notes/v2.1.3.md`.
-- Unreleased on `main`: phase 4's accessibility-idle app fix (committed
-  `b7ce2e9`) plus the web work of Sessions 57–59, committed and pushed in
-  `1ef9abd` (web) and `b8f575f` (docs) — the phase-10 red power button in the
-  top bar (daemon-only stop, confirmation dialog, quiet final state), the saved
-  Wi‑Fi row staying visible while USB/ADB streams, automatic discovery of the
-  USB/ADB row, the saved-devices active hint, and the tile pulse. Listed under
-  “Unreleased” in `CHANGELOG.md`.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -45,30 +39,23 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 59 (phases 4 and 10 plus the
-   device-list fixes).
-2. `apk/sawt-plus-2.1.3.apk` and `bin/sawt-linux-amd64` are still the 2.1.3
-   release, tagged `v2.1.3`. `main` is ahead of that tag by the phase 9,
-   ٣-ج, ٣-د, phase 4 and phase 10 work, and the web work of Sessions 57–59 is
-   **committed and pushed**, so the next release is **2.1.4**: version bump +
-   explicit release approval.
-   The phone currently runs the Session-56 **debug APK** (versionCode 7,
-   debug-signed with the same key), installed over 2.1.3, so a 2.1.4 release
-   installs over it without uninstalling or re-pairing.
-   `bin/sawt` is a gitignored local build used by the desktop shortcuts.
+   is green as of `main` after Session 60 (2.1.4 released).
+2. `apk/sawt-plus-2.1.4.apk` and `bin/sawt-linux-amd64` are the 2.1.4 release,
+   tagged `v2.1.4`; `main` and the tag match apart from the release-record
+   documentation commit. The phone runs the **2.1.4 release APK**
+   (versionCode 8, same debug key), so future releases install over it with no
+   re-pair. `bin/sawt` is a gitignored local build used by the desktop
+   shortcuts.
 3. Remaining work, in the order the user cares about:
    - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
      (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
      ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
      5 GHz network. Recorded in Session 54.
-   - phase ٤ — `uiautomator` idle/500 ms indicator: **done and live-verified**
-     (Session 56). Phase ١٠ (top-bar stop button + confirmation) is **done and
-     browser-verified** (Session 57), committed in `1ef9abd`.
-   - phase ١٠ — "stop Sawt+ on this computer" from the web (daemon only; the
-     phone service and the protocol are untouched): implemented; button in the
-     top bar corner, modal confirmation, final banner, no false offline error.
-   - pending decisions: ٥ (USB without prior pairing, security), ٧ (autostart
-     scope), ٨ (logo), and whether `sawt status` should keep auto-starting.
+   - **Next feature:** decide phase ٧ (autostart scope: phone, computer, or
+     both), then phase ٥ (USB without prior pairing, security) and phase ٨
+     (logo).
+   - pending decisions: ٥, ٧, ٨, and whether `sawt status` should keep
+     auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
 4. Live-testing recipe that works: the in-app browser opens
@@ -122,6 +109,41 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 60 (2026-12-05) — release 2.1.4
+
+### Done
+- `app/build.gradle`: `versionCode 8`, `versionName '2.1.4'`;
+  `internal/version.Version = "2.1.4"`.
+- `CHANGELOG.md`: `# Unreleased` became
+  `# Sawt+ 2.1.4 — Web stop control, device lists, and accessibility`; new
+  `docs/release-notes/v2.1.4.md` (English + Arabic).
+- `AGENTS.md`: ready artifact is now `apk/sawt-plus-2.1.4.apk`.
+- Built `apk/sawt-plus-2.1.4.apk`: `assembleRelease` (offline, excluding
+  `lintVitalRelease`, `lintVitalAnalyzeRelease`, `lintVitalReportRelease`),
+  `zipalign -p 4`, signed with `~/.android/debug.keystore`. Same certificate
+  `b3504a96…`; SHA-256 `e1a8372b…f58d0208f`.
+- Rebuilt `bin/sawt-linux-amd64` (`CGO_ENABLED=0`, `-trimpath`,
+  `-ldflags="-s -w"`); it reports `sawt 2.1.4`; SHA-256
+  `ddf24ec6…98ab5290`.
+- Removed the old 2.1.3 APK from `apk/` and updated `SHA256SUMS`.
+- Installed the release APK over the debug build: versionCode 8 /
+  versionName 2.1.4, `0 FATAL`; the service streamed over USB/ADB
+  (`rtt 15 ms`) after the install.
+- Committed, tagged `v2.1.4`, and pushed; GitHub Actions publishes the
+  release.
+
+### Verified
+- `apksigner verify --print-certs` → same SHA-256 certificate as 2.1.2/2.1.3.
+- `aapt2 dump badging` → `versionCode 8`, `versionName 2.1.4`, targetSdk 35.
+- `zipalign -c -p 4` clean; `sha256sum` matches `SHA256SUMS`.
+- Phone: versionCode 8, versionName 2.1.4; `adb logcat -b crash` has
+  `0 FATAL`; daemon status `streaming` over `adb:` with `rtt 15 ms`.
+- `go build ./...`, `go vet ./...`, `go test ./...` green before packaging.
+
+### Next
+- Verify the GitHub Release assets and hashes after CI, then decide phase ٧
+  (autostart scope), phase ٥ (USB without prior pairing), and phase ٨ (logo).
 
 ## Session 59 (2026-12-05) — the USB/ADB row now appears without pressing “Scan network”
 

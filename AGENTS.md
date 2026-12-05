@@ -51,7 +51,7 @@
 - Go client/daemon: `cmd/`, `internal/`
 - Android app: `app/src/main/java/com/sawtplus/app/`
 - App id: `com.sawtplus.app`
-- Ready artifacts: `apk/sawt-plus-2.1.3.apk` and `bin/sawt-linux-amd64`.
+- Ready artifacts: `apk/sawt-plus-2.1.4.apk` and `bin/sawt-linux-amd64`.
   Users install these; do not put Android build instructions in README.
 - Protocol: WebSocket text control + binary `s16le` 48000 Hz mono 20 ms.
 - Two equal transports, neither is a fallback: Wi-Fi (local network, `wss://`

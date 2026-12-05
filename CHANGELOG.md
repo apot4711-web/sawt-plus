@@ -1,4 +1,4 @@
-# Unreleased
+# Sawt+ 2.1.4 — Web stop control, device lists, and accessibility
 
 - App: the window stays accessibility-idle while audio flows, so
   `uiautomator dump` returns in ~3 s instead of timing out (phase 4).
