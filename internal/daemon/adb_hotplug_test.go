@@ -84,6 +84,50 @@ func TestPairedADBTarget(t *testing.T) {
 	}
 }
 
+func TestHotplugTargetUSBPreference(t *testing.T) {
+	d := hotplugTestDaemon(t, nil)
+	d.cfgMu.Lock()
+	d.cfg.Daemon.AutoTransport = config.AutoTransportUSB
+	d.cfgMu.Unlock()
+	if got, ok := d.hotplugTarget("SERIAL9"); !ok || got != "adb:SERIAL9" {
+		t.Fatalf("usb preference target = (%q, %v), want (adb:SERIAL9, true)", got, ok)
+	}
+
+	d.cfgMu.Lock()
+	d.cfg.Daemon.AutoTransport = config.AutoTransportAuto
+	d.cfgMu.Unlock()
+	if got, ok := d.hotplugTarget("SERIAL9"); ok || got != "" {
+		t.Fatalf("auto preference target = (%q, %v), want (\"\", false) with no pairings", got, ok)
+	}
+}
+
+func TestADBToken(t *testing.T) {
+	one := config.DeviceEntry{Address: "192.168.1.5:8765", Token: "tok1"}
+	two := config.DeviceEntry{Address: "192.168.1.6:8765", Token: "tok2"}
+
+	tests := []struct {
+		name    string
+		devices []config.DeviceEntry
+		want    string
+	}{
+		{"no pairing sends no token", nil, ""},
+		{"one pairing sends its token", []config.DeviceEntry{one}, "tok1"},
+		{"two pairings are ambiguous, send none", []config.DeviceEntry{one, two}, ""},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			d := hotplugTestDaemon(t, tc.devices)
+			got, err := d.adbToken()
+			if err != nil {
+				t.Fatalf("adbToken error: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("adbToken = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestADBHotplugSerialsNoADB verifies the watcher degrades to "nothing
 // attached" where adb is not installed (this test environment).
 func TestADBHotplugSerialsNoADB(t *testing.T) {

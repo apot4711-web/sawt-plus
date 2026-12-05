@@ -181,3 +181,14 @@ func (c *Client) Config(ctx context.Context) (*config.Config, error) {
 	err := c.do(ctx, http.MethodGet, "/api/config", nil, &cfg)
 	return &cfg, err
 }
+
+// SetConfig updates the running daemon's configuration. Pairing tokens are
+// stripped from the public config the daemon serves, and the update endpoint
+// deliberately ignores the device list, so a read-modify-write is safe.
+func (c *Client) SetConfig(ctx context.Context, cfg config.Config) (*config.Config, error) {
+	var out config.Config
+	if err := c.do(ctx, http.MethodPut, "/api/config", cfg, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}

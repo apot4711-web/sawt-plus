@@ -6,7 +6,7 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.1.4, 2026-12-05)
+## Current state (Sawt+ 2.1.4 released + 2.2.0 on main, 2026-12-05)
 
 - Released: **2.1.4** (versionCode 8, versionName 2.1.4), 2026-12-05:
   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>.
@@ -22,6 +22,12 @@
 - Previous release: **2.1.3** (versionCode 7), 2026-12-03 — the Wi‑Fi switch,
   battery/reliability work and the Arabic web interface; details in
   `docs/release-notes/v2.1.3.md`.
+- Unreleased on `main`: **2.2.0** (versionCode 9, versionName 2.2.0) — USB/ADB
+  works without a prior Wi‑Fi pairing (the phone trusts adbd UIDs 2000/0 and
+  keeps the token as a fallback), plus the `auto_transport` preference
+  (`auto|usb|wifi`) with `sawt autotransport` and a “Preferred connection”
+  select in the web device dialog. The phone currently runs the 2.2.0
+  **debug** APK (same debug key), so a 2.2.0 release installs over it.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -39,23 +45,24 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 60 (2.1.4 released).
-2. `apk/sawt-plus-2.1.4.apk` and `bin/sawt-linux-amd64` are the 2.1.4 release,
-   tagged `v2.1.4` and published at
-   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>; `main` is
-   one release-record documentation commit ahead of the tag. The phone runs the
-   **2.1.4 release APK** (versionCode 8, same debug key), so future releases
-   install over it with no re-pair. `bin/sawt` is a gitignored local build used
-   by the desktop shortcuts.
+   is green as of `main` after Session 61 (2.2.0 work, not released yet).
+2. `apk/sawt-plus-2.1.4.apk` and `bin/sawt-linux-amd64` are still the 2.1.4
+   release, tagged `v2.1.4` and published at
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.4>. The phone
+   runs the **2.2.0 debug APK** (versionCode 9, same debug key), built from
+   the current tree, so a 2.2.0 release installs over it with no re-pair.
+   `bin/sawt` is a gitignored local build used by the desktop shortcuts.
 3. Remaining work, in the order the user cares about:
+   - **Release 2.2.0** (pending explicit approval): build the release APK and
+     binary, update `apk/`/`bin/`/`SHA256SUMS`, release notes, commit, tag,
+     publish.
    - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
      (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
      ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
      5 GHz network. Recorded in Session 54.
-   - **Next feature:** decide phase ٧ (autostart scope: phone, computer, or
-     both), then phase ٥ (USB without prior pairing, security) and phase ٨
-     (logo).
-   - pending decisions: ٥, ٧, ٨, and whether `sawt status` should keep
+   - **Next feature:** phase ٧ (autostart scope: phone, computer, or both),
+     then phase ٨ (logo). Phase ٥ is done and waits for the 2.2.0 release.
+   - pending decisions: ٧, ٨, and whether `sawt status` should keep
      auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
@@ -110,6 +117,71 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 61 (2026-12-05) — phase 5: USB without a Wi‑Fi pairing + auto-transport preference
+
+### Decisions (user)
+- Trust adbd UIDs **2000 (shell) and 0 (root)**; no in-app switch (the USB
+  debugging authorization prompt is the gate).
+- Drop any wireless-ADB-specific feature (it uses the same Wi‑Fi and is not
+  faster).
+- Version **2.2.0**.
+- Transport preference: wait rather than switch mid-stream; take over when the
+  stream is idle or failed.
+
+### App (`AdbServer.java`)
+- On `accept()`, read `LocalSocket.getPeerCredentials()`; a peer with UID 2000
+  or 0 is accepted without a token. Any other UID must still present a valid
+  `TOKEN`; if the credentials cannot be read, the token path is used.
+- Logs the accepted/rejected UID. Protocol remains backward compatible: an old
+  client still sends `TOKEN`, and the trusted path ignores it.
+
+### Daemon / CLI
+- `adbToken()` sends a token only when exactly one pairing exists; zero or
+  several pairings send none and rely on the phone's UID trust.
+- `streamADB()` logs the tokenless path; no more "pair over Wi-Fi first" error.
+- New `Daemon.AutoTransport` (`auto|usb|wifi`, default `auto`):
+  - `auto`: Wi‑Fi at daemon start, USB on cable appearance while idle (old
+    behaviour).
+  - `usb`: try the cable first at start, fall back to Wi‑Fi when none is
+    attached; hotplug accepts any authorized cable, even with no pairing.
+  - `wifi`: never auto-connect ADB.
+- `sawt autotransport [auto|usb|wifi]` and a **Preferred connection** select
+  in the web device dialog (`/api/config`, persisted in `config.toml`).
+- USB takeover on idle/failed streams (does not interrupt an active stream).
+  An explicit Disconnect is remembered until the cable is replugged or the user
+  connects again.
+- A bare `adb:` target (e.g. `sawt adb run` with no serial) now resolves the
+  attached serial and model in `streamADB`, so the active status address matches
+  the discovered row and the same phone no longer appears twice (active +
+  available).
+
+### Docs
+- README (ar/en), `docs/advanced*`, fastlane full descriptions, CHANGELOG
+  (2.2.0 unreleased). The old “pair over Wi‑Fi first” wording is gone from the
+  source docs.
+
+### Verified
+- Debug APK (versionCode 9 / 2.2.0) installed over 2.1.4; `0 FATAL`.
+- Tokenless path: moved `config.toml` aside (zero devices) → `sawt adb run`
+  streamed over ADB; daemon log showed the UID-trust message; config restored.
+- `sawt autotransport auto|usb|wifi` + daemon restart with both Wi‑Fi and cable
+  available → `wifi`, `wifi`, `adb` respectively. Final preference: **usb**.
+- `sawt disconnect` with the cable attached stayed `idle` for 7 s (no
+  auto-reconnect); `sawt adb run` reconnected.
+- Web select: options localized (`تلقائي`, `USB/ADB أولًا`, `Wi‑Fi فقط`),
+  changes persist, 0 console errors.
+- After the bare-`adb:` fix, scanning while the cable streams shows:
+  Active `RMX3710 · adb:WKTK6XLZTCMZAI6P`, Available `0`, Saved `1`
+  (the Wi‑Fi pairing). The phone is no longer listed twice.
+- `go build ./...`, `go vet ./...`, `go test ./...`, `node --check` green.
+- UID policy unit tests (shell/root trusted, -1/1000/10001/10234 rejected)
+  compiled and ran with the cached JUnit jars. They are **not** in the Gradle
+  build because offline dependency resolution failed; the device-level
+  different-UID rejection test was not run (needs a second app).
+
+### Next
+- Release 2.2.0 with explicit approval, then phase ٧ (autostart scope).
 
 ## Session 60 (2026-12-05) — release 2.1.4
 

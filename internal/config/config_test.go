@@ -60,6 +60,27 @@ func TestRemoveDevice(t *testing.T) {
 	}
 }
 
+func TestAutoTransportNormalize(t *testing.T) {
+	cfg := Default()
+	if cfg.Daemon.AutoTransport != AutoTransportAuto {
+		t.Fatalf("default auto transport = %q, want %q", cfg.Daemon.AutoTransport, AutoTransportAuto)
+	}
+	for _, mode := range []string{AutoTransportAuto, AutoTransportUSB, AutoTransportWiFi} {
+		cfg.Daemon.AutoTransport = mode
+		cfg.Normalize()
+		if cfg.Daemon.AutoTransport != mode {
+			t.Fatalf("Normalize changed %q to %q", mode, cfg.Daemon.AutoTransport)
+		}
+	}
+	for _, invalid := range []string{"", "usb2", "WiFi"} {
+		cfg.Daemon.AutoTransport = invalid
+		cfg.Normalize()
+		if cfg.Daemon.AutoTransport != AutoTransportAuto {
+			t.Fatalf("Normalize(%q) = %q, want %q", invalid, cfg.Daemon.AutoTransport, AutoTransportAuto)
+		}
+	}
+}
+
 func TestLoadAPITokenCreatesPrivateFile(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 

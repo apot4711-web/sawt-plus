@@ -2,6 +2,6 @@ package version
 
 const (
 	App       = "sawt"
-	Version   = "2.1.4"
+	Version   = "2.2.0"
 	UserAgent = "sawt/" + Version
 )

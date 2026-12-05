@@ -67,6 +67,8 @@ func run(args []string) int {
 		return runGain(rest)
 	case "mute":
 		return runMute(rest)
+	case "autotransport", "auto-transport":
+		return runAutoTransport(rest)
 	case "adb":
 		return runADB(rest)
 	case "desktop":
@@ -694,6 +696,41 @@ func runMute(args []string) int {
 	return 0
 }
 
+// runAutoTransport reads or sets Daemon.AutoTransport: which transport the
+// daemon prefers when it auto-connects on start.
+func runAutoTransport(args []string) int {
+	c, _, err := ensureDaemon()
+	if err != nil {
+		log.Error("daemon", "err", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cfg, err := c.Config(ctx)
+	if err != nil {
+		log.Error("config", "err", err)
+		return 1
+	}
+	if len(args) < 1 {
+		fmt.Println(cfg.Daemon.AutoTransport)
+		return 0
+	}
+	mode := strings.ToLower(args[0])
+	switch mode {
+	case config.AutoTransportAuto, config.AutoTransportUSB, config.AutoTransportWiFi:
+	default:
+		fmt.Fprintln(os.Stderr, "usage: sawt autotransport [auto|usb|wifi]")
+		return 2
+	}
+	cfg.Daemon.AutoTransport = mode
+	if _, err := c.SetConfig(ctx, *cfg); err != nil {
+		log.Error("autotransport", "err", err)
+		return 1
+	}
+	fmt.Printf("auto transport set to %s\n", mode)
+	return 0
+}
+
 // ---------------------------------------------------------------------------
 // ADB, build, install
 // ---------------------------------------------------------------------------
@@ -871,6 +908,7 @@ Commands:
   disconnect, stop    Stop streaming
   gain 1.5x           Set input level (0..8, or 0%..800%)
   mute [on|off]       Mute or unmute the microphone (default: toggle)
+  autotransport MODE  Auto-connect preference: auto, usb, or wifi
   adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install
   desktop [action]    Linux shortcuts: install, remove, status [--desktop]
   version             Print the version

@@ -321,7 +321,7 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request) {
-	s.daemon.Disconnect()
+	s.daemon.DisconnectUser()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 

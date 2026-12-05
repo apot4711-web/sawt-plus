@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/apot4711-web/sawt-plus/internal/adb"
+	"github.com/apot4711-web/sawt-plus/internal/config"
 )
 
 // adbHotplugInterval is how often the daemon polls `adb devices` while it
@@ -72,20 +73,56 @@ func (d *Daemon) adbHotplugLoop(ctx context.Context) {
 		if !d.Config().Daemon.AutoConnect {
 			continue
 		}
-		if d.Status().State != StateIdle {
+		if d.Config().Daemon.AutoTransport == config.AutoTransportWiFi {
 			continue
 		}
-		for _, serial := range fresh {
-			target, ok := d.pairedADBTarget(serial)
-			if !ok {
-				continue
-			}
-			d.Log("info", "USB device %s attached; auto-connecting", serial)
-			if err := d.StartStream(target); err != nil {
-				d.Log("warn", "adb hotplug auto-connect: %v", err)
-			}
-			break
+		if len(fresh) > 0 {
+			// A new physical cable event clears an earlier explicit
+			// Disconnect; keeping the cable in must not.
+			d.mu.Lock()
+			d.userDisconnected = false
+			d.mu.Unlock()
 		}
+		if d.Status().State == StateIdle {
+			for _, serial := range fresh {
+				target, ok := d.hotplugTarget(serial)
+				if !ok {
+					continue
+				}
+				d.Log("info", "USB device %s attached; auto-connecting", serial)
+				if err := d.StartStream(target); err != nil {
+					d.Log("warn", "adb hotplug auto-connect: %v", err)
+				}
+				break
+			}
+		}
+		// With the USB preference, take over an idle or failed stream when a
+		// cable is attached. This covers "Wi-Fi died while the cable was
+		// already plugged in" without interrupting an active stream.
+		if d.Config().Daemon.AutoTransport == config.AutoTransportUSB && len(present) > 0 {
+			d.takeOverUSB(present[0])
+		}
+	}
+}
+
+// takeOverUSB switches to a USB/ADB target when the USB preference is on, the
+// stream is idle or failed, and the same cable is not already the target. An
+// explicit user Disconnect is respected until the cable is replugged.
+func (d *Daemon) takeOverUSB(serial string) {
+	d.mu.RLock()
+	userOff := d.userDisconnected
+	last := d.lastTarget
+	state := d.status.State
+	d.mu.RUnlock()
+	if userOff || serial == "" || last == "adb:"+serial {
+		return
+	}
+	if state != StateIdle && state != StateError {
+		return
+	}
+	d.Log("info", "USB preferred: switching to %s", serial)
+	if err := d.StartStream("adb:" + serial); err != nil {
+		d.Log("warn", "USB switch: %v", err)
 	}
 }
 
@@ -103,6 +140,17 @@ func (d *Daemon) adbHotplugSerials(ctx context.Context) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// hotplugTarget applies Daemon.AutoTransport to a freshly attached serial.
+// "usb" trusts any authorized cable (the phone accepts adbd's UID without a
+// pairing token); "auto" keeps the historical rule that only a known phone is
+// eligible.
+func (d *Daemon) hotplugTarget(serial string) (string, bool) {
+	if d.Config().Daemon.AutoTransport == config.AutoTransportUSB {
+		return "adb:" + serial, true
+	}
+	return d.pairedADBTarget(serial)
 }
 
 // pairedADBTarget maps an attached USB serial to a stream target eligible

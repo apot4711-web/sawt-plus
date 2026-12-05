@@ -1,3 +1,18 @@
+# Unreleased — 2.2.0
+
+- **USB/ADB works without a prior Wi-Fi pairing.** The phone accepts a
+  connection from the ADB daemon (UID `shell`/`root`) and keeps the pairing
+  token as a fallback for every other UID, so a cable-only phone needs only
+  USB debugging authorization.
+- New auto-connect preference: `sawt autotransport auto|usb|wifi`, or
+  **Preferred connection** in the web device dialog. `usb` tries the cable
+  first when the daemon starts and falls back to Wi-Fi when no cable is
+  attached.
+- README, the advanced guide and the fastlane description no longer ask for a
+  Wi-Fi pairing before using USB.
+- Updating both the app and the computer binary is required for the new
+  cable-only path; the token path keeps older app builds working.
+
 # Sawt+ 2.1.4 — Web stop control, device lists, and accessibility
 
 - App: the window stays accessibility-idle while audio flows, so

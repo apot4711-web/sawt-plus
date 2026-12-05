@@ -103,6 +103,9 @@ type Daemon struct {
 	logs                []LogEntry
 	closed              bool
 	lastTarget          string
+	// userDisconnected remembers an explicit Disconnect so the USB
+	// auto-transport preference does not immediately reconnect the same cable.
+	userDisconnected bool
 	// pairThrottle maps a normalized target address to its pairing-attempt
 	// throttle state. Guarded by mu.
 	pairThrottle map[string]*pairThrottleState
@@ -618,6 +621,7 @@ func (d *Daemon) StartStream(target string) error {
 		return ErrClosed
 	}
 	d.lastTarget = entry.Address
+	d.userDisconnected = false
 	if transport != "adb" {
 		d.status.Device = entry.Name
 		d.status.DeviceID = entry.ID
@@ -665,6 +669,17 @@ func (d *Daemon) Disconnect() {
 	d.status.LastFrameAt = time.Time{}
 	d.mu.Unlock()
 	d.setState(StateIdle, nil)
+}
+
+// DisconnectUser is the explicit "Disconnect" action from the API/CLI/web UI.
+// It remembers the choice so the USB auto-transport preference does not
+// reconnect a cable that is still plugged in until the user asks again or
+// replugs it.
+func (d *Daemon) DisconnectUser() {
+	d.mu.Lock()
+	d.userDisconnected = true
+	d.mu.Unlock()
+	d.Disconnect()
 }
 
 func (d *Daemon) wifiLoop(ctx context.Context, entry config.DeviceEntry) {
@@ -1301,11 +1316,13 @@ func (d *Daemon) adbLoop(ctx context.Context, target string) {
 	}
 }
 
-// adbToken returns the pairing token to present on the ADB transport.
-// The phone's ADB socket requires the same long-term pairing token as Wi-Fi,
-// so the device must have been paired over Wi-Fi at least once. The ADB
-// device serial cannot be matched to a saved entry, so exactly one paired
-// device must exist; otherwise the choice would be ambiguous.
+// adbToken returns the pairing token to present on the ADB transport, or ""
+// when there is no unambiguous token. The phone's ADB socket accepts a trusted
+// peer UID (shell/root) without a token in app 2.2.0+, so a cable-only phone
+// no longer needs a prior Wi-Fi pairing. With exactly one saved pairing we
+// still send its token, which keeps older app builds working and adds defence
+// in depth; with zero or several pairings the choice would be ambiguous, so we
+// send nothing and rely on the UID trust.
 func (d *Daemon) adbToken() (string, error) {
 	d.cfgMu.RLock()
 	defer d.cfgMu.RUnlock()
@@ -1318,14 +1335,10 @@ func (d *Daemon) adbToken() (string, error) {
 		count++
 		token = dev.Token
 	}
-	switch {
-	case count == 1:
+	if count == 1 {
 		return token, nil
-	case count == 0:
-		return "", errors.New("no paired device: pair over Wi-Fi first (sawt pair HOST:PORT CODE)")
-	default:
-		return "", errors.New("multiple paired devices: unpair the ones you don't use (sawt unpair) or connect over Wi-Fi")
 	}
+	return "", nil
 }
 
 func (d *Daemon) streamADB(ctx context.Context, serial string) error {
@@ -1342,6 +1355,26 @@ func (d *Daemon) streamADB(ctx context.Context, serial string) error {
 	d.Log("info", "waiting for ADB device %s", firstNonEmpty(serial, "(default)"))
 	if err := m.Wait(ctx); err != nil {
 		return err
+	}
+	deviceName := serial
+	// Resolve the actual serial and model. A bare `sawt adb run` lets adb pick
+	// the device; using the resolved serial keeps the status address equal to
+	// the discovered row (otherwise the same phone appears as "available" and
+	// "active" at once).
+	listCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	devices, listErr := m.Devices(listCtx)
+	cancel()
+	if listErr == nil {
+		for _, dev := range devices {
+			if dev.State != "device" {
+				continue
+			}
+			if serial == "" || dev.Serial == serial {
+				serial = dev.Serial
+				deviceName = firstNonEmpty(dev.Model, dev.Serial)
+				break
+			}
+		}
 	}
 	if err := m.Grant(ctx, "com.sawtplus.app"); err != nil {
 		d.Log("warn", "permissions: %v", err)
@@ -1375,18 +1408,23 @@ func (d *Daemon) streamADB(ctx context.Context, serial string) error {
 	}
 	defer conn.Close()
 
-	// Protocol v2 handshake: present the pairing token first. The phone
-	// closes the connection without starting capture if it is wrong.
-	_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-	if _, err := fmt.Fprintf(conn, "TOKEN %s\n", token); err != nil {
-		return fmt.Errorf("adb auth: %w", err)
+	// Protocol: a paired client presents the token first. A trusted ADB peer
+	// (shell/root, see AdbServer on the phone) is accepted without one, which
+	// is what makes a cable-only, never-paired phone work.
+	if token != "" {
+		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := fmt.Fprintf(conn, "TOKEN %s\n", token); err != nil {
+			return fmt.Errorf("adb auth: %w", err)
+		}
+	} else {
+		d.Log("info", "ADB: no unambiguous pairing token; relying on the phone's UID trust (app 2.2.0+)")
 	}
 
 	d.setState(StateStreaming, nil)
 	d.mu.Lock()
 	d.status.Transport = "adb"
 	d.status.Address = "adb:" + serial
-	d.status.Device = firstNonEmpty(serial, "Android device")
+	d.status.Device = firstNonEmpty(deviceName, serial, "Android device")
 	d.status.Clients = 1
 	d.mu.Unlock()
 	d.Log("info", "streaming over ADB from %s", firstNonEmpty(serial, "device"))
@@ -1411,11 +1449,24 @@ func (d *Daemon) streamADB(ctx context.Context, serial string) error {
 	}
 }
 
-// StartAutoConnect connects to the first saved device with a token.
+// StartAutoConnect connects to the preferred device when the daemon starts.
+// The preference is Daemon.AutoTransport: "auto" keeps Wi-Fi first (the
+// historical behaviour), "usb" tries an attached USB/ADB phone first and falls
+// back to Wi-Fi when no cable is present, and "wifi" never starts ADB here.
 func (d *Daemon) StartAutoConnect() {
 	cfg := d.Config()
 	if !cfg.Daemon.AutoConnect {
 		return
+	}
+	if cfg.Daemon.AutoTransport == config.AutoTransportUSB {
+		if serial, ok := d.firstADBSerial(); ok {
+			d.Log("info", "auto-connecting to USB device %s", serial)
+			if err := d.StartStream("adb:" + serial); err == nil {
+				return
+			} else {
+				d.Log("warn", "auto-connect USB: %v", err)
+			}
+		}
 	}
 	for _, dev := range cfg.Devices {
 		if dev.Token != "" {
@@ -1426,6 +1477,19 @@ func (d *Daemon) StartAutoConnect() {
 			return
 		}
 	}
+}
+
+// firstADBSerial returns the first authorized USB/ADB serial, if any. It uses
+// the same filter as the hotplug watcher (state "device", never unauthorized
+// or offline) and a short timeout so daemon startup is not delayed.
+func (d *Daemon) firstADBSerial() (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	serials := d.adbHotplugSerials(ctx)
+	if len(serials) == 0 {
+		return "", false
+	}
+	return serials[0], true
 }
 
 func (d *Daemon) Shutdown() {
@@ -1499,6 +1563,7 @@ func (d *Daemon) UpdateConfig(incoming config.Config) error {
 	}
 	d.cfg.Audio = incoming.Audio
 	d.cfg.Daemon.AutoConnect = incoming.Daemon.AutoConnect
+	d.cfg.Daemon.AutoTransport = incoming.Daemon.AutoTransport
 	d.cfg.Daemon.Reconnect = incoming.Daemon.Reconnect
 	d.cfg.UI = incoming.UI
 	return d.cfg.Save()

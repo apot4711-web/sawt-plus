@@ -232,16 +232,20 @@ other. Pick whichever suits the moment:
   reach the computer.
 - **Wired (USB/ADB)**: no shared network is needed — the cable alone carries
   the audio, latency is steadier, and plugging the cable back in reconnects
-  automatically once the phone is paired.
+  automatically once USB debugging is authorized.
 
-1. Pair with the phone once — the USB handshake reuses that pairing token (the
-   code protects the ADB socket from other apps on the phone; pairing straight
-   over USB is a later change).
-2. Enable USB debugging on the phone and connect the cable.
-3. Check the device: `adb devices` (or `sawt adb devices`).
-4. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with
+1. Enable USB debugging on the phone, connect the cable, and accept the
+   computer's debugging prompt. No prior Wi-Fi pairing is needed: the phone
+   accepts connections from the ADB daemon (UID `shell`/`root`) and rejects
+   ordinary apps; a valid pairing token is still accepted as a fallback.
+2. Check the device: `adb devices` (or `sawt adb devices`).
+3. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with
    `sawt adb run`, or pick the device labeled `USB/ADB` in the browser device
    list.
+4. Auto-connect preference: `sawt autotransport usb` makes the daemon try the
+   cable first when it starts (falling back to Wi-Fi when no cable is
+   attached). The web panel has the same choice under **Preferred
+   connection**.
 
 The app exposes a separate ADB socket (`sawt-plus`), so it does not collide
 with the original `audiosource` app.

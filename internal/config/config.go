@@ -80,10 +80,24 @@ type AudioConfig struct {
 }
 
 type DaemonConfig struct {
-	WebAddr     string `toml:"web_addr"`
-	AutoConnect bool   `toml:"auto_connect"`
-	Reconnect   bool   `toml:"reconnect"`
+	WebAddr       string `toml:"web_addr"`
+	AutoConnect   bool   `toml:"auto_connect"`
+	AutoTransport string `toml:"auto_transport"`
+	Reconnect     bool   `toml:"reconnect"`
 }
+
+// AutoTransport values for DaemonConfig.AutoTransport.
+const (
+	// AutoTransportAuto keeps the historical behaviour: Wi-Fi at daemon start,
+	// USB/ADB when a cable appears while idle.
+	AutoTransportAuto = "auto"
+	// AutoTransportUSB prefers a connected USB/ADB phone at daemon start and
+	// auto-connects it on appearance. Wi-Fi is the fallback when no cable is
+	// attached at start.
+	AutoTransportUSB = "usb"
+	// AutoTransportWiFi never auto-connects over USB/ADB.
+	AutoTransportWiFi = "wifi"
+)
 
 type UIConfig struct {
 	Theme string `toml:"theme"`
@@ -113,9 +127,10 @@ func Default() *Config {
 			PipeSize:    8192,
 		},
 		Daemon: DaemonConfig{
-			WebAddr:     "127.0.0.1:8787",
-			AutoConnect: true,
-			Reconnect:   true,
+			WebAddr:       "127.0.0.1:8787",
+			AutoConnect:   true,
+			AutoTransport: AutoTransportAuto,
+			Reconnect:     true,
 		},
 		UI: UIConfig{Theme: "auto"},
 	}
@@ -259,6 +274,11 @@ func (c *Config) normalize() {
 	}
 	if c.Daemon.WebAddr == "" {
 		c.Daemon.WebAddr = def.Daemon.WebAddr
+	}
+	switch c.Daemon.AutoTransport {
+	case AutoTransportAuto, AutoTransportUSB, AutoTransportWiFi:
+	default:
+		c.Daemon.AutoTransport = def.Daemon.AutoTransport
 	}
 	if c.UI.Theme == "" {
 		c.UI.Theme = def.UI.Theme

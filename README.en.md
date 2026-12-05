@@ -72,7 +72,7 @@
 > executable is all you need; no extra packages are required on the computer.
 
 > [!NOTE]
-> **About USB:** the cable needs no shared network. The pairing code protects the ADB socket from other apps on the phone, so pair once as described above; after that the cable connects automatically when you plug it in.
+> **About USB:** the cable needs no shared network and no prior Wi-Fi pairing. Enable USB debugging on the phone, authorize the computer, then run `sawt adb run` or pick the device tagged `USB/ADB`. The pairing code is still required only for connections from another app on the phone.
 
 > [!IMPORTANT]
 > **If you are updating from 2.0.2 or older:** update the phone app and the computer program together — old and new versions cannot talk to each other. If pairing is rejected after the update, tap **New code** in the app and pair again, and open **Settings → Certificate fingerprint** on the phone on the first connection so the computer pins the new certificate.

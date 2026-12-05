@@ -1,5 +1,6 @@
 package com.sawtplus.app;
 
+import android.net.Credentials;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
@@ -23,10 +24,22 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * flows; anything else and the socket is closed without starting capture.
  * This closes the hole where any app on the phone could tap the microphone
  * through the unauthenticated abstract socket.
+ *
+ * <p>Protocol v3 (USB without a prior Wi-Fi pairing): the abstract socket is
+ * only reachable through the phone's adbd, which runs as {@code shell}
+ * (UID 2000) or {@code root} (UID 0). A connection from one of those UIDs is
+ * therefore a computer the user already authorized for USB debugging, and is
+ * accepted without a token. Ordinary apps have different UIDs and still must
+ * present a valid token. If the peer UID cannot be read, the token path is
+ * used, so older pairings keep working.
  */
 final class AdbServer extends Thread {
     private static final String TAG = App.TAG;
     private static final String SOCKET_NAME = "sawt-plus";
+
+    /** Android's adb shell UID and root; trusted without a token. */
+    private static final int SHELL_UID = 2000;
+    private static final int ROOT_UID = 0;
 
     /** First line the client must send: "TOKEN <pairing-token>\n". */
     private static final String HANDSHAKE_PREFIX = "TOKEN ";
@@ -91,17 +104,23 @@ final class AdbServer extends Thread {
                 }
                 clientSocket = socket;
 
-                // Authenticate before any audio flows: the abstract socket is
-                // reachable by any app on the phone, so the client must prove
-                // it knows the pairing token first.
-                socket.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
+                // Authenticate before any audio flows. A peer from adbd
+                // (shell/root) is a USB-debugging-authorized computer and is
+                // trusted without a token; every other UID must prove it knows
+                // the pairing token.
                 InputStream in = socket.getInputStream();
-                String presented = readHandshakeLine(in);
-                if (presented == null || !tokens.isValidConstantTime(presented)) {
-                    Log.w(TAG, "ADB client rejected: authentication failed");
-                    continue; // finally closes the socket; capture never starts
+                int peerUid = peerUid(socket);
+                if (isTrustedUid(peerUid)) {
+                    Log.i(TAG, "ADB client accepted without token: uid=" + peerUid);
+                } else {
+                    socket.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
+                    String presented = readHandshakeLine(in);
+                    if (presented == null || !tokens.isValidConstantTime(presented)) {
+                        Log.w(TAG, "ADB client rejected: uid=" + peerUid + " authentication failed");
+                        continue; // finally closes the socket; capture never starts
+                    }
+                    socket.setSoTimeout(0);
                 }
-                socket.setSoTimeout(0);
 
                 OutputStream out = socket.getOutputStream();
 
@@ -140,14 +159,29 @@ final class AdbServer extends Thread {
         closeServerSocket();
     }
 
+    /** Returns the peer UID, or -1 when the platform cannot report it. */
+    private static int peerUid(LocalSocket socket) {
+        try {
+            Credentials creds = socket.getPeerCredentials();
+            return creds != null ? creds.getUid() : -1;
+        } catch (IOException e) {
+            Log.w(TAG, "ADB peer credentials unavailable: " + e.getMessage());
+            return -1;
+        }
+    }
+
+    /** adbd (shell) and root are the trusted USB-debugging peers. */
+    static boolean isTrustedUid(int uid) {
+        return uid == SHELL_UID || uid == ROOT_UID;
+    }
+
     /**
      * Reads the client's {@code TOKEN <token>\n} handshake line.
      *
      * @return the presented token, or null on timeout, EOF, overlong input,
      * or a malformed line. Never throws.
      */
-    private static String readHandshakeLine(InputStream in) {
-        ByteArrayOutputStream buf = new ByteArrayOutputStream(64);
+    private static String readHandshakeLine(InputStream in) {        ByteArrayOutputStream buf = new ByteArrayOutputStream(64);
         try {
             int b = in.read();
             while (b != -1 && b != '\n') {
