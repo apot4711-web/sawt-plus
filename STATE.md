@@ -6,14 +6,15 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.1.3, 2026-12-03)
+## Current state (Sawt+ 2.1.3, 2026-12-05)
 
 - Released: **2.1.3** (versionCode 7, versionName 2.1.3), 2026-12-03:
   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.1.3>.
   Same signing cert as 2.1.2 (debug key), so it installs over 2.1.2 with no
   re-pair. APK SHA-256 `eb2d9546…0849bc7` (rebuilt after review), Linux
   binary `854a4a0a…8debb039`
-  (`sawt 2.1.3`). APK installed on the phone and streamed over Wi‑Fi.
+  (`sawt 2.1.3`). APK installed on the phone and streamed over Wi‑Fi (the
+  phone now carries the Session-56 debug build).
 - 2.1.3 adds, over 2.1.2: the home-screen **Allow Wi‑Fi connection** switch
   (with a confirmation before dropping a live stream), a Wi‑Fi high-perf lock
   held only while a client streams, idempotent settings reloads, durable Stop,
@@ -37,18 +38,24 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 54 (`internal/desktop` tests included).
-2. Nothing is unreleased: `apk/sawt-plus-2.1.3.apk` and
-   `bin/sawt-linux-amd64` are the 2.1.3 release, tagged `v2.1.3`. Code changes
-   now need a new version bump and explicit release approval again.
+   is green as of `main` after Session 56 (phase 4 included).
+2. `apk/sawt-plus-2.1.3.apk` and `bin/sawt-linux-amd64` are still the 2.1.3
+   release, tagged `v2.1.3`. `main` is 12 commits ahead of that tag (phase 9,
+   ٣-ج, ٣-د) **and Session 56 (phase 4) is not even committed yet**, so the
+   next release is **2.1.4**: version bump + explicit release approval.
+   The phone currently runs the Session-56 **debug APK** (versionCode 7,
+   debug-signed with the same key), installed over 2.1.3, so a 2.1.4 release
+   installs over it without uninstalling or re-pairing.
    `bin/sawt` is a gitignored local build used by the desktop shortcuts.
 3. Remaining work, in the order the user cares about:
    - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
      (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
      ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
      5 GHz network. Recorded in Session 54.
-   - phase ٤ — `uiautomator` idle/500 ms indicator (next).
-   - phase ١٠ — "stop Sawt+ completely" from the web (phone service + daemon).
+   - phase ٤ — `uiautomator` idle/500 ms indicator: **done and live-verified**
+     (Session 56). Next: phase ١٠ (daemon-only stop button).
+   - phase ١٠ — "stop Sawt+ on this computer" from the web (daemon only;
+     the phone service and the protocol are untouched).
    - pending decisions: ٥ (USB without prior pairing, security), ٧ (autostart
      scope), ٨ (logo), and whether `sawt status` should keep auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
@@ -104,6 +111,81 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 56 (2026-12-05) — phase 4: accessibility-idle fix (implemented, not yet live-tested)
+
+### Root cause (confirmed in AOSP docs)
+- `uiautomator dump` calls `UiAutomation.waitForIdle(1000, 10000)`: it needs
+  **1000 ms without accessibility events** before it reads the tree, and it
+  aborts with `could not get idle state` after 10 s.
+- Every `TextView.setText` emits a content-changed accessibility event. While
+  audio flows, `ServiceState.frames` changes every 20 ms and the 500 ms poller
+  re-rendered the `source_info` line on every tick, so the window never went
+  quiet for a full second.
+- All other views were already guarded (`setTextIfChanged`,
+  `setColorIfChanged`, guarded `setChecked`/`setValue`/`setEnabled`/
+  `setVisibility`), so the counter line is the only periodic emitter.
+
+### Change (`app/src/main/java/com/sawtplus/app/MainActivity.java`)
+- Extracted `renderStats()`: renders `source_info` (source · frames · dropped)
+  only when the text actually changed **and** at least 1500 ms passed since the
+  last write (`STATS_INTERVAL_MS`).
+- With the 500 ms poller this yields a ~1.5 s counter cadence, leaving a
+  1500 ms quiet window (> the 1000 ms uiautomator needs, 500 ms margin).
+  Status/address/code/clients/error still render on the 500 ms poll and
+  immediately when their value changes.
+- `POLL_INTERVAL_MS` constant added; `SystemClock` import.
+
+### Verified
+- `./gradlew :app:assembleDebug --offline` → BUILD SUCCESSFUL.
+- `go build ./...`, `go vet ./...`, `go test ./...` green (no Go changes).
+- **Live on the phone (2026-12-05, debug APK installed, daemon streaming):**
+  - Before the fix, with the 2.1.3 build and a live stream:
+    `adb shell uiautomator dump` → `ERROR: could not get idle state` after
+    **12.6 s**, and `BufferQueueProducer` showed `fps=1.99` (a redraw every
+    500 ms).
+  - After the fix: the dump returns in **2.9 s**, and the redraw rate is
+    `fps=0.66` (`dur≈1500 ms`) — exactly the throttled cadence.
+  - Two dumps 5 s apart both parsed the app window and the counter advanced
+    `frames: 2968` → `frames: 3346`, so the numbers stay visibly live.
+  - `adb logcat -b crash | grep -c FATAL` = `0`; the service stayed up and the
+    daemon logged no reconnect during the test.
+
+### Next
+- Phase ١٠ as rescoped (daemon-only stop button in the web UI).
+
+## Session 55 (2026-12-05) — phase 10 rescoped: stop the PC daemon only
+
+### Decision (user)
+- The user rejected the Session 53 scope: stopping the phone service from the
+  web page is not part of this idea. Phase ١٠ now means **shut down the daemon
+  on the computer only**; the phone keeps recording until the user stops it in
+  the app or from the notification.
+- Still no remote-start button.
+
+### Why this is simpler
+- `POST /api/shutdown` already exists and works (`internal/api/server.go`,
+  `sawt shutdown`). No new protocol message, no `stop_service`, no changes to
+  `WifiServer`/`AdbServer`/`RecordService`, and therefore **no app+binary
+  lock-step release**.
+- The only real work is the page: button + confirmation, call the endpoint,
+  show a final state, and suppress the `EventSource.onerror` banner/polling
+  that would otherwise report "daemon offline" right after an intentional stop.
+- Wording must say the phone is unaffected, so nobody thinks the mic stopped.
+
+### Also checked
+- The page has no `shutdown` call today (only `setTimeout` hits); the existing
+  banner path is `connectEvents` in `internal/web/dist/index.html`.
+- `user_stopped` is set only by the app's Stop button
+  (`MainActivity.java:372`), which is why a remote stop would have needed the
+  phone-side work that is now dropped.
+
+### Files
+- `PLAN.md` phase ١٠, §5 decision row and the bottom checklist.
+- No code changed in this session.
+
+### Next
+- Phase ٤ (UI indicator / `uiautomator`), then phase ١٠ as rescoped.
 
 ## Session 54 (2026-12-03) — phase 3-د: the device list after Disconnect
 
@@ -180,7 +262,8 @@
   runs the existing `ACTION_STOP` path), then shuts the daemon down, so the
   page itself closes. The user explicitly does **not** want a remote-start
   button. The daemon must suppress ADB auto-reconnect after an intentional
-  stop.
+  stop. *(Superseded 2026-12-05: phase ١٠ is now the daemon only — see
+  Session 55.)*
 - **Phase ٧** now says explicitly that the web/CLI autostart switches are not
   implemented yet, and that autostart will default to **XDG autostart** so it
   works on distributions without systemd; a user systemd unit is optional.
