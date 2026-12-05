@@ -1,4 +1,4 @@
-# Unreleased — 2.2.0
+# Sawt+ 2.2.0 — USB without a Wi-Fi pairing, auto-transport preference
 
 - **USB/ADB works without a prior Wi-Fi pairing.** The phone accepts a
   connection from the ADB daemon (UID `shell`/`root`) and keeps the pairing
