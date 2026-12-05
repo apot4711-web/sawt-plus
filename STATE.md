@@ -48,10 +48,10 @@
    is green as of `main` after Session 59 (phases 4 and 10 plus the
    device-list fixes).
 2. `apk/sawt-plus-2.1.3.apk` and `bin/sawt-linux-amd64` are still the 2.1.3
-   release, tagged `v2.1.3`. `main` is 16 commits ahead of that tag (phase 9,
-   ٣-ج, ٣-د, phase 4, phase 10) and the web work of Sessions 57–59 is
-   **committed and pushed** (`1ef9abd`, `b8f575f`), so the next release is
-   **2.1.4**: version bump + explicit release approval.
+   release, tagged `v2.1.3`. `main` is ahead of that tag by the phase 9,
+   ٣-ج, ٣-د, phase 4 and phase 10 work, and the web work of Sessions 57–59 is
+   **committed and pushed**, so the next release is **2.1.4**: version bump +
+   explicit release approval.
    The phone currently runs the Session-56 **debug APK** (versionCode 7,
    debug-signed with the same key), installed over 2.1.3, so a 2.1.4 release
    installs over it without uninstalling or re-pairing.
