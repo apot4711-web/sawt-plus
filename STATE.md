@@ -22,12 +22,12 @@
   FIFO partial-frame fix, and the full Arabic web interface. Details in
   `docs/release-notes/v2.1.3.md`.
 - Unreleased on `main`: phase 4's accessibility-idle app fix (committed
-  `b7ce2e9`) plus the **uncommitted** web work of Sessions 57–59 — the
-  phase-10 red power button in the top bar (daemon-only stop, confirmation
-  dialog, quiet final state), the saved Wi‑Fi row staying visible while
-  USB/ADB streams, automatic discovery of the USB/ADB row, the saved-devices
-  active hint, and the tile pulse. Listed under “Unreleased” in
-  `CHANGELOG.md`.
+  `b7ce2e9`) plus the web work of Sessions 57–59, committed and pushed in
+  `1ef9abd` (web) and `b8f575f` (docs) — the phase-10 red power button in the
+  top bar (daemon-only stop, confirmation dialog, quiet final state), the saved
+  Wi‑Fi row staying visible while USB/ADB streams, automatic discovery of the
+  USB/ADB row, the saved-devices active hint, and the tile pulse. Listed under
+  “Unreleased” in `CHANGELOG.md`.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -45,12 +45,13 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 57 (phases 4 and 10 included).
+   is green as of `main` after Session 59 (phases 4 and 10 plus the
+   device-list fixes).
 2. `apk/sawt-plus-2.1.3.apk` and `bin/sawt-linux-amd64` are still the 2.1.3
-   release, tagged `v2.1.3`. `main` is 14 commits ahead of that tag (phase 9,
-   ٣-ج, ٣-د, phase 4) and the web work of **Sessions 57–59 is not committed
-   yet**, so the next release is **2.1.4**: version bump + explicit release
-   approval.
+   release, tagged `v2.1.3`. `main` is 16 commits ahead of that tag (phase 9,
+   ٣-ج, ٣-د, phase 4, phase 10) and the web work of Sessions 57–59 is
+   **committed and pushed** (`1ef9abd`, `b8f575f`), so the next release is
+   **2.1.4**: version bump + explicit release approval.
    The phone currently runs the Session-56 **debug APK** (versionCode 7,
    debug-signed with the same key), installed over 2.1.3, so a 2.1.4 release
    installs over it without uninstalling or re-pairing.
@@ -62,7 +63,7 @@
      5 GHz network. Recorded in Session 54.
    - phase ٤ — `uiautomator` idle/500 ms indicator: **done and live-verified**
      (Session 56). Phase ١٠ (top-bar stop button + confirmation) is **done and
-     browser-verified** (Session 57), not committed yet.
+     browser-verified** (Session 57), committed in `1ef9abd`.
    - phase ١٠ — "stop Sawt+ on this computer" from the web (daemon only; the
      phone service and the protocol are untouched): implemented; button in the
      top bar corner, modal confirmation, final banner, no false offline error.
@@ -147,6 +148,11 @@
   active Wi-Fi row stayed and the badge remained “streaming”; 0 console errors.
 - `node --check` clean, `go build ./...` / `go test ./...` green.
 
+### Committed
+- The web change and the state/changelog docs were committed as `1ef9abd`
+  (web) and `b8f575f` (docs), then this note was committed on top; all pushed
+  to `origin/main`.
+
 ### Note
 - “Saved devices” kept the total saved-pairing counter while the active saved
   row lived under “Active devices”, so it could show `1` with no row. To
@@ -194,7 +200,7 @@
   streams (`internal/daemon/daemon.go:SavedDevices`). The page no longer relies
   on that flag for grouping; aligning the API later is optional.
 
-## Session 57 (2026-12-05) — phase 10: stop the daemon from the web (done, not committed)
+## Session 57 (2026-12-05) — phase 10: stop the daemon from the web (done, committed)
 
 ### Scope
 - Daemon-only stop, as rescoped in Session 55. The phone service and the
@@ -259,8 +265,8 @@
 
 ### Next
 - Pending decisions ٥ (USB without prior pairing) and ٧ (autostart scope), then
-  phase ٨ (logo). All Session 56/57 changes are uncommitted; next release is
-  2.1.4 with explicit approval.
+  phase ٨ (logo). Sessions 56/57 changes are committed (`b7ce2e9`, `1ef9abd`,
+  `b8f575f`); next release is 2.1.4 with explicit approval.
 
 ## Session 56 (2026-12-05) — phase 4: accessibility-idle fix (done, live-verified)
 
