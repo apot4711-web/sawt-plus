@@ -13,6 +13,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -86,11 +87,26 @@ public class MainActivity extends AppCompatActivity {
     /** Set while a theme change is waiting for its fallback recreate. */
     private boolean themeRecreatePosted;
 
+    /** How often the screen re-reads ServiceState while it is visible. */
+    private static final long POLL_INTERVAL_MS = 500;
+    /**
+     * Minimum gap between two writes of the frame-counter line. uiautomator's
+     * dump waits for one full second without accessibility events, and every
+     * setText emits one; a 500 ms counter therefore made `uiautomator dump`
+     * fail with "could not get idle state". With the 500 ms poller this
+     * yields a ~1.5 s cadence, which leaves more than that quiet second.
+     */
+    private static final long STATS_INTERVAL_MS = 1500;
+    /** Time of the last frame-counter write, in uptime milliseconds. */
+    private long lastStatsAt;
+    /** Last frame-counter text that was actually rendered. */
+    private String lastStatsText = "";
+
     private final Runnable poller = new Runnable() {
         @Override
         public void run() {
             updateUi();
-            handler.postDelayed(this, 500);
+            handler.postDelayed(this, POLL_INTERVAL_MS);
         }
     };
 
@@ -756,6 +772,31 @@ public class MainActivity extends AppCompatActivity {
     // State rendering
     // ------------------------------------------------------------------
 
+    /**
+     * Renders the source/frames/dropped line, but at most once per
+     * {@link #STATS_INTERVAL_MS}. Everything else on the screen still follows
+     * the 500 ms poller; only this counter changes continuously while audio
+     * flows, and writing it every poll kept the window from ever going
+     * accessibility-idle (which breaks `uiautomator dump`).
+     */
+    private void renderStats() {
+        String source = ServiceState.source.isEmpty()
+                ? getString(R.string.source_default)
+                : ServiceState.source;
+        String text = getString(R.string.source_info, source,
+                ServiceState.frames, ServiceState.dropped);
+        if (text.equals(lastStatsText)) {
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now - lastStatsAt < STATS_INTERVAL_MS) {
+            return;
+        }
+        lastStatsAt = now;
+        lastStatsText = text;
+        sourceView.setText(text);
+    }
+
     private void updateUi() {
         if (statusView == null) {
             return;
@@ -813,10 +854,7 @@ public class MainActivity extends AppCompatActivity {
             setTextIfChanged(clientsView, getString(R.string.clients_connected, ServiceState.clients));
         }
 
-        String source = ServiceState.source.isEmpty()
-                ? getString(R.string.source_default)
-                : ServiceState.source;
-        setTextIfChanged(sourceView, getString(R.string.source_info, source, ServiceState.frames, ServiceState.dropped));
+        renderStats();
 
         String error = ServiceState.error == null ? "" : ServiceState.error;
         if (error.isEmpty()) {
