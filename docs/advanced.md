@@ -90,6 +90,11 @@ The browser opens at `http://127.0.0.1:8787`. Select the phone, enter the
 pairing code, and start streaming. After the first pairing, the connection is
 automatic.
 
+To stop the computer daemon from the page itself, use the **power button** in
+the top bar; this closes the daemon and the page only, while the phone keeps
+recording until you stop it in the app or from its notification.
+`sawt shutdown` does the same from the terminal.
+
 Alternative from the terminal:
 
 ```bash

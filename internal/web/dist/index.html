@@ -183,6 +183,7 @@
     }
     .icon-btn:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
     .icon-btn:active { background: color-mix(in srgb, currentColor 12%, transparent); }
+    .icon-btn.danger { color: var(--error); }
 
     .shell {
       max-width: 1120px;
@@ -415,17 +416,6 @@
     .device-icon.active { background: var(--primary); color: var(--on-primary); }
     .device-icon.saved { background: var(--secondary-container); color: var(--on-secondary-container); }
     .device-icon.available { background: var(--tertiary-container); color: var(--on-tertiary-container); }
-    .device-icon .presence {
-      position: absolute;
-      bottom: 3px;
-      inset-inline-end: 3px;
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: var(--ok);
-      border: 2px solid var(--surface-container-lowest);
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent);
-    }
     .device-main { flex: 1; min-width: 0; display: block; }
     .device-main b,
     .device-main bdi {
@@ -483,10 +473,14 @@
     .tag[data-state="pairing"],
     .tag[data-state="discovering"] { background: var(--warn-container); color: var(--warn); }
     .tag[data-state="error"] { background: var(--error-container); color: var(--on-error-container); }
-    .device[data-state="streaming"] .presence { animation: presence-pulse 2.6s var(--ease) infinite; }
-    @keyframes presence-pulse {
-      0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 30%, transparent); }
-      50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 8%, transparent); }
+    /* The streaming device pulses around its rounded tile instead of carrying
+       a small status dot inside it. */
+    .device[data-state="streaming"] .device-icon.active {
+      animation: device-pulse 2.6s var(--ease) infinite;
+    }
+    @keyframes device-pulse {
+      0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 38%, transparent); }
+      50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--primary) 10%, transparent); }
     }
     .chevron { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on-surface-variant); opacity: 0.75; }
     .chevron .icon { width: 20px; height: 20px; }
@@ -559,6 +553,7 @@
       cursor: pointer;
     }
     .status-line { margin-top: 16px; }
+    .shutdown-text { margin-top: 12px; color: var(--on-surface-variant); font-size: 14px; }
 
     .status-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
     .kv {
@@ -819,6 +814,7 @@
   <symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></symbol>
   <symbol id="i-log" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></symbol>
   <symbol id="i-status" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14H7v-2h5v2zm5-4H7v-2h10v2zm0-4H7V7h10v2z"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M13 3h-2v10h2V3zm4.83 2.17-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0-.39.39-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0 .39-.39.39-1.03 0-1.41l-1.06-1.06zm1.06-10.96c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></symbol>
 </svg>
@@ -838,6 +834,9 @@
     <button id="langBtn" class="btn text small" type="button" aria-label="language">English</button>
     <button id="themeBtn" class="icon-btn" type="button" aria-label="theme">
       <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+    </button>
+    <button id="shutdownBtn" class="icon-btn danger" type="button" aria-label="stop">
+      <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
     </button>
   </div>
 </header>
@@ -1068,6 +1067,30 @@
   </div>
 </div>
 
+<div id="shutdownDialog" class="dialog-scrim hidden" aria-hidden="true">
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="shutdownDialogTitle" aria-describedby="shutdownDialogText">
+    <header class="dialog-head">
+      <span class="dialog-icon" aria-hidden="true">
+        <svg class="icon"><use href="#i-power"></use></svg>
+      </span>
+      <div class="dialog-title">
+        <h2 id="shutdownDialogTitle" data-i18n="shutdownTitle">Stop Sawt+ on this computer?</h2>
+      </div>
+      <button id="shutdownDialogClose" class="icon-btn" type="button" aria-label="close">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+      </button>
+    </header>
+    <p id="shutdownDialogText" class="shutdown-text" data-i18n="shutdownText">The computer daemon will stop and this page will disconnect. Recording on the phone keeps running until you stop it in the app or from its notification.</p>
+    <div class="dialog-actions">
+      <button id="shutdownCancel" class="btn text" type="button" data-i18n="shutdownCancel">Cancel</button>
+      <button id="shutdownConfirm" class="btn danger" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
+        <span data-i18n="shutdownConfirm">Stop server</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
 const I18N = {
   ar: {
@@ -1115,6 +1138,7 @@ const I18N = {
     activeEmpty: "لا يوجد جهاز متصل حاليًا.",
     availableEmpty: "لا توجد أجهزة غير مقترنة قريبة.",
     savedEmpty: "لا توجد أجهزة محفوظة بعد.",
+    savedActiveHint: "الأجهزة المحفوظة متصلة الآن؛ تجدها في «الأجهزة النشطة».",
     saved: "محفوظ",
     notPaired: "غير مقترن",
     pairNow: "اقتران",
@@ -1167,6 +1191,13 @@ const I18N = {
     needCode: "أدخل رمز الاقتران",
     copy: "نسخ",
     close: "إغلاق",
+    shutdown: "إيقاف «صوت+» على هذا الحاسوب",
+    shutdownTitle: "إيقاف «صوت+» على هذا الحاسوب؟",
+    shutdownText: "سيُغلق خادم الحاسوب وتُقطع هذه الصفحة. التسجيل على الهاتف يبقى يعمل حتى توقفه من التطبيق أو من الإشعار.",
+    shutdownConfirm: "إيقاف الخادم",
+    shutdownCancel: "إلغاء",
+    shutdownDone: "أُغلق الخادم، يمكنك إغلاق التبويب.",
+    shutdownFailed: "تعذّر إيقاف الخادم",
     lightMode: "الوضع الفاتح",
     darkMode: "الوضع الداكن"
   },
@@ -1217,6 +1248,7 @@ const I18N = {
     activeEmpty: "No device is connected right now.",
     availableEmpty: "No unpaired devices nearby.",
     savedEmpty: "No saved devices yet.",
+    savedActiveHint: "Saved devices are connected now; they are listed under “Active devices”.",
     saved: "saved",
     notPaired: "not paired",
     autoConnect: "Auto-connect",
@@ -1267,6 +1299,13 @@ const I18N = {
     needCode: "Enter the pairing code",
     copy: "Copy",
     close: "Close",
+    shutdown: "Stop “Sawt+” on this computer",
+    shutdownTitle: "Stop “Sawt+” on this computer?",
+    shutdownText: "The computer daemon will stop and this page will disconnect. Recording on the phone keeps running until you stop it in the app or from its notification.",
+    shutdownConfirm: "Stop server",
+    shutdownCancel: "Cancel",
+    shutdownDone: "The daemon is closed. You can close this tab.",
+    shutdownFailed: "Could not stop the daemon",
     lightMode: "Light mode",
     darkMode: "Dark mode"
   }
@@ -1305,7 +1344,9 @@ const ui = {
   lastFocus: null,
   activeKey: "",
   activityKey: "",
-  pollTimer: null
+  pollTimer: null,
+  events: null,
+  shuttingDown: false
 };
 /** Guards the await between the click and the WebSocket being stored. */
 let monitorStarting = false;
@@ -1316,6 +1357,9 @@ function applyLanguage() {
   document.title = t("pageTitle");
   $("langBtn").textContent = lang === "ar" ? "English" : "العربية";
   applyTheme();
+  const shutdownBtn = $("shutdownBtn");
+  shutdownBtn.setAttribute("aria-label", t("shutdown"));
+  shutdownBtn.title = t("shutdown");
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
@@ -1419,7 +1463,12 @@ function sameDevice(a, b) {
   const aAddr = normalizeAddr(a.address);
   const bAddr = normalizeAddr(b.address);
   if (aAddr && bAddr && aAddr === bAddr) return true;
-  return !!(a.id && b.id && a.id === b.id);
+  // The same phone can be saved over Wi-Fi and active over USB/ADB at the
+  // same time. Matching by device id alone hid the saved Wi-Fi pairing while
+  // the cable was streaming (count 1, empty list).
+  const aTransport = a.transport || "wifi";
+  const bTransport = b.transport || "wifi";
+  return !!(a.id && b.id && a.id === b.id && aTransport === bTransport);
 }
 
 function frameIsRecent(st) {
@@ -1562,8 +1611,6 @@ function deviceRow(dev) {
   const glyph = icon(travelIcon(dev));
   row._iconUse = glyph.querySelector("use");
   iconWrap.append(glyph);
-  row._presence = el("span", "presence");
-  if (dev.kind === "active") iconWrap.append(row._presence);
   row.append(iconWrap);
 
   const main = el("span", "device-main");
@@ -1693,9 +1740,11 @@ function renderDevices() {
   renderGroup("available", groups.available);
   // A saved device that is currently streaming moves to Active, so the saved
   // list can be empty while saved pairings exist. The counter still shows the
-  // number of saved pairings, so no long redundant sentence is needed.
-  renderGroup("saved", groups.saved, ui.saved.length ? null : t("savedEmpty"),
-    ui.saved.length);
+  // number of saved pairings, and the hint says where the row went.
+  const savedEmpty = groups.saved.length
+    ? null
+    : (ui.saved.length ? t("savedActiveHint") : t("savedEmpty"));
+  renderGroup("saved", groups.saved, savedEmpty, ui.saved.length);
 
   if (ui.dialog) renderDialog();
 }
@@ -1709,7 +1758,12 @@ function resolveDialogDevice() {
 
 function openDeviceDialog(dev) {
   ui.lastFocus = document.activeElement;
-  ui.dialog = { address: dev.address, id: dev.id, snapshot: dev };
+  ui.dialog = {
+    address: dev.address,
+    id: dev.id,
+    transport: dev.transport || "wifi",
+    snapshot: dev
+  };
   $("dialogPairCode").value = "";
   renderDialog();
   $("deviceDialog").classList.remove("hidden");
@@ -1726,6 +1780,68 @@ function closeDeviceDialog() {
   document.body.classList.remove("dialog-open");
   if (ui.lastFocus && ui.lastFocus.focus) ui.lastFocus.focus();
   ui.lastFocus = null;
+}
+
+function openShutdownDialog() {
+  if (ui.shuttingDown) return;
+  ui.lastFocus = document.activeElement;
+  $("shutdownDialog").classList.remove("hidden");
+  $("shutdownDialog").setAttribute("aria-hidden", "false");
+  document.body.classList.add("dialog-open");
+  requestAnimationFrame(() => $("shutdownCancel").focus());
+}
+
+function closeShutdownDialog() {
+  $("shutdownDialog").classList.add("hidden");
+  $("shutdownDialog").setAttribute("aria-hidden", "true");
+  if (!ui.dialog) document.body.classList.remove("dialog-open");
+  if (ui.lastFocus && ui.lastFocus.focus) ui.lastFocus.focus();
+  ui.lastFocus = null;
+}
+
+/**
+ * Stops the daemon on this computer only. The phone service is untouched: it
+ * keeps recording and waiting until the user stops it in the app. The local
+ * page intentionally goes quiet instead of reporting the daemon as offline.
+ */
+async function confirmShutdown() {
+  if (ui.shuttingDown) return;
+  ui.shuttingDown = true;
+  $("shutdownConfirm").disabled = true;
+  $("shutdownBtn").disabled = true;
+  try {
+    await api("/api/shutdown", "POST", {});
+  } catch (err) {
+    ui.shuttingDown = false;
+    $("shutdownConfirm").disabled = false;
+    $("shutdownBtn").disabled = false;
+    closeShutdownDialog();
+    toast(t("shutdownFailed") + (err && err.message ? ": " + err.message : ""), "error");
+    return;
+  }
+  closeShutdownDialog();
+  finishShutdown();
+}
+
+function finishShutdown() {
+  ui.shuttingDown = true;
+  stopPolling();
+  if (ui.uptimeTimer) {
+    clearInterval(ui.uptimeTimer);
+    ui.uptimeTimer = null;
+  }
+  stopMonitor();
+  if (ui.events) {
+    ui.events.close();
+    ui.events = null;
+  }
+  const badge = $("connBadge");
+  badge.classList.remove("offline");
+  badge.dataset.state = "idle";
+  badge.textContent = t("state_idle");
+  showBanner(t("shutdownDone"));
+  $("shutdownBtn").hidden = true;
+  $("shutdownBtn").disabled = true;
 }
 
 function renderDialog() {
@@ -1870,7 +1986,24 @@ async function disconnectDevice() {
 // A disconnected device stayed hidden from "Available devices" until the user
 // pressed "Search network": the list only reflects the last discovery, and the
 // active device is filtered out of it. Refresh the status and the saved list,
-// then rediscover quietly so the device returns on its own.
+/**
+ * Populates "Available devices" without the button state or toast. Used when
+ * the page opens and after a disconnect. It runs while streaming too; the
+ * daemon's Discover keeps the state untouched in that case.
+ */
+async function quietDiscover(timeout = "2s") {
+  if (ui.shuttingDown) return;
+  try {
+    const data = await api("/api/devices?timeout=" + timeout);
+    if (data && Array.isArray(data.devices)) {
+      ui.discovered = data.devices;
+      renderDevices();
+    }
+  } catch (_) {}
+}
+
+// After a disconnect, wait for the active window to clear, reload the saved
+// pairings, then rediscover quietly so the device returns on its own.
 async function refreshAfterDisconnect() {
   // A device counts as active until its last frame is 3 s old. Poll the flag
   // away (the daemon clears it on disconnect) before regrouping, otherwise
@@ -1883,13 +2016,7 @@ async function refreshAfterDisconnect() {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   try { await loadSaved(); } catch (_) {}
-  try {
-    const data = await api("/api/devices?timeout=2s");
-    if (data && Array.isArray(data.devices)) {
-      ui.discovered = data.devices;
-      renderDevices();
-    }
-  } catch (_) {}
+  await quietDiscover();
 }
 
 async function unpairDevice(target) {
@@ -2151,8 +2278,9 @@ function stopPolling() {
 }
 
 function startPolling() {
-  if (ui.pollTimer) return;
+  if (ui.pollTimer || ui.shuttingDown) return;
   const poll = async () => {
+    if (ui.shuttingDown) return;
     try {
       renderStatus(await api("/api/status"));
       await loadSaved();
@@ -2164,11 +2292,15 @@ function startPolling() {
 
 function connectEvents() {
   const source = new EventSource("/api/events");
+  ui.events = source;
   source.onopen = () => {
     $("connBadge").classList.remove("offline");
     stopPolling();
   };
   source.onerror = () => {
+    // An intentional shutdown closes the stream: stay quiet instead of
+    // showing "daemon offline" and polling a server that is gone.
+    if (ui.shuttingDown) return;
     $("connBadge").classList.add("offline");
     showBanner(t("daemonOffline"));
     startPolling();
@@ -2235,9 +2367,37 @@ $("dialogPairCode").addEventListener("keydown", (event) => {
     dialogPair();
   }
 });
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && ui.dialog) closeDeviceDialog();
+
+$("shutdownBtn").addEventListener("click", openShutdownDialog);
+$("shutdownCancel").addEventListener("click", closeShutdownDialog);
+$("shutdownDialogClose").addEventListener("click", closeShutdownDialog);
+$("shutdownConfirm").addEventListener("click", confirmShutdown);
+$("shutdownDialog").addEventListener("click", (event) => {
+  if (event.target === $("shutdownDialog") && !ui.shuttingDown) closeShutdownDialog();
 });
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!$("shutdownDialog").classList.contains("hidden")) {
+    if (!ui.shuttingDown) closeShutdownDialog();
+    return;
+  }
+  if (ui.dialog) closeDeviceDialog();
+});
+
+// The daemon does not push ADB hotplug events, so refresh the nearby list when
+// the user comes back to the page after plugging the cable in.
+let lastQuietDiscover = 0;
+function refreshDiscovered() {
+  if (ui.shuttingDown) return;
+  const now = Date.now();
+  if (now - lastQuietDiscover < 4000) return;
+  lastQuietDiscover = now;
+  quietDiscover();
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshDiscovered();
+});
+window.addEventListener("focus", refreshDiscovered);
 
 applyLanguage();
 renderMonitor();
@@ -2245,7 +2405,11 @@ connectEvents();
 loadSaved();
 loadLogs();
 loadConfig();
+// Show nearby Wi-Fi devices and the USB/ADB cable without waiting for the
+// user to press “Scan network”.
+quietDiscover();
 api("/api/status").then(renderStatus).catch((err) => {
+  if (ui.shuttingDown) return;
   const unauthorized = err && /unauthorized/i.test(err.message || "");
   showBanner(t(unauthorized ? "authRequired" : "daemonOffline"));
 });
