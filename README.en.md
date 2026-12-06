@@ -4,8 +4,7 @@
   <img src="assets/banner-en.svg" alt="Sawt+ — your phone, a microphone for your computer" width="100%">
   <h3>Your phone, a microphone for your computer.</h3>
   <p>
-    Sawt+ turns an Android phone into a microphone for a Linux computer, over
-    your local Wi-Fi network or a USB cable. No account, no cloud, no extra setup.
+Sawt+ turns an Android phone into a microphone for a Linux computer, over your local Wi-Fi network or a USB cable. No account, no cloud, no extra setup.
   </p>
   <p dir="ltr"><b>English</b> · <a href="README.md">العربية</a></p>
   <p dir="ltr">
@@ -17,21 +16,18 @@
     <img alt="USB" src="https://img.shields.io/badge/transport-USB%2FADB-3ddc84?style=for-the-badge&logo=usb&logoColor=white">
   </p>
   <p>
-    <a href="#start"><b>Get started</b></a> ·
-    <a href="#what"><b>What is Sawt+?</b></a> ·
-    <a href="#features"><b>Features</b></a> ·
-    <a href="#how"><b>How it works</b></a> ·
-    <a href="#controls"><b>Control</b></a> ·
-    <a href="#faq"><b>FAQ</b></a> ·
-    <a href="#advanced"><b>Advanced</b></a>
+    <a href="#user-content-start"><b>Get started</b></a> ·
+    <a href="#user-content-what"><b>What is Sawt+?</b></a> ·
+    <a href="#user-content-features"><b>Features</b></a> ·
+    <a href="#user-content-how"><b>How it works</b></a> ·
+    <a href="#user-content-controls"><b>Control</b></a> ·
+    <a href="#user-content-faq"><b>FAQ</b></a> ·
+    <a href="#user-content-advanced"><b>Advanced</b></a>
   </p>
 </div>
 
 > [!NOTE]
-> This is a personal project built with the help of artificial intelligence. I am
-> a programming beginner and built it for my own use before publishing it in the
-> hope that it helps others. It is not a commercial product, and no official
-> support is provided.
+> This is a personal project built with the help of artificial intelligence. I am a programming beginner and built it for my own use before publishing it in the hope that it helps others. It is not a commercial product, and no official support is provided.
 
 ---
 
@@ -39,43 +35,36 @@
 
 ## Get started in a minute
 
-**What you need**
+**You need:** Linux with PipeWire or PulseAudio, an Android 5.0+ phone, and one Wi-Fi network (or just a USB cable).
 
-| Requirement | Details |
-| --- | --- |
-| Computer | Linux with PipeWire or PulseAudio (most modern distributions) |
-| Phone | Android 5.0 or newer |
-| Network | Both devices on one Wi-Fi network for wireless; the cable needs no shared network |
+1. **Install the app.** Download [`sawt-plus.apk`](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-plus.apk) and open it; allow your browser or file manager to install it, and choose **Install anyway** if a warning appears.
 
-**Steps**
-
-1. Download and install the [Android app](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-plus.apk). If a security warning appears during installation, choose **Install anyway** or **Allow**.
-
-2. Download the [computer program](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64), save it, then open the terminal (the command window), make it executable and start it:
+2. **Install the computer program.** In a terminal:
 
    ```bash
-   chmod +x ~/Downloads/sawt-linux-amd64
-   ~/Downloads/sawt-linux-amd64 web
+   mkdir -p ~/.local/bin
+   curl -fL -o ~/.local/bin/sawt \
+     https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
+   chmod +x ~/.local/bin/sawt
+   sawt version
    ```
 
-   The first command is a one-time permission; the second starts Sawt+ and opens the web page. If you saved the file somewhere else, change the path to match. The
-   [advanced guide](docs/advanced.md#linux-computer) has more details.
+If you get `sawt: command not found`, add `~/.local/bin` to your `PATH` (the command is in the [advanced guide](docs/advanced.md)).
 
-3. Open the app on the phone, tap **Start service**, and note the 6-digit code.
+3. **Start the program.** `sawt web` starts the daemon and opens the local page at `http://127.0.0.1:8787`.
 
-4. In the web page the program opened (`http://127.0.0.1:8787`), pick the phone from the list, enter the code, then start streaming. (Terminal alternative: the `pair` command — see the advanced guide.)
+4. **Pair the phone.** Open the app and tap **Start service** (grant the microphone permission on the first run), then pick the phone on the page and enter the 6-digit code.
 
-5. Choose **Sawt+** (`sawt-plus`) as the microphone in your audio settings or meeting app.
+5. **Pick the source.** Choose **Sawt+** (`sawt-plus`) in your audio settings or meeting app.
 
 > [!TIP]
-> After the first pairing, connections happen automatically. The single
-> executable is all you need; no extra packages are required on the computer.
+> After the first pairing, connections happen automatically. The single executable is all you need; no extra packages are required on the computer.
 
 > [!NOTE]
 > **About USB:** the cable needs no shared network and no prior Wi-Fi pairing. Enable USB debugging on the phone, authorize the computer, then run `sawt adb run` or pick the device tagged `USB/ADB`. The pairing code is still required only for connections from another app on the phone.
 
 > [!IMPORTANT]
-> **If you are updating from 2.0.2 or older:** update the phone app and the computer program together — old and new versions cannot talk to each other. If pairing is rejected after the update, tap **New code** in the app and pair again, and open **Settings → Certificate fingerprint** on the phone on the first connection so the computer pins the new certificate.
+> **If you are updating from 2.0.2 or older:** update the phone app and the computer program together — old and new versions cannot talk to each other. If pairing is rejected after the update, tap **New code** in the app and try again.
 
 <p align="center"><img src="assets/media/hero-en.png" alt="Sawt+ on the phone — light and dark" width="360"></p>
 
@@ -85,15 +74,9 @@
 
 ## What is Sawt+?
 
-Sawt+ turns an Android phone into a microphone for a Linux computer. The
-phone captures audio from its microphone and streams it over the local Wi-Fi
-network or over a USB cable to a small program on the computer, where it appears as an audio source
-named `sawt-plus` that you can pick in any meeting or recording app.
+Sawt+ turns an Android phone into a microphone for a Linux computer. The phone captures audio and streams it over your local Wi-Fi or a USB cable to a small daemon on the computer, which exposes it as a `sawt-plus` audio source you can pick in any meeting or recording app.
 
-The project is based on [`gdzx/audiosource`](https://github.com/gdzx/audiosource),
-but offers two equal connections — Wi-Fi and USB/ADB — and adds pairing, discovery, input-level
-control, and a Material 3 Android app. It is a separate project and does not
-replace the original app.
+It is built on [`gdzx/audiosource`](https://github.com/gdzx/audiosource) and adds two equal transports (Wi-Fi and USB/ADB), pairing, discovery, input-level control and a Material 3 Android app. It is a separate project and does not replace the original app.
 
 ---
 
@@ -101,15 +84,12 @@ replace the original app.
 
 ## Features
 
-| Feature | What it means for you |
-| --- | --- |
-| Local Wi-Fi connection | Steady quality and low latency without cables |
-| USB/ADB connection | The same experience over cable: direct connection and auto-connect on plug-in, no shared network needed |
-| Pair once | A 6-digit code, then automatic connections |
-| Full control | From the phone, the terminal, or a local web page |
-| Arabic and English UI | With full right-to-left support |
-| No cloud | Audio stays inside your local network |
-| Open source | GPLv3 licensed: free to use, and stays open source forever |
+- **Encrypted local Wi-Fi:** TLS with a pinned certificate; audio stays on your network.
+- **Equal USB/ADB:** the cable needs no shared network or prior pairing, and connects automatically when plugged in.
+- **Pair once:** a 6-digit code, then automatic connections.
+- **Full control:** from the phone, the terminal or a local web page.
+- **Arabic and English** with full RTL support.
+- **Open source:** GPLv3, free and open forever.
 
 ---
 
@@ -117,13 +97,7 @@ replace the original app.
 
 ## How it works
 
-| Step | What happens |
-| --- | --- |
-| 1 | The phone captures audio from its microphone |
-| 2 | It streams the audio over Wi-Fi or USB to the Sawt+ program on the computer |
-| 3 | The program receives it and exposes it as a PipeWire or PulseAudio source |
-| 4 | The source appears as `sawt-plus` in meeting and recording apps |
-| 5 | You control the input level from the phone, the terminal, or the web page |
+The phone captures audio and streams it over Wi-Fi or USB. The daemon receives it and exposes it as a PipeWire or PulseAudio source named `sawt-plus`.
 
 ```text
 Phone microphone
@@ -144,15 +118,11 @@ Meeting and recording apps
 
 <a id="controls"></a>
 
-## Control from anywhere
+## Control
 
-| Surface | What you can do |
-| --- | --- |
-| Phone | Start and stop the service, adjust the input level, generate a new pairing code |
-| Terminal | `sawt status`, `sawt pair`, `sawt connect`, `sawt web` |
-| Web page | View status and devices, adjust the input level, via `sawt web` |
-
-The web page is optional, runs locally on your machine, and needs no Node.js.
+- **Phone:** start/stop the service, input level, and a new pairing code.
+- **Terminal:** `sawt status`, `sawt connect`, `sawt web`, `sawt disconnect`.
+- **Web page:** status, devices and input level — optional, local, no Node.js.
 
 <p align="center"><img src="assets/media/web-ui-en.png" alt="Sawt+ local web page — light and dark" width="88%"></p>
 
@@ -160,18 +130,17 @@ The web page is optional, runs locally on your machine, and needs no Node.js.
 
 <a id="troubleshooting"></a>
 
-## Troubleshooting
+## Common problems
 
 | Problem | What to try |
 | --- | --- |
-| The phone does not show up | Make sure both devices are on the same network and allow port `8765` through the firewall |
-| `sawt-plus` does not appear as a microphone | Make sure PipeWire or PulseAudio is running, then restart the program |
-| The pairing code is rejected | Tap **New code** in the app, then enter the new code |
-| Audio cuts out | Move the phone closer to the router, or use a 5GHz network if possible |
-| The phone does not show up over USB | Check `adb devices` (or `sawt adb devices`); enable USB debugging and approve the computer on the phone |
+| The phone is not listed | Make sure both devices are on the same network and allow port `8765` through the firewall |
+| `sawt-plus` is not a source | Make sure PipeWire or PulseAudio is running, then restart the program |
+| Pairing code rejected | Tap **New code** in the app, then enter the new code |
+| Audio stutters | Move closer to the router, or use a 5 GHz network if possible |
+| USB does not see the phone | Check `adb devices`; enable USB debugging and authorize the computer |
 
-Full details, including manual install commands, firewall settings, and USB/ADB,
-are in the [advanced guide](docs/advanced.md).
+More detail in the [advanced guide](docs/advanced.md).
 
 ---
 
@@ -180,38 +149,27 @@ are in the [advanced guide](docs/advanced.md).
 ## FAQ
 
 <details>
-<summary><b>Does Sawt+ need internet access?</b></summary>
+<summary><b>Does Sawt+ need the internet?</b></summary>
 <br>
-No. It works entirely on your local network and never sends audio to an external
-service.
+No. It runs entirely on your local network and never sends audio to an outside service.
+</details>
+
+<details>
+<summary><b>Does the cable work without Wi-Fi?</b></summary>
+<br>
+Yes. Wi-Fi and USB/ADB are equal transports: the cable needs no shared network and no prior Wi-Fi pairing. Enable USB debugging on the phone, authorize the computer, plug the cable in and start streaming. The pairing code still guards the socket against other apps on the phone, and is only needed for that.
 </details>
 
 <details>
 <summary><b>Does it work on Windows or macOS?</b></summary>
 <br>
-The computer program is Linux-only. The phone app runs on Android 5.0 or newer.
+The computer program is Linux only. The phone app runs on Android 5.0 or newer.
 </details>
 
 <details>
 <summary><b>Does the phone need root?</b></summary>
 <br>
-No. You only need to grant the microphone permission on first launch.
-</details>
-
-<details>
-<summary><b>Does audio pass through a server or the cloud?</b></summary>
-<br>
-No. Audio travels directly between the phone and the computer over the local
-Wi-Fi network.
-</details>
-
-<details>
-<summary><b>Does the cable work on its own, without Wi-Fi?</b></summary>
-<br>
-Yes. Wi-Fi and USB/ADB are two equal transports: with the cable there is no
-shared network — plug it in and start streaming. Pair the phone once (the code
-protects the ADB socket from other apps on the phone); after that the cable
-connects on its own.
+No. Granting the microphone permission on first run is enough.
 </details>
 
 <details>
@@ -220,34 +178,13 @@ connects on its own.
 Yes. Any app that can pick a PipeWire or PulseAudio source will see `sawt-plus`.
 </details>
 
-<details>
-<summary><b>What if the phone's address changes?</b></summary>
-<br>
-The computer program tries to rediscover the device automatically when a
-connection fails. If the problem persists, pair again from the app.
-</details>
-
-<details>
-<summary><b>Is the project free?</b></summary>
-<br>
-Yes, it is open source under the GPLv3 license — free and open for everyone, forever.
-</details>
-
 ---
 
 <a id="advanced"></a>
 
-## Advanced use
+## Advanced
 
-Everything technical is documented in the **[advanced guide](docs/advanced.md)**:
-
-- Manual installation and the full command line.
-- Firewall and discovery settings.
-- Connecting over USB/ADB.
-- Verifying file checksums (SHA-256).
-- Desktop shortcuts (`sawt desktop`).
-- Starting with the computer (`sawt autostart`).
-- Extra troubleshooting steps.
+The [advanced guide](docs/advanced.md) covers manual installation, the firewall, USB/ADB, SHA-256 verification, desktop shortcuts (`sawt desktop`) and starting with the computer (`sawt autostart`).
 
 ---
 
@@ -256,8 +193,7 @@ Everything technical is documented in the **[advanced guide](docs/advanced.md)**
 ## Credits
 
 - Original project: [`gdzx/audiosource`](https://github.com/gdzx/audiosource).
-- [sndcpy](https://github.com/rom1v/sndcpy) for the initial approach to audio
-  forwarding.
+- [sndcpy](https://github.com/rom1v/sndcpy) for the early audio-routing approach.
 
 ## License
 
@@ -266,6 +202,6 @@ GPLv3. See [LICENSE](LICENSE).
 ---
 
 <div align="center">
-  <p>Sawt+ — an open-source wireless microphone for your computer.</p>
-  <p><a href="#top">Back to top</a></p>
+  <p>Sawt+ — an open-source wireless microphone for your Linux computer.</p>
+  <p><a href="#user-content-top">Back to top</a></p>
 </div>
