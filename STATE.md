@@ -6,9 +6,14 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.3.1, 2026-12-06)
+## Current state (Sawt+ 2.3.2, 2026-12-06)
 
-- Released: **2.3.1** (versionCode 12, versionName 2.3.1), 2026-12-06 —
+- Released: **2.3.2** (versionCode 13, versionName 2.3.2), 2026-12-06 —
+  the `sawt status` change (read-only by default, `--start` to launch).
+  No other code changes; same signing cert. APK `153e03b5…`, binary
+  `f119c415…` (`sawt 2.3.2`):
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.2>.
+- Previous: **2.3.1** (versionCode 12, versionName 2.3.1), 2026-12-06 —
   the branding release (new icon in the app, web + favicon, desktop
   shortcuts; IBM Plex README banners; real screenshots). No app logic,
   protocol or TLS changes; same signing cert, installs over 2.3.0. APK

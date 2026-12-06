@@ -1,4 +1,4 @@
-# Unreleased
+# Sawt+ 2.3.2 — sawt status is read-only
 
 - `sawt status` is now read-only: when the daemon is not running it prints
   `state: stopped` and exits 1 instead of starting a daemon in the background.
