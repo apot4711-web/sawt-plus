@@ -46,7 +46,7 @@ Sawt+ turns an Android phone into a microphone for a Linux computer, over your l
    curl -fL -o ~/.local/bin/sawt \
      https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
    chmod +x ~/.local/bin/sawt
-   sawt version
+   ~/.local/bin/sawt version
    ```
 
 If you get `sawt: command not found`, add `~/.local/bin` to your `PATH` (the command is in the [advanced guide](docs/advanced.md)).
