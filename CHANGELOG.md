@@ -1,4 +1,4 @@
-# Unreleased — 2.3.0
+# Sawt+ 2.3.0 — Web settings, desktop autostart, USB app launch
 
 - Web UI: a **Settings** dialog (gear in the top bar) now holds the theme,
   language, “Start with the computer”, auto-connect, and the preferred
