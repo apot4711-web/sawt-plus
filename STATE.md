@@ -6,31 +6,24 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.2.0 released + 2.3.0 on main, 2026-12-05)
+## Current state (Sawt+ 2.3.0, 2026-12-06)
 
-- Released: **2.2.0** (versionCode 9, versionName 2.2.0), 2026-12-05:
-  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>.
-  Same signing cert as 2.1.4 (debug key), so it installs over 2.1.4 with no
-  re-pair. APK SHA-256 `332215d5…5ba0356`, Linux binary
-  `28114f3d…493368b` (`sawt 2.2.0`). The release APK is installed on the
-  phone (versionCode 9) and streams over USB/ADB.
-- 2.2.0 adds: USB/ADB without a prior Wi‑Fi pairing (the phone trusts adbd
-  UIDs 2000/0 and keeps the token as a fallback), the `auto_transport`
-  preference (`auto|usb|wifi`) with `sawt autotransport` and a “Preferred
-  connection” select in the web device dialog, bare `adb:` serial/model
-  resolution, and the USB takeover on idle/failure. Details in
-  `docs/release-notes/v2.2.0.md`.
-- Previous release: **2.1.4** (versionCode 8), 2026-12-05 — the top-bar power
-  button, device-list fixes and the accessibility-idle app fix; details in
-  `docs/release-notes/v2.1.4.md`.
-- Older: **2.1.3** (versionCode 7), 2026-12-03 — the Wi‑Fi switch,
-  battery/reliability work and the Arabic web interface.
-- Unreleased on `main`: **2.3.0** — the web **Settings** dialog (gear) with
-  theme, language, “Start with the computer”, auto-connect and preferred
-  transport, plus the desktop XDG autostart (`sawt autostart on|off|status`,
-  `~/.config/autostart/sawt-plus.desktop`, off by default) and
-  `GET/PUT /api/autostart`. The duplicate language/theme top-bar buttons were
-  removed.
+- Released: **2.3.0** (versionCode 10, versionName 2.3.0), 2026-12-06:
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>.
+  Same signing cert as 2.2.0 (debug key), so it installs over 2.2.0 with no
+  re-pair. APK SHA-256 `b5df455e…d53380e8`, Linux binary
+  `cbb72dff…ca69bf1d` (`sawt 2.3.0`). The release APK is installed on the
+  phone (versionCode 10) and streams over USB/ADB.
+- 2.3.0 adds: the web **Settings** dialog (theme, language, “Start with the
+  computer”, auto-connect, preferred transport, and **Launch the phone app**
+  over USB), the desktop XDG autostart (`sawt autostart on|off|status`,
+  `~/.config/autostart/sawt-plus.desktop`, off by default), and the settings
+  UI polish. Details in `docs/release-notes/v2.3.0.md`.
+- Previous release: **2.2.0** (versionCode 9), 2026-12-05 — USB/ADB without a
+  prior Wi‑Fi pairing, the `auto_transport` preference and the USB takeover;
+  details in `docs/release-notes/v2.2.0.md`.
+- Older: **2.1.4** (versionCode 8), 2026-12-05 — the top-bar power button,
+  device-list fixes and the accessibility-idle app fix.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -48,22 +41,19 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 63 (2.3.0 work, not released yet).
-2. `apk/sawt-plus-2.2.0.apk` and `bin/sawt-linux-amd64` are the 2.2.0 release,
-   tagged `v2.2.0` and published at
-   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>. The phone
-   runs the **2.2.0 release APK** (versionCode 9, same debug key). The next
-   release is **2.3.0** (web settings + desktop autostart); `bin/sawt` is a
-   gitignored local build used by the desktop shortcuts and the autostart
-   entry.
+   is green as of `main` after Session 64 (2.3.0 released).
+2. `apk/sawt-plus-2.3.0.apk` and `bin/sawt-linux-amd64` are the 2.3.0 release,
+   tagged `v2.3.0` and published at
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>; `main` is
+   one release-record documentation commit ahead of the tag. The phone runs the
+   **2.3.0 release APK** (versionCode 10, same debug key). No next release is
+   scheduled; `bin/sawt` is a gitignored local build used by the desktop
+   shortcuts and the autostart entry.
 3. Remaining work, in the order the user cares about:
-   - **Release 2.3.0** (pending explicit approval): build the binary, update
-     version/artifacts/release notes, commit, tag, publish.
    - **Wi‑Fi stability:** the user turned **power save off** on `wlp0s29u1u3`
      (verified `Power save: off` on 2026-12-05). Next: run the 10-minute
      baseline test to confirm the dropouts are gone.
-   - **Next feature:** phase ٨ (logo); phase ٧ (desktop autostart) is done and
-     waits for the 2.3.0 release.
+   - **Next feature:** phase ٨ (logo). Phase ٧ (desktop autostart) is released.
    - pending decisions: ٨ and whether `sawt status` should keep auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
@@ -121,7 +111,34 @@
 
 ## Recent sessions
 
-## Session 63 (2026-12-05) — phase 7: desktop autostart + web Settings
+## Session 64 (2026-12-06) — release 2.3.0
+
+### Done
+- `app/build.gradle`: `versionCode 10`, `versionName '2.3.0'`;
+  `internal/version.Version = "2.3.0"`. The app code is unchanged from 2.2.0.
+- Built `apk/sawt-plus-2.3.0.apk` (offline `assembleRelease`, `zipalign -p 4`,
+  debug-keystore signature) and `bin/sawt-linux-amd64`; same certificate
+  `b3504a96…`.
+- Removed the 2.2.0 APK; updated `SHA256SUMS`, `AGENTS.md`, CHANGELOG heading,
+  and added `docs/release-notes/v2.3.0.md`.
+- Committed `798f6a7` (feature) and `1bcd941` (release), tagged `v2.3.0`, and
+  pushed. GitHub Actions run `47637545058` succeeded and published
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>.
+- Installed the release APK over 2.2.0: versionCode 10 / 2.3.0, `0 FATAL`;
+  streaming over USB/ADB.
+
+### Verified
+- `apksigner verify --print-certs` → same SHA-256 cert as 2.1.2–2.2.0.
+- `aapt2 dump badging` → `versionCode 10`, `versionName 2.3.0`.
+- `zipalign -c -p 4` clean; `sha256sum -c SHA256SUMS` passes.
+- APK `b5df455e…d53380e8`, binary `cbb72dff…ca69bf1d`; downloaded release assets
+  match the local files exactly.
+- `go build ./...`, `go vet ./...`, `go test ./...`, `node --check` green.
+
+### Next
+- Phase ٨ (logo) and the Wi‑Fi 10-minute baseline test.
+
+## Session 63 (2026-12-05/06) — phase 7: desktop autostart + web Settings
 
 ### Decisions
 - Desktop only, XDG only, off by default. No systemd unit and no Niri/Hyprland
@@ -181,7 +198,7 @@
 - Real logout/login autostart test still pending (needs the user).
 
 ### Next
-- Release 2.3.0 with explicit approval; then a real re-login check and phase 8.
+- Released in **2.3.0** (Session 64); the real re-login check and phase ٨ remain.
 
 ## Session 62 (2026-12-05) — release 2.2.0
 
