@@ -140,6 +140,25 @@
 
 ## Recent sessions
 
+## Session 66 (2026-12-06) — release 2.3.2 + repo tidy
+
+### Done
+- **2.3.2 released** (versionCode 13): `sawt status` is read-only and
+  `--start` launches the daemon; no app/protocol changes. APK `153e03b5…`,
+  binary `f119c415…`, CI run `47695971438`:
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.2>. The APK was
+  installed on the phone (13 / 2.3.2, `0 FATAL`).
+- Repo tidy: the design drafts under `assets/logo-concepts/` (704 KB of SVGs
+  and preview PNGs) were removed from git and are now local only
+  (`.gitignore`); the stale `/STATE.md` ignore line was replaced (STATE.md is
+  published on purpose).
+- Audit on GitHub: one branch (`main`), tags v2.0.0–v2.3.2, no tracked
+  secrets (scan clean), no stray build output. The only large tracked files
+  are the release APK and the static binary that the release workflow needs.
+
+### Next
+- Nothing scheduled; the project is in a released, clean state.
+
 ## Session 65 (2026-12-06) — phase ٨: logo, banners and README shots (done)
 
 ### Done

@@ -25,8 +25,8 @@ web/dist/
 /audiosource
 /sawt
 
-# Private session handoff
-/STATE.md
+# Local design drafts (not published)
+/assets/logo-concepts/
 
 # local development build (not a release artifact)
 /bin/sawt
