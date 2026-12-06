@@ -1,3 +1,16 @@
+# Sawt+ 2.3.1 — New icon and brand refresh
+
+- New app icon: the microphone stays centred, the faint inner disc is gone and
+  a cyan plus sits at the upper left. One ink; readable down to ~22 px; inside
+  the 72 dp visible area so squircle and circular launchers do not crop it.
+- Android adaptive foreground, monochrome layer and all legacy/round PNGs are
+  regenerated from one SVG source; no app logic changed.
+- The local web page uses the same mark in its header and gains a favicon;
+  the Linux desktop shortcuts ship regenerated hicolor icons.
+- README: IBM Plex banners (Arabic + English, text converted to outlines) with
+  subtle motion, and real light/dark screenshots of the phone and web page.
+- No protocol, pairing or TLS changes; same signing certificate as 2.3.0.
+
 # Sawt+ 2.3.0 — Web settings, desktop autostart, USB app launch
 
 - Web UI: a **Settings** dialog (gear in the top bar) now holds the theme,

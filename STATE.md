@@ -6,9 +6,14 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.3.0, 2026-12-06)
+## Current state (Sawt+ 2.3.1, 2026-12-06)
 
-- Released: **2.3.0** (versionCode 10, versionName 2.3.0), 2026-12-06:
+- Released: **2.3.1** (versionCode 12, versionName 2.3.1), 2026-12-06 —
+  the branding release (new icon in the app, web + favicon, desktop
+  shortcuts; IBM Plex README banners; real screenshots). No app logic,
+  protocol or TLS changes; same signing cert, installs over 2.3.0. APK
+  `1cfdb7ab…`, binary `1eb904fa…` (`sawt 2.3.1`).
+- Previous release: **2.3.0** (versionCode 10, versionName 2.3.0), 2026-12-06:
   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>.
   Same signing cert as 2.2.0 (debug key), so it installs over 2.2.0 with no
   re-pair. APK SHA-256 `b5df455e…d53380e8`, Linux binary
@@ -55,18 +60,12 @@
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
    is green as of `main` after Session 65 (branding pushed).
-2. `apk/sawt-plus-2.3.0.apk` and `bin/sawt-linux-amd64` are the 2.3.0 release,
-   tagged `v2.3.0` and published at
-   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>; `main` is
-   now ahead of the tag by the branding/docs commits `2673d75` and `b7b15b1`.
-   `bin/sawt` is a gitignored local build used by the desktop shortcuts and the
-   autostart entry. The repo stays `versionCode 10 / 2.3.0`;
-   the debug APK installed on the phone is `versionCode 12` (launcher cache
-   bust only) and shows the new icon.
+2. `apk/sawt-plus-2.3.1.apk` and `bin/sawt-linux-amd64` are the 2.3.1
+   release, tagged `v2.3.1` and published at
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.1>. `bin/sawt`
+   is a gitignored local build used by the desktop shortcuts and the autostart
+   entry. The phone runs the 2.3.1 APK (versionCode 12, same debug key).
 3. Remaining work, in the order the user cares about:
-   - **Next release** (2.3.1 or 2.4.0, user's choice) to ship the new icon,
-     favicon and desktop icons in the published APK/binary; today the 2.3.0
-     artifacts still show the old icon.
    - **Wi‑Fi 10-minute baseline test** — still pending. Re-check
      `iw dev <if> get power_save` first (it read `on` at the last check, even
      after the user's fix; a NetworkManager change only applies on reconnect).
