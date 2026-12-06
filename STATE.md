@@ -237,9 +237,23 @@
   `SAWT_NO_AUTOSTART`. Other commands keep the hybrid auto-start.
 - Help text and CHANGELOG (Unreleased) updated. Ships in the next release.
 
+### Wi‑Fi 10-minute baseline (2026-12-06)
+- Power save off (`nmcli ... powersave 2` on the connection), streamed over
+  Wi‑Fi to `192.168.181.23:8765` for 10 minutes, sampling every 5 s.
+- **Result:** 120/120 samples `streaming`; the frame counter advanced ~50/s
+  throughout (no audio stall); no disconnect, no daemon log event during the
+  window. Control RTT averaged **279 ms**, min 10 ms, spikes to 6.5 s
+  (29 samples >200 ms, 13 >500 ms) but audio frames kept flowing.
+- `dropped` counts unread PipeWire output (it tracks frames, ~99% with no
+  consumer), not network loss.
+- Restored the preferred transport to **usb** and switched the live stream
+  back to the cable afterwards.
+- Conclusion: the link is stable; the remaining jitter is 2.4 GHz congestion
+  (channel 8). 5 GHz is the next lever if audio latency needs to improve.
+
 ### Next
-- Wi‑Fi 10-minute baseline test; then the next release can include the
-  `sawt status` change. The ص brand-mark idea remains available.
+- Next release can include the `sawt status` change. The ص brand-mark idea
+  remains available.
 
 ### Launcher icon fix (final, 2026-12-06)
 - Two separate defects found from device screenshots:
