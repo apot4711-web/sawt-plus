@@ -20,6 +20,12 @@
   over USB), the desktop XDG autostart (`sawt autostart on|off|status`,
   `~/.config/autostart/sawt-plus.desktop`, off by default), and the settings
   UI polish. Details in `docs/release-notes/v2.3.0.md`.
+- Branding (2026-12-06, Session 65): `main` at `b7b15b1` carries the new
+  mic+cyan-plus icon (app, web + favicon, desktop), IBM Plex SVG banners
+  with SMIL motion, and real light/dark README screenshots. The published
+  2.3.0 APK and binary still carry the old icon; the new mark ships with
+  the next release. The repo stays `versionCode 10`; only the debug build
+  installed on the phone is 12 (launcher cache bust).
 - Machine settings (2026-12-06): desktop autostart **enabled** (the user
   turned it on and a real reboot started the daemon), `AutoConnect` on,
   `AutoTransport` `usb`, `LaunchApp` on. `bin/sawt` was rebuilt at 2.3.0 for
@@ -48,21 +54,24 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 64 (2.3.0 released).
+   is green as of `main` after Session 65 (branding pushed).
 2. `apk/sawt-plus-2.3.0.apk` and `bin/sawt-linux-amd64` are the 2.3.0 release,
    tagged `v2.3.0` and published at
    <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>; `main` is
-   one release-record documentation commit ahead of the tag. The phone runs the
-   **2.3.0 release APK** (versionCode 10, same debug key). No next release is
-   scheduled; `bin/sawt` is a gitignored local build used by the desktop
-   shortcuts and the autostart entry.
+   now ahead of the tag by the branding/docs commits `2673d75` and `b7b15b1`.
+   `bin/sawt` is a gitignored local build used by the desktop shortcuts and the
+   autostart entry. The repo stays `versionCode 10 / 2.3.0`;
+   the debug APK installed on the phone is `versionCode 12` (launcher cache
+   bust only) and shows the new icon.
 3. Remaining work, in the order the user cares about:
-   - **Wi‑Fi power save (reopened):** the user's temporary `iw ... power_save
-     off` was lost on reboot; it is **ON** again. Make it persistent
-     (`nmcli connection modify "<name>" wifi.powersave 2` or NetworkManager
-     config) or use 5 GHz, then run the 10-minute baseline test.
-   - **Next feature:** phase ٨ (logo).
-   - pending decisions: ٨ and whether `sawt status` should keep auto-starting.
+   - **Next release** (2.3.1 or 2.4.0, user's choice) to ship the new icon,
+     favicon and desktop icons in the published APK/binary; today the 2.3.0
+     artifacts still show the old icon.
+   - **Wi‑Fi 10-minute baseline test** — still pending. Re-check
+     `iw dev <if> get power_save` first (it read `on` at the last check, even
+     after the user's fix; a NetworkManager change only applies on reconnect).
+   - Pending decision: should `sawt status` keep auto-starting the daemon?
+   - Optional: revisit the ص brand-mark idea (`assets/logo-concepts`).
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
 4. Live-testing recipe that works: the in-app browser opens
@@ -195,9 +204,20 @@
   rejected as unnecessary); its placeholder comment was removed from
   both READMEs.
 
+### Committed
+- `2673d75` feat(brand): the new icon across app, web and desktop;
+  `b7b15b1` docs(brand): IBM Plex banners, real README screenshots and the
+  PLAN/STATE updates. Both pushed to `main` and verified with `gh`
+  (remote HEAD `b7b15b1`, banner md5 identical).
+- A reviewer pass before committing caught: `versionCode 12` conflicting
+  with the 2.3.0 docs (reverted to 10), stale PLAN/STATE claims, and
+  references to untracked drafts (now marked local-only). The published
+  2.3.0 artifacts intentionally still carry the old icon.
+
 ### Next
-- The logo + README screenshot work is complete; phase ٨ can be marked
-  done. The ص brand-mark idea remains available if the user revisits it.
+- New release to ship the branding; Wi‑Fi 10-minute baseline; the
+  `sawt status` autostart decision. The ص brand-mark idea remains
+  available if the user revisits it.
 
 ### Launcher icon fix (final, 2026-12-06)
 - Two separate defects found from device screenshots:
