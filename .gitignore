@@ -28,5 +28,11 @@ web/dist/
 # Local design drafts (not published)
 /assets/logo-concepts/
 
+# Local development notes (session handoff, roadmap, agent rules)
+/STATE.md
+/STATE.archive.md
+/PLAN.md
+/AGENTS.md
+
 # local development build (not a release artifact)
 /bin/sawt
