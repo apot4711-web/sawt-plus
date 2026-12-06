@@ -6,7 +6,7 @@
 > decision/done/verified lists — moved verbatim to STATE.archive.md.
 > Nothing was deleted; the archive is the same history, only relocated.
 
-## Current state (Sawt+ 2.2.0, 2026-12-05)
+## Current state (Sawt+ 2.2.0 released + 2.3.0 on main, 2026-12-05)
 
 - Released: **2.2.0** (versionCode 9, versionName 2.2.0), 2026-12-05:
   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>.
@@ -25,6 +25,12 @@
   `docs/release-notes/v2.1.4.md`.
 - Older: **2.1.3** (versionCode 7), 2026-12-03 — the Wi‑Fi switch,
   battery/reliability work and the Arabic web interface.
+- Unreleased on `main`: **2.3.0** — the web **Settings** dialog (gear) with
+  theme, language, “Start with the computer”, auto-connect and preferred
+  transport, plus the desktop XDG autostart (`sawt autostart on|off|status`,
+  `~/.config/autostart/sawt-plus.desktop`, off by default) and
+  `GET/PUT /api/autostart`. The duplicate language/theme top-bar buttons were
+  removed.
 - What it is: an Android phone becomes a microphone for a Linux PC over two
   equal transports — Wi‑Fi (TLS, cert pinning) and USB/ADB; neither is a
   fallback. Phone server port 8765;
@@ -42,23 +48,23 @@
 
 ## Resume here (read this first in a new session)
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
-   is green as of `main` after Session 62 (2.2.0 released).
+   is green as of `main` after Session 63 (2.3.0 work, not released yet).
 2. `apk/sawt-plus-2.2.0.apk` and `bin/sawt-linux-amd64` are the 2.2.0 release,
    tagged `v2.2.0` and published at
-   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>; `main` is
-   one release-record documentation commit ahead of the tag. The phone runs the
-   **2.2.0 release APK** (versionCode 9, same debug key), so future releases
-   install over it with no re-pair. `bin/sawt` is a gitignored local build used
-   by the desktop shortcuts.
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.2.0>. The phone
+   runs the **2.2.0 release APK** (versionCode 9, same debug key). The next
+   release is **2.3.0** (web settings + desktop autostart); `bin/sawt` is a
+   gitignored local build used by the desktop shortcuts and the autostart
+   entry.
 3. Remaining work, in the order the user cares about:
-   - **Wi‑Fi stability (open, environmental):** the PC's USB adapter
-     (`rtw88_8821au`) has power save ON on 2.4 GHz; the stream stalls after
-     ~10 s and the daemon retries. Needs `sudo iw ... set power_save off` or a
-     5 GHz network. Recorded in Session 54.
-   - **Next feature:** phase ٧ (autostart scope: phone, computer, or both),
-     then phase ٨ (logo).
-   - pending decisions: ٧, ٨, and whether `sawt status` should keep
-     auto-starting.
+   - **Release 2.3.0** (pending explicit approval): build the binary, update
+     version/artifacts/release notes, commit, tag, publish.
+   - **Wi‑Fi stability:** the user turned **power save off** on `wlp0s29u1u3`
+     (verified `Power save: off` on 2026-12-05). Next: run the 10-minute
+     baseline test to confirm the dropouts are gone.
+   - **Next feature:** phase ٨ (logo); phase ٧ (desktop autostart) is done and
+     waits for the 2.3.0 release.
+   - pending decisions: ٨ and whether `sawt status` should keep auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
 4. Live-testing recipe that works: the in-app browser opens
@@ -82,7 +88,9 @@
   Exception: on 2026-12-03 the user granted full phone control for the
   phase-3-ب test (switch, settings sheet, dialogs; results verified from the
   host).
-- The daemon runs only when the user starts it manually — no autostart.
+- The daemon runs when the user starts it manually, or when the user explicitly
+  enables the off-by-default desktop autostart (`sawt autostart on`). No
+  autostart is enabled at install time.
 - USB hotplug auto-connect works only for previously-paired phones.
 - License GPLv3. Project status: experimental beta; the user is currently
   its only user.
@@ -112,6 +120,68 @@
   user's devices, never fabricated.
 
 ## Recent sessions
+
+## Session 63 (2026-12-05) — phase 7: desktop autostart + web Settings
+
+### Decisions
+- Desktop only, XDG only, off by default. No systemd unit and no Niri/Hyprland
+  handling in this phase.
+- The web gets a gear → **Settings** dialog with theme, language, “Start with
+  the computer”, auto-connect and preferred transport. The duplicate
+  language/theme buttons leave the top bar; the device dialog keeps only
+  device actions.
+
+### Done
+- New `internal/autostart`: `Status/Enable/Disable`, one XDG entry
+  `~/.config/autostart/sawt-plus.desktop` running `<absolute sawt> web
+  --no-open`, atomic write, removes only that file, detects a moved binary.
+- `internal/desktop`: exported `QuoteExecArg`/`EscapeTryExec` for reuse.
+- CLI `sawt autostart on|off|status` (works without a daemon).
+- API `GET/PUT /api/autostart`.
+- `Daemon.LaunchApp` (default `true`) gates `m.StartApp` in the ADB path; CLI
+  `sawt autolaunch on|off`. USB/ADB only — Wi-Fi never launches the app.
+- Web: gear button + settings dialog; language/theme selects, autostart
+  switch, auto-connect switch, **Launch the phone app** switch (USB only) and
+  preferred transport select; moved out of the device dialog; RTL/English
+  labels; scroll reset on open.
+- Settings polish: the redundant footer “Close” is gone (single X in a fixed
+  header), the body is the only scroll area, the appearance row is a two-column
+  grid, and the scrollbar is a thin themed thumb (WebKit + Firefox). At
+  800×600 the dialog fits without scrolling; a 10 px gap separates the
+  auto-connect row from the two-column connection grid below it.
+- Theme consistency: the settings selects and the off switch were using the
+  blue-gray surface tokens; they now use primary-tinted backgrounds, borders
+  and thumbs in both light and dark themes, matching the site identity.
+- Docs: README/README.en, `docs/advanced*` “Start with the computer”,
+  CHANGELOG 2.3.0 unreleased, PLAN phase 7, AGENTS autostart rule, STATE.
+- Version stays 2.2.0 until the 2.3.0 release.
+
+### Verified
+- `internal/autostart` tests: disabled by default, enable/disable, unrelated
+  files untouched, moved-binary detection, Exec quoting.
+- `sawt autostart on|off|status`: file written/removed at
+  `/home/abo-da7m/.config/autostart/sawt-plus.desktop`;
+  `desktop-file-validate` clean; `status` correct.
+- Exec line run manually after stopping the daemon → daemon started and
+  streamed over USB/ADB.
+- Web (KDE, Arabic): settings opens from the gear; theme light↔dark, language
+  ar↔en, autostart on→off writes/removes via the API, auto-connect and
+  transport (auto→usb) persist; 0 console errors; screenshot checked.
+- Settings polish: the dialog fits at 800×600 with no scrollbar, the single X
+  and Escape close it, the footer Close is gone, and the autostart toggle still
+  works after the restructure.
+- Theme check: in light mode the settings selects and the off switch are now
+  primary-tinted (not blue-gray), and the dark mode matches; screenshots taken
+  in both.
+- LaunchApp: with it **off**, `am force-stop` left the app/service stopped and
+  the daemon logged “USB auto-launch is disabled in settings”; with it **on**,
+  the app was launched, the service started, and streaming resumed. The web
+  switch and `sawt autolaunch` both persist the value.
+- `go build ./...`, `go vet ./...`, `go test ./...`, `node --check` green.
+- Real logout/login autostart test still pending (needs the user).
+
+### Next
+- Release 2.3.0 with explicit approval; then a real re-login check and phase 8.
 
 ## Session 62 (2026-12-05) — release 2.2.0
 

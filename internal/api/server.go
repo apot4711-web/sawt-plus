@@ -18,6 +18,7 @@ import (
 	"github.com/charmbracelet/log"
 	"github.com/gorilla/websocket"
 
+	"github.com/apot4711-web/sawt-plus/internal/autostart"
 	"github.com/apot4711-web/sawt-plus/internal/config"
 	"github.com/apot4711-web/sawt-plus/internal/daemon"
 	"github.com/apot4711-web/sawt-plus/internal/web"
@@ -68,6 +69,7 @@ func (s *Server) Start(ctx context.Context, addr string) error {
 	mux.HandleFunc("/api/gain", s.handleGain)
 	mux.HandleFunc("/api/mute", s.handleMute)
 	mux.HandleFunc("/api/config", s.handleConfig)
+	mux.HandleFunc("/api/autostart", s.handleAutostart)
 	mux.HandleFunc("/api/shutdown", s.handleShutdown)
 	mux.HandleFunc("/", s.handleStatic)
 
@@ -404,6 +406,47 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusMethodNotAllowed)
+}
+
+// handleAutostart reports or changes the per-user XDG autostart entry. It
+// controls the computer daemon only, is disabled by default, and writes just
+// ~/.config/autostart/sawt-plus.desktop.
+func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		st, err := autostart.Status()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, st)
+	case http.MethodPut:
+		var body struct {
+			Enabled bool `json:"enabled"`
+		}
+		if err := decodeBody(r, &body); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		var err error
+		if body.Enabled {
+			err = autostart.Enable()
+		} else {
+			err = autostart.Disable()
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		st, err := autostart.Status()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, st)
+	default:
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}
 }
 
 // publicConfig strips pairing tokens before a configuration is sent to a

@@ -125,6 +125,8 @@ type Daemon struct {
 	// adbRunningHint makes the "app already running, not relaunching" notice
 	// appear once per daemon instead of on every ADB retry.
 	adbRunningHint sync.Once
+	// adbNoLaunchHint makes the "auto-launch disabled" notice appear once.
+	adbNoLaunchHint sync.Once
 	// powerSaveWarned limits the host Wi-Fi power-save warning to once per
 	// daemon process.
 	powerSaveWarned atomic.Bool
@@ -1381,10 +1383,14 @@ func (d *Daemon) streamADB(ctx context.Context, serial string) error {
 	}
 	// Only launch the app when it is not running. Starting it on every retry
 	// restarts MainActivity every ~16 s (the ADB loop interval) and pulls the
-	// user out of whatever they are doing. If the process exists but the
-	// service is stopped (user pressed Stop), launching the activity would not
-	// clear the app's userStopped flag anyway.
-	if !m.AppRunning(ctx, "com.sawtplus.app") {
+	// user out of whatever they are doing. The LaunchApp setting can disable
+	// the launch entirely; the user then starts the app manually.
+	running := m.AppRunning(ctx, "com.sawtplus.app")
+	if !running && !d.Config().Daemon.LaunchApp {
+		d.adbNoLaunchHint.Do(func() {
+			d.Log("info", "Sawt+ app is not running; USB auto-launch is disabled in settings")
+		})
+	} else if !running {
 		if err := m.StartApp(ctx, "com.sawtplus.app"); err != nil {
 			return err
 		}
@@ -1564,6 +1570,7 @@ func (d *Daemon) UpdateConfig(incoming config.Config) error {
 	d.cfg.Audio = incoming.Audio
 	d.cfg.Daemon.AutoConnect = incoming.Daemon.AutoConnect
 	d.cfg.Daemon.AutoTransport = incoming.Daemon.AutoTransport
+	d.cfg.Daemon.LaunchApp = incoming.Daemon.LaunchApp
 	d.cfg.Daemon.Reconnect = incoming.Daemon.Reconnect
 	d.cfg.UI = incoming.UI
 	return d.cfg.Save()

@@ -1,3 +1,18 @@
+# Unreleased — 2.3.0
+
+- Web UI: a **Settings** dialog (gear in the top bar) now holds the theme,
+  language, “Start with the computer”, auto-connect, and the preferred
+  transport. The duplicate language/theme buttons left the top bar.
+- Linux desktop autostart: `sawt autostart on|off|status` writes or removes
+  `~/.config/autostart/sawt-plus.desktop` (XDG), which runs
+  `sawt web --no-open` when the desktop session starts. Off by default;
+  `status` detects a moved or replaced binary.
+- New **Launch the phone app** switch (USB only) in Settings, plus
+  `sawt autolaunch on|off`: when off, the daemon does not open the app on a
+  cable connection; the app/service must be started manually. Wi-Fi is
+  unaffected.
+- `/api/autostart` backs the web switch. No protocol or pairing changes.
+
 # Sawt+ 2.2.0 — USB without a Wi-Fi pairing, auto-transport preference
 
 - **USB/ADB works without a prior Wi-Fi pairing.** The phone accepts a

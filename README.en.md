@@ -257,6 +257,7 @@ Everything technical is documented in the **[advanced guide](docs/advanced.md)**
 - Connecting over USB/ADB.
 - Verifying file checksums (SHA-256).
 - Desktop shortcuts (`sawt desktop`).
+- Starting with the computer (`sawt autostart`).
 - Extra troubleshooting steps.
 
 ---

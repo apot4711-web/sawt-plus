@@ -173,6 +173,14 @@ func escapeTryExec(s string) string {
 	return strings.NewReplacer("\\", "\\\\", "\n", " ", "\t", " ").Replace(s)
 }
 
+// QuoteExecArg quotes one Exec argument per the Desktop Entry spec. It is
+// exported for the autostart entry, which uses the same rules.
+func QuoteExecArg(s string) string { return quoteExecArg(s) }
+
+// EscapeTryExec escapes a path for the unquoted TryExec key. It is exported
+// for the autostart entry.
+func EscapeTryExec(s string) string { return escapeTryExec(s) }
+
 // Result reports what an Install or Remove changed.
 type Result struct {
 	Written  []string

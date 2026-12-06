@@ -20,6 +20,7 @@ import (
 
 	"github.com/apot4711-web/sawt-plus/internal/adb"
 	"github.com/apot4711-web/sawt-plus/internal/api"
+	"github.com/apot4711-web/sawt-plus/internal/autostart"
 	"github.com/apot4711-web/sawt-plus/internal/client"
 	"github.com/apot4711-web/sawt-plus/internal/config"
 	"github.com/apot4711-web/sawt-plus/internal/daemon"
@@ -69,6 +70,10 @@ func run(args []string) int {
 		return runMute(rest)
 	case "autotransport", "auto-transport":
 		return runAutoTransport(rest)
+	case "autostart":
+		return runAutostart(rest)
+	case "autolaunch", "auto-launch":
+		return runAutoLaunch(rest)
 	case "adb":
 		return runADB(rest)
 	case "desktop":
@@ -731,6 +736,97 @@ func runAutoTransport(args []string) int {
 	return 0
 }
 
+// runAutostart controls the XDG autostart entry for the daemon. It works
+// without a running daemon, so it can always recover a broken setup.
+func runAutostart(args []string) int {
+	action := strings.ToLower(firstNonEmpty(args...))
+	if action == "" {
+		action = "status"
+	}
+	switch action {
+	case "status":
+		st, err := autostart.Status()
+		if err != nil {
+			log.Error("autostart", "err", err)
+			return 1
+		}
+		if st.Enabled {
+			fmt.Println("enabled")
+		} else {
+			fmt.Println("disabled")
+		}
+		fmt.Printf("path: %s\n", st.Path)
+		if st.Enabled && !st.UpToDate {
+			fmt.Println("note: the entry points at an older binary; run `sawt autostart on` to refresh it")
+		}
+		return 0
+	case "on", "enable":
+		if err := autostart.Enable(); err != nil {
+			log.Error("autostart", "err", err)
+			return 1
+		}
+		st, _ := autostart.Status()
+		fmt.Printf("autostart enabled: %s\n", st.Path)
+		return 0
+	case "off", "disable":
+		if err := autostart.Disable(); err != nil {
+			log.Error("autostart", "err", err)
+			return 1
+		}
+		fmt.Println("autostart disabled")
+		return 0
+	default:
+		fmt.Fprintln(os.Stderr, "usage: sawt autostart [on|off|status]")
+		return 2
+	}
+}
+
+// runAutoLaunch reads or sets Daemon.LaunchApp: whether an ADB connection may
+// start the phone app when it is not running. It has no effect on Wi-Fi.
+func runAutoLaunch(args []string) int {
+	c, _, err := ensureDaemon()
+	if err != nil {
+		log.Error("daemon", "err", err)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cfg, err := c.Config(ctx)
+	if err != nil {
+		log.Error("config", "err", err)
+		return 1
+	}
+	if len(args) == 0 {
+		if cfg.Daemon.LaunchApp {
+			fmt.Println("on")
+		} else {
+			fmt.Println("off")
+		}
+		return 0
+	}
+	var next bool
+	switch strings.ToLower(args[0]) {
+	case "on", "true", "1":
+		next = true
+	case "off", "false", "0":
+		next = false
+	default:
+		fmt.Fprintln(os.Stderr, "usage: sawt autolaunch [on|off]")
+		return 2
+	}
+	cfg.Daemon.LaunchApp = next
+	if _, err := c.SetConfig(ctx, *cfg); err != nil {
+		log.Error("autolaunch", "err", err)
+		return 1
+	}
+	if next {
+		fmt.Println("USB auto-launch enabled")
+	} else {
+		fmt.Println("USB auto-launch disabled")
+	}
+	return 0
+}
+
 // ---------------------------------------------------------------------------
 // ADB, build, install
 // ---------------------------------------------------------------------------
@@ -909,6 +1005,8 @@ Commands:
   gain 1.5x           Set input level (0..8, or 0%..800%)
   mute [on|off]       Mute or unmute the microphone (default: toggle)
   autotransport MODE  Auto-connect preference: auto, usb, or wifi
+  autostart [on|off]  Start the daemon with the desktop session (XDG autostart)
+  autolaunch [on|off] Launch the phone app over USB when it is not running
   adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install
   desktop [action]    Linux shortcuts: install, remove, status [--desktop]
   version             Print the version

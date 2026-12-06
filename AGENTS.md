@@ -58,6 +58,8 @@
   with certificate pinning) and USB/ADB (the cable needs no shared network).
 - UX: terminal-first CLI. Do NOT build a TUI. The GUI is an optional web page
   at localhost, opened on demand (Syncthing-style). The daemon is headless.
+- Autostart is opt-in and off by default: `sawt autostart` writes one XDG
+  entry for the desktop session only; never enable it implicitly.
 
 ## Build and test
 

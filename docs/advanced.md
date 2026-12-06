@@ -149,6 +149,18 @@ that ignore SVG still show it. GNOME needs its "Desktop Icons" extension for
 icons on the desktop; on tiling window managers without an application menu,
 run `gtk-launch sawt-plus-ui` (or bind it to a key).
 
+## Start with the computer
+
+`sawt autostart on` writes one XDG autostart entry,
+`~/.config/autostart/sawt-plus.desktop`, that runs `<sawt> web --no-open` when
+your desktop session starts. It is **off by default**; `sawt autostart off`
+removes it, and `sawt autostart status` reports whether it is enabled and
+whether it still points at the current binary. The same switch is in the web
+panel under **Settings → Computer → Start with the computer**.
+
+The entry stores the absolute path of the binary, so run `sawt autostart on`
+again after moving or replacing it. Only that one file is written or removed.
+
 ## Verifying file integrity
 
 Download all release assets into the same directory, then run:
@@ -246,6 +258,10 @@ other. Pick whichever suits the moment:
    cable first when it starts (falling back to Wi-Fi when no cable is
    attached). The web panel has the same choice under **Preferred
    connection**.
+
+The daemon can launch the app automatically when it is not running. Turn that
+off in **Settings → Auto-connection → Launch the phone app** (USB only) or with
+`sawt autolaunch off`; the app/service must then be started manually.
 
 The app exposes a separate ADB socket (`sawt-plus`), so it does not collide
 with the original `audiosource` app.

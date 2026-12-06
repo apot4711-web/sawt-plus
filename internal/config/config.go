@@ -83,6 +83,7 @@ type DaemonConfig struct {
 	WebAddr       string `toml:"web_addr"`
 	AutoConnect   bool   `toml:"auto_connect"`
 	AutoTransport string `toml:"auto_transport"`
+	LaunchApp     bool   `toml:"launch_app"`
 	Reconnect     bool   `toml:"reconnect"`
 }
 
@@ -130,6 +131,7 @@ func Default() *Config {
 			WebAddr:       "127.0.0.1:8787",
 			AutoConnect:   true,
 			AutoTransport: AutoTransportAuto,
+			LaunchApp:     true,
 			Reconnect:     true,
 		},
 		UI: UIConfig{Theme: "auto"},

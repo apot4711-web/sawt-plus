@@ -252,6 +252,7 @@ Meeting and recording apps
 - الاتصال عبر USB/ADB.
 - التحقق من بصمات الملفات (SHA-256).
 - اختصارات سطح المكتب (`sawt desktop`).
+- التشغيل مع الحاسوب (`sawt autostart`).
 - خطوات إضافية لحل المشاكل.
 
 ---
