@@ -62,15 +62,19 @@
 1. `source .toolchain/env.sh`, then `go build ./... && go test ./...`; the tree
    is green as of `main` after Session 65 (branding pushed).
 2. `apk/sawt-plus-2.3.1.apk` and `bin/sawt-linux-amd64` are the 2.3.1
-   release, tagged `v2.3.1` and published at
-   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.1>. `bin/sawt`
-   is a gitignored local build used by the desktop shortcuts and the autostart
-   entry. The phone runs the 2.3.1 APK (versionCode 12, same debug key).
+   release, tagged `v2.3.1` (`be0422b`) and published at
+   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.1>. `main` is
+   three commits ahead of the tag: `d0478ad` (release docs), `5e3c4c1`
+   (`sawt status` read-only + `--start`) and `7959fc5` (baseline docs).
+   `bin/sawt` is a gitignored local build used by the desktop shortcuts and the
+   autostart entry. The phone runs the 2.3.1 APK (versionCode 12).
 3. Remaining work, in the order the user cares about:
    - **Wi‑Fi 10-minute baseline test** — still pending. Re-check
      `iw dev <if> get power_save` first (it read `on` at the last check, even
      after the user's fix; a NetworkManager change only applies on reconnect).
-   - Pending decision: should `sawt status` keep auto-starting the daemon?
+   - The `sawt status` change on `main` is not in the 2.3.1 artifacts; a 2.3.2
+     release would ship it (no other pending code).
+   - Security/battery items from the flaw review remain open (non-blocking).
    - Optional: revisit the ص brand-mark idea (`assets/logo-concepts`).
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
