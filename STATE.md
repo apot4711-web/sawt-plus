@@ -13,12 +13,19 @@
   Same signing cert as 2.2.0 (debug key), so it installs over 2.2.0 with no
   re-pair. APK SHA-256 `b5df455e…d53380e8`, Linux binary
   `cbb72dff…ca69bf1d` (`sawt 2.3.0`). The release APK is installed on the
-  phone (versionCode 10) and streams over USB/ADB.
+  phone (versionCode 10). At handoff no USB cable is attached (`adb devices`
+  is empty), so the daemon is streaming over Wi-Fi.
 - 2.3.0 adds: the web **Settings** dialog (theme, language, “Start with the
   computer”, auto-connect, preferred transport, and **Launch the phone app**
   over USB), the desktop XDG autostart (`sawt autostart on|off|status`,
   `~/.config/autostart/sawt-plus.desktop`, off by default), and the settings
   UI polish. Details in `docs/release-notes/v2.3.0.md`.
+- Machine settings (2026-12-06): desktop autostart **enabled** (the user
+  turned it on and a real reboot started the daemon), `AutoConnect` on,
+  `AutoTransport` `usb`, `LaunchApp` on. `bin/sawt` was rebuilt at 2.3.0 for
+  the autostart/desktop shortcuts. **Wi‑Fi power save is ON again after the
+  reboot** (the temporary `iw` change did not persist); the current Wi‑Fi
+  stream shows high RTT.
 - Previous release: **2.2.0** (versionCode 9), 2026-12-05 — USB/ADB without a
   prior Wi‑Fi pairing, the `auto_transport` preference and the USB takeover;
   details in `docs/release-notes/v2.2.0.md`.
@@ -50,10 +57,11 @@
    scheduled; `bin/sawt` is a gitignored local build used by the desktop
    shortcuts and the autostart entry.
 3. Remaining work, in the order the user cares about:
-   - **Wi‑Fi stability:** the user turned **power save off** on `wlp0s29u1u3`
-     (verified `Power save: off` on 2026-12-05). Next: run the 10-minute
-     baseline test to confirm the dropouts are gone.
-   - **Next feature:** phase ٨ (logo). Phase ٧ (desktop autostart) is released.
+   - **Wi‑Fi power save (reopened):** the user's temporary `iw ... power_save
+     off` was lost on reboot; it is **ON** again. Make it persistent
+     (`nmcli connection modify "<name>" wifi.powersave 2` or NetworkManager
+     config) or use 5 GHz, then run the 10-minute baseline test.
+   - **Next feature:** phase ٨ (logo).
    - pending decisions: ٨ and whether `sawt status` should keep auto-starting.
    - Windows audio backend and the darwin `x/net` link failure stay out of
      scope (Sessions 35/36).
@@ -195,10 +203,13 @@
   the app was launched, the service started, and streaming resumed. The web
   switch and `sawt autolaunch` both persist the value.
 - `go build ./...`, `go vet ./...`, `go test ./...`, `node --check` green.
-- Real logout/login autostart test still pending (needs the user).
+- Real reboot/login (2026-12-06): the XDG entry started the daemon; with the
+  cable attached, the daemon auto-connected over USB and launched the app
+  (implicit launch at the time), then streamed. This closes the autostart
+  verification.
 
 ### Next
-- Released in **2.3.0** (Session 64); the real re-login check and phase ٨ remain.
+- Released in **2.3.0** (Session 64); phase ٨ remains.
 
 ## Session 62 (2026-12-05) — release 2.2.0
 
