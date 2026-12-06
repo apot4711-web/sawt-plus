@@ -183,6 +183,13 @@ func runShutdown(args []string) int {
 // ensureDaemon returns a client for the running daemon and starts a headless
 // daemon in the background when needed (hybrid mode).
 func ensureDaemon() (*client.Client, *config.Config, error) {
+	return ensureDaemonForce(false)
+}
+
+// ensureDaemonForce is ensureDaemon with an explicit start override: with
+// force set, the SAWT_NO_AUTOSTART guard is ignored because the user asked
+// for the start on the command line.
+func ensureDaemonForce(force bool) (*client.Client, *config.Config, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return nil, nil, err
@@ -195,7 +202,7 @@ func ensureDaemon() (*client.Client, *config.Config, error) {
 	if daemonAlive(c) {
 		return c, cfg, nil
 	}
-	if os.Getenv("SAWT_NO_AUTOSTART") == "1" {
+	if !force && os.Getenv("SAWT_NO_AUTOSTART") == "1" {
 		return nil, cfg, errors.New("daemon is not running; start it with: sawt daemon")
 	}
 	if err := startDaemonBackground(); err != nil {
@@ -565,10 +572,28 @@ func runUnpair(args []string) int {
 // ---------------------------------------------------------------------------
 
 func runStatus(args []string) int {
-	c, _, err := ensureDaemon()
+	cfg, err := config.Load()
 	if err != nil {
-		log.Error("daemon", "err", err)
+		log.Error("config", "err", err)
 		return 1
+	}
+	token, err := config.LoadAPIToken()
+	if err != nil {
+		log.Error("config", "err", err)
+		return 1
+	}
+	c := client.New(cfg.Daemon.WebAddr, token)
+	asJSON := hasFlag(args, "--json", "-j")
+	if !daemonAlive(c) {
+		if !hasFlag(args, "--start") {
+			// `status` is read-only: it never starts the daemon on its own.
+			printStoppedStatus(cfg, asJSON)
+			return 1
+		}
+		if c, _, err = ensureDaemonForce(true); err != nil {
+			log.Error("daemon", "err", err)
+			return 1
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -577,8 +602,19 @@ func runStatus(args []string) int {
 		log.Error("status", "err", err)
 		return 1
 	}
-	printStatus(st, hasFlag(args, "--json", "-j"))
+	printStatus(st, asJSON)
 	return 0
+}
+
+func printStoppedStatus(cfg *config.Config, asJSON bool) {
+	if asJSON {
+		fmt.Println(`{"state":"stopped","daemon":false}`)
+		return
+	}
+	fmt.Printf("%-11s %s\n", "state:", "stopped")
+	fmt.Printf("%-11s %s\n", "daemon:", "not running")
+	fmt.Printf("%-11s %s\n", "web:", cfg.Daemon.WebAddr)
+	fmt.Printf("%-11s %s\n", "hint:", "sawt daemon   (or: sawt status --start)")
 }
 
 func printStatus(st daemon.Status, asJSON bool) {
@@ -994,7 +1030,7 @@ Commands:
   daemon              Run the headless daemon and local web API in this terminal
   shutdown            Stop a daemon running in the background
   web [--no-open]     Open the browser interface (starts the daemon if needed)
-  status [--json]     Show stream, device, gain, and mute state
+  status [--json] [--start]  Show state; --start launches the daemon
   logs [-n N]         Show recent daemon log lines
   discover            Scan for Wi-Fi and USB/ADB devices
   pair TARGET CODE    Pair by host:port and code (also accepts a sawtplus:// URI)
@@ -1012,7 +1048,8 @@ Commands:
   version             Print the version
   help                Show this help
 
-Most commands start the headless daemon automatically if it is not running.
+Most commands start the headless daemon automatically if it is not running;
+status stays read-only unless you pass --start.
 The daemon log is at ~/.config/sawt-plus/daemon.log.
 
 Environment:

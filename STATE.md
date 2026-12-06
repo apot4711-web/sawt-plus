@@ -229,9 +229,17 @@
   `nmcli connection modify "أستغفر الله" 802-11-wireless.powersave 2`
   plus a reconnect; `iw` now reports `Power save: off`.
 
+### `sawt status` decision (2026-12-06)
+- The user chose the recommended option: read-only by default, explicit
+  `--start`. `runStatus` no longer calls `ensureDaemon`; it checks the daemon
+  itself, prints `state: stopped` (JSON `{"state":"stopped","daemon":false}`)
+  and exits 1. `--start` calls `ensureDaemonForce(true)`, which ignores
+  `SAWT_NO_AUTOSTART`. Other commands keep the hybrid auto-start.
+- Help text and CHANGELOG (Unreleased) updated. Ships in the next release.
+
 ### Next
-- Wi‑Fi 10-minute baseline test; the `sawt status` autostart decision.
-  The ص brand-mark idea remains available if the user revisits it.
+- Wi‑Fi 10-minute baseline test; then the next release can include the
+  `sawt status` change. The ص brand-mark idea remains available.
 
 ### Launcher icon fix (final, 2026-12-06)
 - Two separate defects found from device screenshots:

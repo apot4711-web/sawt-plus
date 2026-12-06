@@ -1,3 +1,10 @@
+# Unreleased
+
+- `sawt status` is now read-only: when the daemon is not running it prints
+  `state: stopped` and exits 1 instead of starting a daemon in the background.
+  Pass `--start` to launch it explicitly; that flag also overrides
+  `SAWT_NO_AUTOSTART`. Other commands keep the hybrid auto-start.
+
 # Sawt+ 2.3.1 — New icon and brand refresh
 
 - New app icon: the microphone stays centred, the faint inner disc is gone and
