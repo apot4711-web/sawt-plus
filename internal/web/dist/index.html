@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
   <title>Sawt+ — Your phone, a microphone for your computer</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <script>
     try {
       if (localStorage.getItem("sawtplus-theme") === "light") {
@@ -129,11 +130,8 @@
       flex: none;
       display: grid;
       place-items: center;
-      border-radius: 14px;
-      background: var(--primary-container);
-      color: var(--on-primary-container);
     }
-    .brand-icon .icon { width: 24px; height: 24px; }
+    .brand-icon .icon { width: 44px; height: 44px; display: block; }
     .brand h1 { font-size: 20px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.2; }
     .brand p { font-size: 12px; color: var(--on-surface-variant); margin-top: 2px; }
     .app-actions { display: flex; align-items: center; gap: 8px; }
@@ -866,6 +864,7 @@
 </head>
 <body>
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-logo" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" style="fill:#0B1220"/><g transform="translate(27,27) scale(2.25)"><path d="m4.5,10.9286c-0,2.6778 1.431,5.1566 3.75,6.4955 0.8388,0.4843 1.7491,0.7882 2.6786,0.9222v1.5109H8.7857V22h6.4286v-2.1429h-2.1429v-1.5109c0.9294,-0.134 1.8398,-0.4379 2.6786,-0.9222 2.319,-1.3389 3.75,-3.8178 3.75,-6.4955h-2.1429c0,1.9156 -1.0196,3.6822 -2.6786,4.6401 -1.659,0.9578 -3.6981,0.9578 -5.3571,0C7.6624,14.6108 6.6429,12.8442 6.6429,10.9286Z" style="fill:#22D3EE"/><path d="m12,2c2.1764,0 3.9286,1.7521 3.9286,3.9286v5c0,2.1764 -1.7521,3.9286 -3.9286,3.9286 -2.1764,0 -3.9286,-1.7521 -3.9286,-3.9286V5.9286C8.0714,3.7521 9.8236,2 12,2Z" style="fill:#34D399"/></g><rect x="25.9" y="31.12" width="16.2" height="5.76" rx="2.88" style="fill:#22D3EE"/><rect x="31.12" y="25.9" width="5.76" height="16.2" rx="2.88" style="fill:#22D3EE"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.31 6-6.72h-1.7z"/></symbol>
   <symbol id="i-smartphone" viewBox="0 0 24 24"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8 3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4 2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></symbol>
@@ -894,7 +893,7 @@
 <header class="app-bar">
   <div class="brand">
     <div class="brand-icon" aria-hidden="true">
-      <svg class="icon"><use href="#i-mic"></use></svg>
+      <svg class="icon"><use href="#i-logo"></use></svg>
     </div>
     <div>
       <h1 data-i18n="brand">Sawt+</h1>
