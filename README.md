@@ -26,7 +26,6 @@
   </p>
 </div>
 
-<div dir="rtl" align="right">
 
 > [!NOTE]
 > هذا مشروع شخصي بُني بمساعدة الذكاء الاصطناعي. أنا مبتدئ برمجيًا، وقد طوّرته لاستخدامي الشخصي ثم نشرته على أمل أن يفيد الآخرين. ليس منتجًا تجاريًا، ولا أقدّم له دعمًا رسميًا.
@@ -43,8 +42,6 @@
 
 2. **ثبّت برنامج الحاسوب.** في الطرفية:
 
-<div dir="ltr" align="left">
-
 ```bash
 mkdir -p ~/.local/bin
 curl -fL -o ~/.local/bin/sawt \
@@ -52,8 +49,6 @@ curl -fL -o ~/.local/bin/sawt \
 chmod +x ~/.local/bin/sawt
 ~/.local/bin/sawt version
 ```
-
-</div>
 
 إن ظهر `sawt: command not found` فأضف `~/.local/bin` إلى `PATH` (الأمر موجود في [دليل المتقدّم](docs/advanced.ar.md)).
 
@@ -105,8 +100,6 @@ chmod +x ~/.local/bin/sawt
 
 يلتقط الهاتف الصوت، ويبثّه عبر Wi‑Fi أو USB، فيستقبله الخادم ويحوّله إلى مصدر PipeWire أو PulseAudio يظهر باسم `sawt-plus`.
 
-<div dir="ltr" align="left">
-
 ```text
 Phone microphone
       |
@@ -121,8 +114,6 @@ Source: sawt-plus
       v
 Meeting and recording apps
 ```
-
-</div>
 
 ---
 
@@ -209,7 +200,6 @@ Meeting and recording apps
 
 GPLv3. راجع [LICENSE](LICENSE).
 
-</div>
 
 ---
 
