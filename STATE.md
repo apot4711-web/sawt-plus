@@ -12,7 +12,8 @@
   the branding release (new icon in the app, web + favicon, desktop
   shortcuts; IBM Plex README banners; real screenshots). No app logic,
   protocol or TLS changes; same signing cert, installs over 2.3.0. APK
-  `1cfdb7ab…`, binary `1eb904fa…` (`sawt 2.3.1`).
+  `1cfdb7ab…`, binary `1eb904fa…` (`sawt 2.3.1`):
+  <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.1>.
 - Previous release: **2.3.0** (versionCode 10, versionName 2.3.0), 2026-12-06:
   <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.0>.
   Same signing cert as 2.2.0 (debug key), so it installs over 2.2.0 with no
@@ -213,10 +214,24 @@
   references to untracked drafts (now marked local-only). The published
   2.3.0 artifacts intentionally still carry the old icon.
 
+### Release 2.3.1 (2026-12-06)
+- `app/build.gradle` 12 / 2.3.1 and `internal/version` 2.3.1; release APK
+  built offline, zipaligned, signed with the debug keystore (cert
+  `b3504a96…`), binary rebuilt static; `SHA256SUMS` regenerated.
+- `be0422b` tagged `v2.3.1`, pushed; CI run `47692425258` succeeded and
+  published <https://github.com/apot4711-web/sawt-plus/releases/tag/v2.3.1>
+  with `sawt-plus.apk` `1cfdb7ab…`, `sawt-linux-amd64` `1eb904fa…`,
+  source zip and `SHA256SUMS` (digests match the local files).
+- Release APK installed over the local debug build (same versionCode 12,
+  same key): reports 2.3.1, `0 FATAL`, and it carries the new icon.
+- Wi‑Fi power save: the system `conf.d` setting alone never applied
+  because NetworkManager reads it at startup. Fixed persistently with
+  `nmcli connection modify "أستغفر الله" 802-11-wireless.powersave 2`
+  plus a reconnect; `iw` now reports `Power save: off`.
+
 ### Next
-- New release to ship the branding; Wi‑Fi 10-minute baseline; the
-  `sawt status` autostart decision. The ص brand-mark idea remains
-  available if the user revisits it.
+- Wi‑Fi 10-minute baseline test; the `sawt status` autostart decision.
+  The ص brand-mark idea remains available if the user revisits it.
 
 ### Launcher icon fix (final, 2026-12-06)
 - Two separate defects found from device screenshots:
