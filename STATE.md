@@ -104,20 +104,133 @@
   passes.
 - Wi-Fi audio gaps: separate issue (PC power save + packet loss). A
   10-minute baseline test was proposed; awaiting the user's call.
-- Logo: the user's own design (square = bowl of ص with the plus inside,
-  U-arc attached to its left, mic capsule with the grille inside).
-  Draft `assets/logo-concepts/11-sad-mic-v2.svg` delivered; verdict
-  pending. The logo does not block releases.
+- Logo: **done (Session 65)**. The adopted mark is the existing mic with
+  no inner disc plus a cyan plus at the upper left; it now drives the app
+  icon, the web brand and favicon, the desktop icons and the README
+  banners. The ص-based explorations and the icon diagnostics exist only
+  as local drafts under `assets/logo-concepts/` (untracked, not part of
+  the repo). The published 2.3.0 artifacts still carry the old icon; the
+  new mark ships with the next release.
 - FreeBSD: now **compiles** (`GOOS=freebsd go build ./cmd/sawt`), untested at
   runtime because there is no BSD host.
 - Windows: the daemon now **compiles** for Windows (config lock, detach and
   pipe writes are split by build tag), but there is no Windows audio backend
   yet, so it cannot deliver sound. The user wants the exact same experience as
   Linux (browser web UI, same flow) and is researching Virtual Cables himself.
-- README screenshots: still missing; they must be real captures from the
-  user's devices, never fabricated.
+- README screenshots: real light/dark captures from the user's phone and
+  browser are in `assets/media/` and used by both READMEs (Session 65).
 
 ## Recent sessions
+
+## Session 65 (2026-12-06) — phase ٨: logo, banners and README shots (done)
+
+### Done
+- Found that `assets/logo-concepts/` holds only `01`–`05` + `preview*`;
+  concepts `06`–`11` and `preview2`–`5` are absent from disk and git
+  (never committed). `11-sad-mic-v2.svg` must be rebuilt from the
+  Session 28 description if it is ever needed.
+- Checked the Arabic letter with Droid Arabic Kufi via `pango-view`
+  (`/tmp/opencode/sad/kufi.png`): the isolated ص has the loop on the
+  **right** and the descender sweeping left below the baseline. The
+  GPT-written mark's orientation is therefore correct; mirroring it
+  would produce a wrong letter.
+- Image generation: tried four prompts (A–D) via `generate_image`; all
+  failed because the OpenCode API image models bill from balance, and
+  the balance is empty. No files were produced; the `round1/` folder is
+  empty. The user's own GPT/Gemini quota also ran out.
+- Hand-built SVG explorations in local drafts (`assets/logo-concepts/round3/`, not committed):
+  `sheet.svg`, `sheet2.svg`, `sheet3.svg`, `sheet4.svg`, `options.svg`
+  plus their PNG renders. `options.png` compares three directions at
+  large size, 48/32 px and four colorways on navy/light.
+- Working direction (single ink, no duotone): ص loop as a rounded
+  square; descending bowl; mic capsule **inside** the loop with
+  negative-space grille slits; plus detached at the upper left, aligned
+  above the bowl; even optical gaps around the capsule.
+- Follow-up per the user: a variant of the **current launcher mic**
+  with the inner disc removed and a plus added at the upper left
+  (`current-icon-v2.svg`, `current-icon-v3.svg`). The plus must stay
+  inside the 72 dp visible circle or circle-mask launchers crop it;
+  mic scaled 0.84 and shifted to (60,58) to balance. Three plus
+  colours compared: off-white `#E6EDF7`, cyan `#22D3EE`, emerald
+  `#34D399`; holds down to ~22 px. Verdict: cyan plus, but the mic must
+  stay exactly where it was — no rescale, no shift (`current-icon-v4.svg`).
+  With the mic centred, a corner plus falls outside the 72 dp visible
+  circle, so a circular-mask launcher crops it; the alternative is a
+  smaller plus (arm ~6) tucked at (35,35).
+
+### Implemented (adopted)
+- `assets/brand/logo.svg` (square) and `logo-round.svg` (circle) are the
+  single source: navy `#0B1220` tile, rx 24/108, mic unchanged at
+  `translate(27,27) scale(2.25)`, cyan plus centred at (34,34) at 90 %
+  scale (arms 16.2×5.76) so it survives the launcher's 72 dp crop.
+- Android: `ic_launcher_foreground.xml` (disc removed, plus added),
+  `ic_launcher_monochrome.xml` (all white, plus included), and all legacy
+  `mipmap-*/ic_launcher[_round].png` regenerated from the SVGs (8-bit).
+- Web: `#i-logo` symbol in the sprite, `.brand-icon` renders the 44 px
+  tile (no emerald container), `internal/web/dist/favicon.svg` added and
+  linked in `<head>`. CSP unchanged.
+- Desktop: `internal/desktop/icons/sawt-plus-{48,64,128,256,512}.png`
+  regenerated from the same SVG.
+- Verified: `go build ./... && go test ./...` green; `:app:assembleDebug
+  --offline` BUILD SUCCESSFUL; APK `res/mipmap-xxxhdpi-v4/*` hashes equal
+  the working-tree PNGs; the web brand renders correctly at 44 px
+  (browser screenshot). `bin/sawt` rebuilt with the new embed; the
+  running daemon (PID 82709) still holds the old page until restarted.
+
+### README screenshots (2026-12-06)
+- The user captured light/dark pairs on the phone (Arabic, English) and in
+  the browser (Arabic, English). Each pair is merged into one image with a
+  diagonal seam from the top-right to the bottom-left: light upper-left,
+  dark lower-right. Built with ImageMagick (white triangle mask +
+  `CopyOpacity`; the browser PNGs are RGBA, so the mask needs `-alpha off`
+  before compositing).
+- Phone images crop the 130 px status bar. **No redaction**: the user
+  decided the private IP, the 9-minute pairing code and the device serial
+  are not secrets. The Arabic pair shows a composite code (`522 087`)
+  because the two shots came 20 minutes apart; the user accepted it.
+- Saved `assets/media/hero.png` / `hero-en.png` (1080×2270) and
+  `web-ui.png` / `web-ui-en.png` (1284×728); both READMEs now use them
+  (hero width 360, web-ui 88%).
+- `how-it-works` was dropped by the user (the diagram was drawn and
+  rejected as unnecessary); its placeholder comment was removed from
+  both READMEs.
+
+### Next
+- The logo + README screenshot work is complete; phase ٨ can be marked
+  done. The ص brand-mark idea remains available if the user revisits it.
+
+### Launcher icon fix (final, 2026-12-06)
+- Two separate defects found from device screenshots:
+  1. The plus at (27,27) sat outside the launcher's central-72dp visible
+     crop, so the corner mask cut it. Moved to (34,34) and scaled to 90%.
+  2. The vertical bar was written with 180° SVG arcs (`A2.88,2.88 …`);
+     Android's parser collapsed the degenerate chord and rendered only
+     horizontal nubs. Both plus bars are now cubic Béziers, and
+     the local draft `assets/logo-concepts/round3/plus-path-check.png` (untracked) shows the broken
+     arc version next to the fixed one.
+- `versionCode` 10 → 12 (versionName still 2.3.0) to invalidate the
+  launcher icon cache; reinstall + `am force-stop com.android.launcher`
+  refreshed it. Confirmed on the device: cyan plus fully visible, mic
+  unchanged in the centre.
+- Note: `app/build.gradle` now holds `versionCode 12`; the next release
+  must use a higher code (and a real version bump).
+
+### Applied on the device (2026-12-06)
+- Debug APK installed over the 2.3.0 release (same key, now versionCode
+  12); the daemon auto-connected over USB/ADB and is `streaming`,
+  `0 FATAL`.
+- Daemon restarted from the rebuilt `bin/sawt`; `GET /favicon.svg` returns
+  200 `image/svg+xml`, the served page contains the `#i-logo` symbol, and
+  the live page shows the new brand mark in Arabic/RTL with 0 console
+  errors.
+- `sawt desktop install` refreshed the installed hicolor icons (48–512);
+  `desktop status` reports all `ok`.
+- The launcher icon and the tab favicon were confirmed by the user.
+
+### Note
+- Wi-Fi power save: the user reports phase-٨ item 1 fixed, but
+  `iw dev wlp0s29u1u3 get power_save` still reported `on` at check time
+  (2.4 GHz, channel 1). Re-check after the next reconnect.
 
 ## Session 64 (2026-12-06) — release 2.3.0
 

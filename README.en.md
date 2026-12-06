@@ -77,10 +77,7 @@
 > [!IMPORTANT]
 > **If you are updating from 2.0.2 or older:** update the phone app and the computer program together — old and new versions cannot talk to each other. If pairing is rejected after the update, tap **New code** in the app and pair again, and open **Settings → Certificate fingerprint** on the phone on the first connection so the computer pins the new certificate.
 
-<!-- IMAGE SLOT: hero
-     When a Sawt+ interface screenshot is available, replace this comment with:
-     <p align="center"><img src="assets/media/hero.png" alt="Sawt+ interface" width="92%"></p>
--->
+<p align="center"><img src="assets/media/hero-en.png" alt="Sawt+ on the phone — light and dark" width="360"></p>
 
 ---
 
@@ -143,11 +140,6 @@ Source: sawt-plus
 Meeting and recording apps
 ```
 
-<!-- IMAGE SLOT: how-it-works
-     When an illustration is available, replace this comment with:
-     <p align="center"><img src="assets/media/how-it-works.png" alt="Sawt+ audio path" width="88%"></p>
--->
-
 ---
 
 <a id="controls"></a>
@@ -162,10 +154,7 @@ Meeting and recording apps
 
 The web page is optional, runs locally on your machine, and needs no Node.js.
 
-<!-- IMAGE SLOT: web-ui
-     When a web page screenshot is available, replace this comment with:
-     <p align="center"><img src="assets/media/web-ui.png" alt="Sawt+ local web page" width="88%"></p>
--->
+<p align="center"><img src="assets/media/web-ui-en.png" alt="Sawt+ local web page — light and dark" width="88%"></p>
 
 ---
 

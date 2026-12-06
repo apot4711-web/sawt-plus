@@ -76,10 +76,7 @@
 > [!IMPORTANT]
 > **إذا كنت تحدّث من 2.0.2 أو أقدم:** حدّث تطبيق الهاتف وبرنامج الحاسوب معاً — فالقديم والجديد لا يتواصلان مع بعضهما. إذا رُفض الاقتران بعد التحديث، اضغط **رمز جديد** في التطبيق وأعد الاقتران، وافتح **الإعدادات ← بصمة الشهادة** على الهاتف عند أول اتصال ليثبّت الحاسوب الشهادة الجديدة.
 
-<!-- IMAGE SLOT: hero
-     عندما تتوفر صورة واجهة صوت+، استبدل هذا التعليق بـ:
-     <p align="center"><img src="assets/media/hero.png" alt="واجهة صوت+" width="92%"></p>
--->
+<p align="center"><img src="assets/media/hero.png" alt="تطبيق صوت+ على الهاتف — الوضع الفاتح والداكن" width="360"></p>
 
 ---
 
@@ -140,11 +137,6 @@ Source: sawt-plus
 Meeting and recording apps
 ```
 
-<!-- IMAGE SLOT: how-it-works
-     عندما تتوفر صورة توضيحية، استبدل هذا التعليق بـ:
-     <p align="center"><img src="assets/media/how-it-works.png" alt="مسار الصوت في صوت+" width="88%"></p>
--->
-
 ---
 
 <a id="controls"></a>
@@ -159,10 +151,7 @@ Meeting and recording apps
 
 صفحة الويب اختيارية وتعمل محليًا على جهازك، ولا تحتاج Node.js.
 
-<!-- IMAGE SLOT: web-ui
-     عندما تتوفر صورة صفحة الويب، استبدل هذا التعليق بـ:
-     <p align="center"><img src="assets/media/web-ui.png" alt="صفحة صوت+ المحلية" width="88%"></p>
--->
+<p align="center"><img src="assets/media/web-ui.png" alt="صفحة صوت+ المحلية — الوضع الفاتح والداكن" width="88%"></p>
 
 ---
 
