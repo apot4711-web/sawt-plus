@@ -50,7 +50,7 @@ mkdir -p ~/.local/bin
 curl -fL -o ~/.local/bin/sawt \
   https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
 chmod +x ~/.local/bin/sawt
-sawt version
+~/.local/bin/sawt version
 ```
 
 </div>
