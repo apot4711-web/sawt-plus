@@ -408,9 +408,10 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusMethodNotAllowed)
 }
 
-// handleAutostart reports or changes the per-user XDG autostart entry. It
-// controls the computer daemon only, is disabled by default, and writes just
-// ~/.config/autostart/sawt-plus.desktop.
+// handleAutostart reports or changes the per-user autostart layer. It
+// controls the computer daemon only, is disabled by default, and enables at
+// most one layer (systemd user, OpenRC user, dinit user or XDG autostart)
+// chosen from the environment.
 func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -430,7 +431,7 @@ func (s *Server) handleAutostart(w http.ResponseWriter, r *http.Request) {
 		}
 		var err error
 		if body.Enabled {
-			err = autostart.Enable()
+			_, err = autostart.Enable()
 		} else {
 			err = autostart.Disable()
 		}

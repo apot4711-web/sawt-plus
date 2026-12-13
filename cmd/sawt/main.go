@@ -1085,7 +1085,7 @@ func runAutoTransport(args []string) int {
 	return 0
 }
 
-// runAutostart controls the XDG autostart entry for the daemon. It works
+// runAutostart controls the per-user autostart layer for the daemon. It works
 // without a running daemon, so it can always recover a broken setup.
 func runAutostart(args []string) int {
 	action := strings.ToLower(firstNonEmpty(args...))
@@ -1100,22 +1100,47 @@ func runAutostart(args []string) int {
 			return 1
 		}
 		if st.Enabled {
-			fmt.Println("enabled")
+			fmt.Printf("enabled (%s)\n", st.Layer)
 		} else {
 			fmt.Println("disabled")
 		}
-		fmt.Printf("path: %s\n", st.Path)
+		fmt.Printf("detected: %s", st.Detected)
+		if st.Reason != "" {
+			fmt.Printf(" — %s", st.Reason)
+		}
+		fmt.Println()
+		if st.Path != "" {
+			fmt.Printf("path: %s\n", st.Path)
+		}
 		if st.Enabled && !st.UpToDate {
 			fmt.Println("note: the entry points at an older binary; run `sawt autostart on` to refresh it")
 		}
+		if st.Enabled && st.Detected != autostart.LayerNone && st.Layer != st.Detected {
+			fmt.Printf("note: detected %s but %s is enabled; run `sawt autostart on` to switch\n", st.Detected, st.Layer)
+		}
+		for _, l := range st.Layers {
+			if l.Enabled && l.Layer != st.Layer {
+				fmt.Printf("warning: %s is also enabled (%s); run `sawt autostart off` then `on`\n", l.Layer, l.Path)
+			}
+		}
+		if !st.Enabled && st.Manual != "" {
+			fmt.Printf("manual: add this line to your window manager startup:\n  %s\n", st.Manual)
+		}
 		return 0
 	case "on", "enable":
-		if err := autostart.Enable(); err != nil {
+		st, err := autostart.Enable()
+		if err != nil {
 			log.Error("autostart", "err", err)
 			return 1
 		}
-		st, _ := autostart.Status()
-		fmt.Printf("autostart enabled: %s\n", st.Path)
+		if st.Enabled {
+			fmt.Printf("autostart enabled (%s): %s\n", st.Layer, st.Path)
+			return 0
+		}
+		fmt.Printf("no supported autostart mechanism detected: %s\n", st.Reason)
+		if st.Manual != "" {
+			fmt.Printf("add this line to your window manager startup:\n  %s\n", st.Manual)
+		}
 		return 0
 	case "off", "disable":
 		if err := autostart.Disable(); err != nil {
