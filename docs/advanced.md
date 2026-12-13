@@ -151,15 +151,34 @@ run `gtk-launch sawt-plus-ui` (or bind it to a key).
 
 ## Start with the computer
 
-`sawt autostart on` writes one XDG autostart entry,
-`~/.config/autostart/sawt-plus.desktop`, that runs `<sawt> web --no-open` when
-your desktop session starts. It is **off by default**; `sawt autostart off`
-removes it, and `sawt autostart status` reports whether it is enabled and
-whether it still points at the current binary. The same switch is in the web
-panel under **Settings → Computer → Start with the computer**.
+`sawt autostart on` enables **one** startup layer, chosen from your
+environment, and is **off by default**:
+
+- **systemd user** (most distributions, any desktop or compositor): writes
+  `~/.config/systemd/user/sawt-plus.service` and enables it.
+- **OpenRC user services** (Alpine, Gentoo, Artix with OpenRC): writes
+  `~/.config/rc/init.d/sawt-plus` and adds it to the user `default`
+  runlevel. This needs `pam_openrc` in the PAM stack; without it the
+  command falls back to the next option.
+- **dinit user instance** (Chimera, Artix with dinit): writes
+  `~/.config/dinit.d/sawt-plus` and enables it.
+- **XDG autostart** for desktop sessions that read it: writes
+  `~/.config/autostart/sawt-plus.desktop`.
+
+On a bare compositor with no user service manager (Hyprland or Sway
+without a systemd session, for example), nothing is written and the command
+prints the line to add to your startup config instead.
+
+`sawt autostart off` removes every layer this command can create, and
+`sawt autostart status` reports what was detected, what is enabled, whether
+the entry still points at the current binary, and whether a duplicate is
+left over from an earlier desktop or init switch. The same switch is in the
+web panel under **Settings → Computer → Start with the computer**.
 
 The entry stores the absolute path of the binary, so run `sawt autostart on`
-again after moving or replacing it. Only that one file is written or removed.
+again after moving or replacing it. Switching desktop environment or init
+system does not move the entry: run `sawt autostart on` again so the single
+layer matches the new environment.
 
 ## Verifying file integrity
 
