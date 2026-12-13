@@ -24,6 +24,7 @@ web/dist/
 # Local build output
 /audiosource
 /sawt
+/sawt.exe
 
 # Local design drafts (not published)
 /assets/logo-concepts/
