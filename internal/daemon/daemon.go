@@ -517,7 +517,7 @@ func (d *Daemon) ensureSource(ctx context.Context) (audioSource, error) {
 		d.status.FrameMS = cfg.FrameMS
 	}
 	d.mu.Unlock()
-	d.Log("info", "PipeWire source ready: %s", src.Name())
+	d.Log("info", "audio source ready: %s", src.Name())
 	return src, nil
 }
 

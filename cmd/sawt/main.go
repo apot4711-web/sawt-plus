@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/apot4711-web/sawt-plus/internal/adb"
 	"github.com/apot4711-web/sawt-plus/internal/api"
+	"github.com/apot4711-web/sawt-plus/internal/audio"
 	"github.com/apot4711-web/sawt-plus/internal/autostart"
 	"github.com/apot4711-web/sawt-plus/internal/client"
 	"github.com/apot4711-web/sawt-plus/internal/config"
@@ -68,6 +70,10 @@ func run(args []string) int {
 		return runGain(rest)
 	case "mute":
 		return runMute(rest)
+	case "audio":
+		return runAudio(rest)
+	case "doctor":
+		return runDoctor(rest)
 	case "autotransport", "auto-transport":
 		return runAutoTransport(rest)
 	case "autostart":
@@ -737,6 +743,310 @@ func runMute(args []string) int {
 	return 0
 }
 
+// ---------------------------------------------------------------------------
+// Host audio devices and diagnostics
+// ---------------------------------------------------------------------------
+
+// runAudio lists the host audio endpoints and chooses the one Sawt+ writes to.
+// On Windows that is a virtual cable's playback side ("CABLE Input"); apps then
+// record from the matching "CABLE Output". On Unix the daemon creates its own
+// PipeWire/PulseAudio source, so the list is informational.
+func runAudio(args []string) int {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Error("config", "err", err)
+		return 1
+	}
+	sub := "list"
+	if len(args) > 0 {
+		sub = strings.ToLower(args[0])
+	}
+	switch sub {
+	case "list", "ls":
+		return listAudioDevices(cfg, hasFlag(args, "--json", "-j"))
+	case "device", "set":
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, `usage: sawt audio device "CABLE Input"`)
+			return 2
+		}
+		return setAudioDevice(cfg, strings.Join(args[1:], " "))
+	case "test", "selftest":
+		return runAudioTest(cfg, args)
+	default:
+		fmt.Fprintf(os.Stderr, "unknown audio subcommand %q\n\n", sub)
+		fmt.Fprintln(os.Stderr, "usage: sawt audio [list | device NAME]")
+		return 2
+	}
+}
+
+func listAudioDevices(cfg *config.Config, asJSON bool) int {
+	devices, err := audio.ListDevices()
+	if err != nil {
+		log.Error("audio", "err", err)
+		return 1
+	}
+	// On Windows the match string selects a render endpoint; on Unix the
+	// configured source name is what matters.
+	pattern := cfg.Audio.DeviceMatch
+	if runtime.GOOS != "windows" {
+		pattern = cfg.Audio.SourceName
+	}
+	matched, haveMatch := audio.MatchDevice(devices, pattern)
+
+	if asJSON {
+		data, _ := json.MarshalIndent(struct {
+			DeviceMatch string         `json:"device_match"`
+			Source      string         `json:"source"`
+			Matched     string         `json:"matched,omitempty"`
+			Devices     []audio.Device `json:"devices"`
+		}{
+			DeviceMatch: cfg.Audio.DeviceMatch,
+			Source:      cfg.Audio.SourceName,
+			Matched:     matched.DisplayName(),
+			Devices:     devices,
+		}, "", "  ")
+		fmt.Println(string(data))
+		return 0
+	}
+
+	if runtime.GOOS == "windows" {
+		fmt.Printf("%-11s %s\n", "match:", pattern)
+	} else {
+		fmt.Printf("%-11s %s %s\n", "source:", cfg.Audio.SourceName, "(created on demand)")
+	}
+	if len(devices) == 0 {
+		fmt.Println("  no audio devices found")
+		return 0
+	}
+	for _, d := range devices {
+		marker := " "
+		if haveMatch && d.ID == matched.ID {
+			marker = "*"
+		}
+		fmt.Printf("  %s %-46s %s\n", marker, d.DisplayName(), d.State)
+	}
+	return 0
+}
+
+// setAudioDevice stores the Windows endpoint match. When the daemon is
+// running the change goes through /api/config so the daemon does not
+// overwrite it later with its in-memory copy.
+func setAudioDevice(cfg *config.Config, name string) int {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		fmt.Fprintln(os.Stderr, `usage: sawt audio device "CABLE Input"`)
+		return 2
+	}
+
+	saved := false
+	if token, err := config.LoadAPIToken(); err == nil {
+		c := client.New(cfg.Daemon.WebAddr, token)
+		if daemonAlive(c) {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if cur, err := c.Config(ctx); err == nil {
+				cur.Audio.DeviceMatch = name
+				// An older daemon drops fields it does not know; only trust the
+				// round-trip when the value comes back.
+				if updated, err := c.SetConfig(ctx, *cur); err == nil && updated.Audio.DeviceMatch == name {
+					saved = true
+				}
+			}
+		}
+	}
+	if !saved {
+		cfg.Audio.DeviceMatch = name
+		if err := cfg.Save(); err != nil {
+			log.Error("config", "err", err)
+			return 1
+		}
+	}
+
+	fmt.Printf("device match: %s\n", name)
+	if runtime.GOOS == "windows" {
+		fmt.Println("Reconnect (or restart the daemon) to use the new playback endpoint.")
+	} else {
+		fmt.Println("device_match is only used on Windows; Linux creates its own PipeWire/PulseAudio source.")
+	}
+	return 0
+}
+
+// runAudioTest writes a short sine tone through the configured endpoint. It
+// exercises the whole audio path without a phone and refuses to run while the
+// daemon is up, so it cannot disturb a live stream.
+func runAudioTest(cfg *config.Config, args []string) int {
+	if token, err := config.LoadAPIToken(); err == nil {
+		c := client.New(cfg.Daemon.WebAddr, token)
+		if daemonAlive(c) {
+			fmt.Fprintln(os.Stderr, "the daemon is running; stop it first (sawt shutdown) so the test does not disturb a live stream")
+			return 1
+		}
+	}
+
+	seconds := 3
+	if v := flagValue(args, "-d", "--seconds"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 30 {
+			seconds = n
+		}
+	}
+
+	ctx, cancel := signalContext()
+	defer cancel()
+
+	src, err := audio.NewSource(cfg.Audio)
+	if err != nil {
+		log.Error("audio", "err", err)
+		return 1
+	}
+	defer src.Close()
+	if err := src.Start(ctx); err != nil {
+		log.Error("audio", "err", err)
+		return 1
+	}
+
+	rate, channels, frameMS := cfg.Audio.Rate, cfg.Audio.Channels, cfg.Audio.FrameMS
+	if rate <= 0 {
+		rate = 48000
+	}
+	if channels <= 0 {
+		channels = 1
+	}
+	if frameMS <= 0 {
+		frameMS = 20
+	}
+	frame := make([]byte, rate*frameMS/1000*channels*2)
+	interval := time.Duration(frameMS) * time.Millisecond
+	frames := seconds * 1000 / frameMS
+
+	fmt.Printf("writing %d s of 440 Hz to %s\n", seconds, src.Name())
+	fmt.Println("select this device as the microphone in a recording app to verify it")
+	start := time.Now()
+	var phase float64
+	for i := 0; i < frames; i++ {
+		audio.Tone(frame, rate, channels, 440, &phase)
+		src.Write(frame)
+		if d := time.Until(start.Add(time.Duration(i+1) * interval)); d > 0 {
+			time.Sleep(d)
+		}
+	}
+	time.Sleep(200 * time.Millisecond) // let the engine drain
+
+	written, dropped, _ := src.Stats()
+	fmt.Printf("wrote %d bytes, %d frames dropped\n", written, dropped)
+	return 0
+}
+
+// doctorCheck is one line of `sawt doctor` output.
+type doctorCheck struct {
+	Name   string `json:"name"`
+	Status string `json:"status"` // ok, warn, fail
+	Detail string `json:"detail"`
+}
+
+// runDoctor inspects the host without changing anything. It never starts the
+// daemon and never touches the phone.
+func runDoctor(args []string) int {
+	asJSON := hasFlag(args, "--json", "-j")
+	cfg, cfgErr := config.Load()
+	if cfgErr != nil {
+		cfg = config.Default()
+	}
+
+	var checks []doctorCheck
+	failed := false
+	add := func(name, status, detail string) {
+		checks = append(checks, doctorCheck{Name: name, Status: status, Detail: detail})
+		if status == "fail" {
+			failed = true
+		}
+	}
+
+	if cfgErr != nil {
+		add("config", "fail", cfgErr.Error())
+	} else if err := os.MkdirAll(config.Dir(), 0o700); err != nil {
+		add("config", "fail", err.Error())
+	} else {
+		add("config", "ok", config.Dir())
+	}
+
+	devices, devErr := audio.ListDevices()
+	if runtime.GOOS == "windows" {
+		switch {
+		case devErr != nil:
+			add("audio", "fail", devErr.Error())
+		default:
+			dev, ok := audio.MatchDevice(devices, cfg.Audio.DeviceMatch)
+			switch {
+			case !ok:
+				add("audio", "fail", audio.MissingDeviceError(cfg.Audio.DeviceMatch, devices).Error())
+			case !dev.Active:
+				add("audio", "fail", fmt.Sprintf("%s is %s; enable it in the Windows sound settings", dev.DisplayName(), dev.State))
+			default:
+				add("audio", "ok", dev.DisplayName()+" · "+dev.State)
+			}
+		}
+	} else {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		err := audio.Available(ctx)
+		cancel()
+		if err != nil {
+			add("audio", "warn", "PulseAudio/PipeWire not reachable; the daemon creates "+cfg.Audio.SourceName+" when it starts")
+		} else {
+			add("audio", "ok", "PipeWire/PulseAudio ready; source "+cfg.Audio.SourceName)
+		}
+	}
+
+	daemonRunning := false
+	if token, err := config.LoadAPIToken(); err == nil {
+		c := client.New(cfg.Daemon.WebAddr, token)
+		daemonRunning = daemonAlive(c)
+	}
+	if daemonRunning {
+		add("daemon", "ok", "running on "+cfg.Daemon.WebAddr)
+	} else {
+		add("daemon", "warn", "not running (sawt daemon, or: sawt status --start)")
+	}
+
+	if path, err := exec.LookPath("adb"); err == nil {
+		add("adb", "ok", path)
+	} else {
+		add("adb", "warn", "not found; USB/ADB needs Android platform-tools (Wi-Fi still works)")
+	}
+
+	if asJSON {
+		data, _ := json.MarshalIndent(struct {
+			Version string        `json:"version"`
+			OS      string        `json:"os"`
+			Arch    string        `json:"arch"`
+			OK      bool          `json:"ok"`
+			Checks  []doctorCheck `json:"checks"`
+		}{
+			Version: version.Version,
+			OS:      runtime.GOOS,
+			Arch:    runtime.GOARCH,
+			OK:      !failed,
+			Checks:  checks,
+		}, "", "  ")
+		fmt.Println(string(data))
+		if failed {
+			return 1
+		}
+		return 0
+	}
+
+	fmt.Printf("%s %s (%s/%s)\n\n", version.App, version.Version, runtime.GOOS, runtime.GOARCH)
+	for _, c := range checks {
+		fmt.Printf("  [%-4s] %-7s %s\n", c.Status, c.Name, c.Detail)
+	}
+	fmt.Println()
+	if failed {
+		fmt.Println("some checks failed")
+		return 1
+	}
+	fmt.Println("no blocking problems")
+	return 0
+}
+
 // runAutoTransport reads or sets Daemon.AutoTransport: which transport the
 // daemon prefers when it auto-connects on start.
 func runAutoTransport(args []string) int {
@@ -1040,6 +1350,10 @@ Commands:
   disconnect, stop    Stop streaming
   gain 1.5x           Set input level (0..8, or 0%..800%)
   mute [on|off]       Mute or unmute the microphone (default: toggle)
+  audio [list]        List host audio devices (Windows: VB-CABLE "CABLE Input")
+  audio device NAME   Choose the Windows playback endpoint to write into
+  audio test [-d N]   Play a short tone to verify the audio path (daemon stopped)
+  doctor [--json]     Check the host: audio device, daemon, adb, config
   autotransport MODE  Auto-connect preference: auto, usb, or wifi
   autostart [on|off]  Start the daemon with the desktop session (XDG autostart)
   autolaunch [on|off] Launch the phone app over USB when it is not running

@@ -1376,6 +1376,7 @@ const I18N = {
     shutdownCancel: "إلغاء",
     shutdownDone: "أُغلق الخادم، يمكنك إغلاق التبويب.",
     shutdownFailed: "تعذّر إيقاف الخادم",
+    cableMissing: "لم أجد VB-CABLE على هذا الحاسوب. ثبّته من www.vb-cable.com ثم أعد تشغيل الحاسوب، أو شغّل sawt doctor للفحص.",
     lightMode: "الوضع الفاتح",
     darkMode: "الوضع الداكن"
   },
@@ -1510,6 +1511,7 @@ const I18N = {
     shutdownCancel: "Cancel",
     shutdownDone: "The daemon is closed. You can close this tab.",
     shutdownFailed: "Could not stop the daemon",
+    cableMissing: "VB-CABLE was not found on this computer. Install it from www.vb-cable.com and reboot, or run sawt doctor.",
     lightMode: "Light mode",
     darkMode: "Dark mode"
   }
@@ -1919,7 +1921,12 @@ function renderStatus(st) {
     renderDevices();
   }
 
-  if (st.error) showBanner(st.error);
+  if (st.error) {
+    const err = String(st.error);
+    const cableMissing = err.includes("VB-CABLE not found") ||
+      err.includes("no audio playback devices found");
+    showBanner(cableMissing ? t("cableMissing") : err);
+  }
   else if (!badge.classList.contains("offline")) showBanner("");
 
   updateUptime();

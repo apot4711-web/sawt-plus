@@ -122,7 +122,7 @@ Meeting and recording apps
 ## التحكم
 
 - **الهاتف:** تشغيل الخدمة وإيقافها، مستوى الصوت، ورمز اقتران جديد.
-- **الطرفية:** `sawt status`، `sawt connect`، `sawt web`، `sawt disconnect`.
+- **الطرفية:** `sawt status`، `sawt connect`، `sawt web`، `sawt disconnect`، `sawt doctor`.
 - **صفحة الويب:** الحالة والأجهزة ومستوى الصوت — اختيارية، محلية، وبلا Node.js.
 
 <p align="center"><img src="assets/media/web-ui.png" alt="صفحة صوت+ المحلية — الوضع الفاتح والداكن" width="88%"></p>

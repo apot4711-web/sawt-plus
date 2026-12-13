@@ -75,6 +75,7 @@ type AudioConfig struct {
 	Mute        bool    `toml:"mute"`
 	KeepSource  bool    `toml:"keep_source"`
 	SourceName  string  `toml:"source_name"`
+	DeviceMatch string  `toml:"device_match"`
 	Description string  `toml:"description"`
 	PipeSize    int     `toml:"pipe_size"`
 }
@@ -118,12 +119,16 @@ type DeviceEntry struct {
 func Default() *Config {
 	return &Config{
 		Audio: AudioConfig{
-			Rate:        48000,
-			Channels:    1,
-			FrameMS:     20,
-			Gain:        1.0,
-			KeepSource:  true,
-			SourceName:  "sawt-plus",
+			Rate:       48000,
+			Channels:   1,
+			FrameMS:    20,
+			Gain:       1.0,
+			KeepSource: true,
+			SourceName: "sawt-plus",
+			// Windows playback endpoint to write into (VB-CABLE's input side).
+			// Kept in sync with audio.DefaultDeviceMatch; config cannot import
+			// the audio package because audio imports config.
+			DeviceMatch: "CABLE Input",
 			Description: "Android Microphone",
 			PipeSize:    8192,
 		},
@@ -267,6 +272,9 @@ func (c *Config) normalize() {
 	}
 	if c.Audio.SourceName == "" {
 		c.Audio.SourceName = def.Audio.SourceName
+	}
+	if c.Audio.DeviceMatch == "" {
+		c.Audio.DeviceMatch = def.Audio.DeviceMatch
 	}
 	if c.Audio.Description == "" {
 		c.Audio.Description = def.Audio.Description

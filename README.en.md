@@ -121,7 +121,7 @@ Meeting and recording apps
 ## Control
 
 - **Phone:** start/stop the service, input level, and a new pairing code.
-- **Terminal:** `sawt status`, `sawt connect`, `sawt web`, `sawt disconnect`.
+- **Terminal:** `sawt status`, `sawt connect`, `sawt web`, `sawt disconnect`, `sawt doctor`.
 - **Web page:** status, devices and input level — optional, local, no Node.js.
 
 <p align="center"><img src="assets/media/web-ui-en.png" alt="Sawt+ local web page — light and dark" width="88%"></p>
