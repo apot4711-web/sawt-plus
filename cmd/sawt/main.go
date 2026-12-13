@@ -294,7 +294,10 @@ func runWeb(args []string) int {
 	}
 	target := "http://" + c.Addr() + "/?token=" + url.QueryEscape(c.Token())
 	if open {
-		openBrowser(target)
+		if err := openBrowser(target); err != nil {
+			fmt.Fprintf(os.Stderr, "could not open a browser: %v\n", err)
+			fmt.Println(target)
+		}
 	} else {
 		fmt.Println(target)
 	}
@@ -1415,16 +1418,6 @@ func signalContext() (context.Context, context.CancelFunc) {
 		cancel()
 	}()
 	return ctx, cancel
-}
-
-func openBrowser(url string) {
-	for _, bin := range []string{"xdg-open", "sensible-browser", "x-www-browser"} {
-		if _, err := exec.LookPath(bin); err == nil {
-			_ = exec.Command(bin, url).Start()
-			return
-		}
-	}
-	log.Info("open this URL in your browser", "url", url)
 }
 
 func truncate(s string, n int) string {
