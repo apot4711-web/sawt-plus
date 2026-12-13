@@ -33,7 +33,8 @@ func TestSplitArgs(t *testing.T) {
 
 func TestBrowserCommandsPrefersBROWSER(t *testing.T) {
 	t.Setenv("BROWSER", "firefox --new-tab %s")
-	cmds := browserCommands("https://example.com/x?a=1")
+	explicit, _ := browserCommands("https://example.com/x?a=1")
+	cmds := explicit
 	if len(cmds) == 0 {
 		t.Fatal("no commands")
 	}
@@ -48,7 +49,8 @@ func TestBrowserCommandsPrefersBROWSER(t *testing.T) {
 
 func TestBrowserCommandsAppendsURLWithoutPlaceholder(t *testing.T) {
 	t.Setenv("BROWSER", "firefox")
-	cmds := browserCommands("https://example.com")
+	explicit, _ := browserCommands("https://example.com")
+	cmds := explicit
 	if len(cmds) == 0 || cmds[0].name != "firefox" {
 		t.Fatalf("commands = %+v", cmds)
 	}
@@ -59,7 +61,8 @@ func TestBrowserCommandsAppendsURLWithoutPlaceholder(t *testing.T) {
 
 func TestBrowserCommandsColonList(t *testing.T) {
 	t.Setenv("BROWSER", `"my browser" %s:other %s`)
-	cmds := browserCommands("u")
+	explicit, _ := browserCommands("u")
+	cmds := explicit
 	if len(cmds) < 2 {
 		t.Fatalf("commands = %+v", cmds)
 	}
@@ -73,7 +76,7 @@ func TestBrowserCommandsColonList(t *testing.T) {
 
 func TestBrowserCommandsAlwaysHasFallbacks(t *testing.T) {
 	t.Setenv("BROWSER", "")
-	cmds := browserCommands("u")
+	_, cmds := browserCommands("u")
 	if len(cmds) == 0 {
 		t.Fatal("no fallback commands")
 	}
@@ -100,6 +103,15 @@ func TestCommandAvailable(t *testing.T) {
 	}
 	if commandAvailable("definitely-not-a-real-browser-xyz") {
 		t.Fatal("unexpected binary found")
+	}
+}
+
+func TestBROWSERIsAnOverride(t *testing.T) {
+	t.Setenv("BROWSER", "false")
+	t.Setenv("DISPLAY", ":0")
+	err := openBrowser("https://example.com")
+	if err == nil || !strings.Contains(err.Error(), "$BROWSER") {
+		t.Fatalf("err = %v, want an explicit-$BROWSER failure", err)
 	}
 }
 

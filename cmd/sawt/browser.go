@@ -45,10 +45,11 @@ func browserCandidates() [][]string {
 	}
 }
 
-// browserCommands builds the ordered list of openers: $BROWSER entries first
-// (colon-separated, with an optional %s placeholder), then the OS fallbacks.
-func browserCommands(url string) []browserCommand {
-	var out []browserCommand
+// browserCommands builds the ordered openers: the entries of $BROWSER
+// (colon-separated, with an optional %s placeholder) and the OS fallbacks.
+// The two lists are separate because an explicit $BROWSER is an override:
+// when it fails, a different browser is not opened behind the user's back.
+func browserCommands(url string) (explicit, fallback []browserCommand) {
 	if raw := strings.TrimSpace(os.Getenv("BROWSER")); raw != "" {
 		for _, entry := range splitBrowserList(raw) {
 			args, err := splitArgs(entry)
@@ -65,25 +66,42 @@ func browserCommands(url string) []browserCommand {
 			if !placeholder {
 				args = append(args, url)
 			}
-			out = append(out, browserCommand{name: args[0], args: args[1:]})
+			explicit = append(explicit, browserCommand{name: args[0], args: args[1:]})
 		}
 	}
 	for _, base := range browserCandidates() {
 		args := append(append([]string{}, base[1:]...), url)
-		out = append(out, browserCommand{name: base[0], args: args})
+		fallback = append(fallback, browserCommand{name: base[0], args: args})
 	}
-	return out
+	return explicit, fallback
 }
 
-// openBrowser tries $BROWSER and the platform fallbacks in order. It returns
-// a descriptive error when nothing worked so the caller can print the URL
-// with a reason instead of failing silently.
+// openBrowser tries $BROWSER when set, otherwise the platform fallbacks. It
+// returns a descriptive error when nothing worked so the caller can print
+// the URL with a reason instead of failing silently.
 func openBrowser(url string) error {
 	if !hasDisplay() {
 		return errors.New("no graphical session: DISPLAY and WAYLAND_DISPLAY are unset")
 	}
+	explicit, fallback := browserCommands(url)
+	if len(explicit) > 0 {
+		var tried []string
+		for _, c := range explicit {
+			if !commandAvailable(c.name) {
+				continue
+			}
+			tried = append(tried, c.name)
+			if runOpener(c) {
+				return nil
+			}
+		}
+		if len(tried) == 0 {
+			return errors.New("$BROWSER is set but none of its entries were found")
+		}
+		return fmt.Errorf("$BROWSER is set but none of its entries opened the URL (tried %s)", strings.Join(tried, ", "))
+	}
 	var tried []string
-	for _, c := range browserCommands(url) {
+	for _, c := range fallback {
 		if !commandAvailable(c.name) {
 			continue
 		}
@@ -101,9 +119,12 @@ func openBrowser(url string) error {
 // firstBrowser reports the first available opener without launching it. It
 // backs the `sawt doctor` browser check.
 func firstBrowser() (string, bool) {
-	for _, c := range browserCommands("") {
-		if commandAvailable(c.name) {
-			return c.name, true
+	explicit, fallback := browserCommands("")
+	for _, list := range [][]browserCommand{explicit, fallback} {
+		for _, c := range list {
+			if commandAvailable(c.name) {
+				return c.name, true
+			}
 		}
 	}
 	return "", false
