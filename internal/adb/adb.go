@@ -48,6 +48,7 @@ func (m *Manager) run(ctx context.Context, extra ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "adb", m.args(extra...)...)
+	hideWindow(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -69,6 +70,7 @@ func (m *Manager) runLong(ctx context.Context, timeout time.Duration, extra ...s
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "adb", m.args(extra...)...)
+	hideWindow(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -173,8 +175,11 @@ func RestartServer(ctx context.Context) error {
 	// deadline; it is still bounded so a hung adb cannot stall shutdown.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	_ = exec.CommandContext(ctx, "adb", "kill-server").Run()
+	kill := exec.CommandContext(ctx, "adb", "kill-server")
+	hideWindow(kill)
+	_ = kill.Run()
 	cmd := exec.CommandContext(ctx, "adb", "start-server")
+	hideWindow(cmd)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
@@ -326,6 +331,7 @@ func Install(ctx context.Context, apk string, serial string) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "adb", args...)
+	hideWindow(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("adb install: %s", strings.TrimSpace(string(out)))
