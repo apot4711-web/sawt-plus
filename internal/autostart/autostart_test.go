@@ -404,6 +404,7 @@ func TestRenderFormats(t *testing.T) {
 		"WantedBy=default.target",
 		"After=pipewire.service",
 		"Restart=on-failure",
+		"StartLimitBurst=3",
 	} {
 		if !strings.Contains(systemd, want) {
 			t.Fatalf("systemd unit missing %q:\n%s", want, systemd)

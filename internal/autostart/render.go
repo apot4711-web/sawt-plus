@@ -37,6 +37,10 @@ func RenderSystemd(binary string) []byte {
 	b.WriteString("Documentation=https://github.com/apot4711-web/sawt-plus\n")
 	b.WriteString("After=pipewire.service pipewire.socket wireplumber.service\n")
 	b.WriteString("Wants=pipewire.socket\n")
+	// The daemon exits 1 when another instance holds the lock. Without a
+	// limit, Restart=on-failure would retry that forever.
+	b.WriteString("StartLimitIntervalSec=60\n")
+	b.WriteString("StartLimitBurst=3\n")
 	b.WriteString("\n[Service]\n")
 	b.WriteString("Type=simple\n")
 	fmt.Fprintf(&b, "ExecStart=%s daemon\n", systemdQuote(binary))
