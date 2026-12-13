@@ -1016,6 +1016,77 @@ func runDoctor(args []string) int {
 		add("adb", "warn", "not found; USB/ADB needs Android platform-tools (Wi-Fi still works)")
 	}
 
+	sessionType := os.Getenv("XDG_SESSION_TYPE")
+	desktop := os.Getenv("XDG_CURRENT_DESKTOP")
+	if sessionType == "" {
+		sessionType = "unknown"
+	}
+	sessionDetail := sessionType
+	if desktop != "" {
+		sessionDetail += " · " + desktop
+	}
+	if os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != "" {
+		add("session", "ok", sessionDetail)
+	} else {
+		add("session", "warn", sessionDetail+" · no DISPLAY/WAYLAND_DISPLAY; `sawt web` will print the URL instead of opening a browser")
+	}
+
+	if bin, ok := firstBrowser(); ok {
+		add("browser", "ok", bin)
+	} else {
+		add("browser", "warn", "no browser opener found; install xdg-utils or set $BROWSER (sawt web prints the URL)")
+	}
+
+	if st, err := autostart.Status(); err != nil {
+		add("autostart", "warn", err.Error())
+	} else if st.Enabled {
+		status := "ok"
+		detail := string(st.Layer) + " · " + st.Path
+		if st.Detected != autostart.LayerNone && st.Layer != st.Detected {
+			status = "warn"
+			detail += " · detected " + string(st.Detected) + "; run `sawt autostart on` to switch"
+		}
+		if !st.UpToDate {
+			status = "warn"
+			detail += " · outdated; run `sawt autostart on`"
+		}
+		for _, l := range st.Layers {
+			if l.Enabled && l.Layer != st.Layer {
+				status = "warn"
+				detail += " · duplicate " + string(l.Layer)
+			}
+		}
+		add("autostart", status, detail)
+	} else {
+		detail := "disabled"
+		if st.Detected != autostart.LayerNone {
+			detail += " · detected " + string(st.Detected)
+		}
+		if st.Manual != "" {
+			detail += " · manual: " + st.Manual
+		}
+		add("autostart", "warn", detail)
+	}
+
+	if _, err := exec.LookPath("systemctl"); err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err := exec.CommandContext(ctx, "systemctl", "--user", "show-environment").Run()
+		cancel()
+		if err != nil {
+			add("systemd", "warn", "user manager not reachable; systemd autostart will not work")
+		} else {
+			add("systemd", "ok", "user manager reachable")
+		}
+	}
+
+	if dir := config.RuntimeDir(); dir != "" {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			add("runtime", "fail", err.Error())
+		} else {
+			add("runtime", "ok", dir)
+		}
+	}
+
 	if asJSON {
 		data, _ := json.MarshalIndent(struct {
 			Version string        `json:"version"`
@@ -1381,7 +1452,7 @@ Commands:
   audio [list]        List host audio devices (Windows: VB-CABLE "CABLE Input")
   audio device NAME   Choose the Windows playback endpoint to write into
   audio test [-d N]   Play a short tone to verify the audio path (daemon stopped)
-  doctor [--json]     Check the host: audio device, daemon, adb, config
+  doctor [--json]     Check the host: audio, daemon, adb, browser, session, autostart
   autotransport MODE  Auto-connect preference: auto, usb, or wifi
   autostart [on|off]  Start the daemon with the desktop session (XDG autostart)
   autolaunch [on|off] Launch the phone app over USB when it is not running
