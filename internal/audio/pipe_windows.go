@@ -202,11 +202,7 @@ func (s *Source) Write(pcm []byte) {
 		return
 	}
 	frame := append([]byte(nil), pcm...)
-	select {
-	case s.ch <- frame:
-	default:
-		s.dropped.Add(1)
-	}
+	enqueueLatest(s.ch, frame, &s.dropped)
 }
 
 func (s *Source) Stats() (written, dropped uint64, readers int32) {
