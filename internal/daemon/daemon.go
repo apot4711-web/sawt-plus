@@ -30,6 +30,7 @@ import (
 type audioSource interface {
 	Write(pcm []byte)
 	Stats() (written, dropped uint64, readers int32)
+	QueueStats() audio.QueueStats
 	Name() string
 	Close() error
 }
@@ -78,6 +79,15 @@ type Status struct {
 	LastFrameAt time.Time `json:"last_frame_at"`
 	Active      bool      `json:"active"`
 	Error       string    `json:"error,omitempty"`
+
+	QueueDepth       int        `json:"queue_depth"`
+	QueueMaxDepth    int        `json:"queue_max_depth"`
+	QueueCapacity    int        `json:"queue_capacity"`
+	QueueDropped     uint64     `json:"queue_dropped"`
+	QueueOldestAt    *time.Time `json:"queue_oldest_at,omitempty"`
+	QueueNewestAt    *time.Time `json:"queue_newest_at,omitempty"`
+	QueueOldestAgeMS *int64     `json:"queue_oldest_age_ms,omitempty"`
+	QueueNewestAgeMS *int64     `json:"queue_newest_age_ms,omitempty"`
 }
 
 type Event struct {
@@ -273,13 +283,48 @@ func (d *Daemon) Status() Status {
 	s.Frames = d.frames.Load()
 	s.Bytes = d.bytes.Load()
 	s.Dropped = d.dropped.Load()
+	now := time.Now()
 	if src != nil {
 		_, dropped, _ := src.Stats()
 		s.Dropped += dropped
+		applyQueueStatus(&s, src.QueueStats(), now)
 	}
 	s.RTTMS = d.rtt.Load()
-	s.Active = !s.LastFrameAt.IsZero() && time.Since(s.LastFrameAt) <= activeWindow
+	s.Active = !s.LastFrameAt.IsZero() && now.Sub(s.LastFrameAt) <= activeWindow
 	return s
+}
+
+// applyQueueStatus copies a queue snapshot into st, computing ages relative to
+// now and leaving timestamps/ages nil when the queue is empty.
+func applyQueueStatus(st *Status, qs audio.QueueStats, now time.Time) {
+	st.QueueDepth = qs.Depth
+	st.QueueMaxDepth = qs.MaxDepth
+	st.QueueCapacity = qs.Capacity
+	st.QueueDropped = qs.Dropped
+	st.QueueOldestAt = nil
+	st.QueueNewestAt = nil
+	st.QueueOldestAgeMS = nil
+	st.QueueNewestAgeMS = nil
+	if !qs.Oldest.IsZero() {
+		at := qs.Oldest
+		st.QueueOldestAt = &at
+		age := now.Sub(at)
+		if age < 0 {
+			age = 0
+		}
+		ms := age.Milliseconds()
+		st.QueueOldestAgeMS = &ms
+	}
+	if !qs.Newest.IsZero() {
+		at := qs.Newest
+		st.QueueNewestAt = &at
+		age := now.Sub(at)
+		if age < 0 {
+			age = 0
+		}
+		ms := age.Milliseconds()
+		st.QueueNewestAgeMS = &ms
+	}
 }
 
 func (d *Daemon) Logs() []LogEntry {

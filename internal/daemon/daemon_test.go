@@ -13,14 +13,16 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/apot4711-web/sawt-plus/internal/audio"
 	"github.com/apot4711-web/sawt-plus/internal/config"
 	"github.com/apot4711-web/sawt-plus/internal/protocol"
 )
 
 type fakeSource struct {
-	mu     sync.Mutex
-	bytes  int
-	closed bool
+	mu         sync.Mutex
+	bytes      int
+	closed     bool
+	queueStats audio.QueueStats
 }
 
 func (f *fakeSource) Write(pcm []byte) {
@@ -29,7 +31,12 @@ func (f *fakeSource) Write(pcm []byte) {
 	f.mu.Unlock()
 }
 func (f *fakeSource) Stats() (uint64, uint64, int32) { return 0, 0, 1 }
-func (f *fakeSource) Name() string                   { return "fake" }
+func (f *fakeSource) QueueStats() audio.QueueStats {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.queueStats
+}
+func (f *fakeSource) Name() string { return "fake" }
 func (f *fakeSource) Close() error {
 	f.mu.Lock()
 	f.closed = true

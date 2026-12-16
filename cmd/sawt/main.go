@@ -644,10 +644,23 @@ func printStatus(st daemon.Status, asJSON bool) {
 	fmt.Printf("%-11s %s\n", "source:", firstNonEmpty(st.Source, "-"))
 	fmt.Printf("%-11s %d Hz, %d ch, %d ms\n", "audio:", st.Rate, st.Channels, st.FrameMS)
 	fmt.Printf("%-11s %d connected, %d frames, %d dropped, rtt %d ms\n", "traffic:", st.Clients, st.Frames, st.Dropped, st.RTTMS)
+	fmt.Printf("%-11s %s\n", "queue:", formatQueueStatus(st))
 	fmt.Printf("%-11s gain %.2fx, mute %s\n", "input:", st.Gain, mute)
 	if st.Error != "" {
 		fmt.Printf("%-11s %s\n", "error:", st.Error)
 	}
+}
+
+func formatQueueStatus(st daemon.Status) string {
+	age := func(ms *int64) string {
+		if ms == nil {
+			return "-"
+		}
+		return fmt.Sprintf("%dms", *ms)
+	}
+	return fmt.Sprintf("depth %d/%d, max %d, dropped %d, oldest %s, newest %s",
+		st.QueueDepth, st.QueueCapacity, st.QueueMaxDepth, st.QueueDropped,
+		age(st.QueueOldestAgeMS), age(st.QueueNewestAgeMS))
 }
 
 func runLogs(args []string) int {

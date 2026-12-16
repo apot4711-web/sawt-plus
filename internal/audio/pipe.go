@@ -30,7 +30,7 @@ type Source struct {
 
 	mu     sync.Mutex
 	file   *os.File
-	ch     chan []byte
+	queue  *frameQueue
 	done   chan struct{}
 	closed atomic.Bool
 	wg     sync.WaitGroup
@@ -49,10 +49,10 @@ func NewSource(cfg config.AudioConfig) (*Source, error) {
 		return nil, fmt.Errorf("create runtime directory: %w", err)
 	}
 	return &Source{
-		cfg:  cfg,
-		fifo: filepath.Join(dir, cfg.SourceName+".fifo"),
-		ch:   make(chan []byte, 48),
-		done: make(chan struct{}),
+		cfg:   cfg,
+		fifo:  filepath.Join(dir, cfg.SourceName+".fifo"),
+		queue: newFrameQueue(48),
+		done:  make(chan struct{}),
 	}, nil
 }
 
@@ -113,15 +113,14 @@ func (s *Source) Start(ctx context.Context) error {
 func (s *Source) writer() {
 	defer s.wg.Done()
 	for {
-		select {
-		case <-s.done:
+		frame, ok := s.queue.popWait(s.done)
+		if !ok {
 			return
-		case frame := <-s.ch:
-			if len(frame) == 0 {
-				continue
-			}
-			s.writeFrame(frame)
 		}
+		if len(frame) == 0 {
+			continue
+		}
+		s.writeFrame(frame)
 	}
 }
 
@@ -174,11 +173,16 @@ func (s *Source) Write(pcm []byte) {
 		return
 	}
 	frame := append([]byte(nil), pcm...)
-	enqueueLatest(s.ch, frame, &s.dropped)
+	s.queue.push(frame)
 }
 
 func (s *Source) Stats() (written, dropped uint64, readers int32) {
-	return s.written.Load(), s.dropped.Load(), s.readers.Load()
+	qs := s.queue.stats()
+	return s.written.Load(), s.dropped.Load() + qs.Dropped, s.readers.Load()
+}
+
+func (s *Source) QueueStats() QueueStats {
+	return s.queue.stats()
 }
 
 func (s *Source) Close() error {

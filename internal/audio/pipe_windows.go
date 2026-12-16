@@ -37,9 +37,9 @@ type Source struct {
 	device Device
 	match  string
 
-	ch   chan []byte
-	done chan struct{}
-	wg   sync.WaitGroup
+	queue *frameQueue
+	done  chan struct{}
+	wg    sync.WaitGroup
 
 	closeOnce sync.Once
 	closed    atomic.Bool
@@ -67,7 +67,7 @@ func NewSource(cfg config.AudioConfig) (*Source, error) {
 		cfg:    cfg,
 		device: dev,
 		match:  cfg.DeviceMatch,
-		ch:     make(chan []byte, queueFrames),
+		queue:  newFrameQueue(queueFrames),
 		done:   make(chan struct{}),
 	}, nil
 }
@@ -186,12 +186,11 @@ func (s *Source) pump(ctx context.Context, st *stream) {
 func (s *Source) drain(want int) []byte {
 	out := make([]byte, 0, want)
 	for len(out) < want {
-		select {
-		case frame := <-s.ch:
-			out = append(out, frame...)
-		default:
+		frame, ok := s.queue.pop()
+		if !ok {
 			return out
 		}
+		out = append(out, frame...)
 	}
 	return out
 }
@@ -202,11 +201,16 @@ func (s *Source) Write(pcm []byte) {
 		return
 	}
 	frame := append([]byte(nil), pcm...)
-	enqueueLatest(s.ch, frame, &s.dropped)
+	s.queue.push(frame)
 }
 
 func (s *Source) Stats() (written, dropped uint64, readers int32) {
-	return s.written.Load(), s.dropped.Load(), s.readers.Load()
+	qs := s.queue.stats()
+	return s.written.Load(), s.dropped.Load() + qs.Dropped, s.readers.Load()
+}
+
+func (s *Source) QueueStats() QueueStats {
+	return s.queue.stats()
 }
 
 func (s *Source) Close() error {
