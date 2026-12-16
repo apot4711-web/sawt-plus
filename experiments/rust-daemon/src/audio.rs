@@ -411,6 +411,139 @@ pub fn available() -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// Host audio endpoints (`internal/audio/devices*.go`). On Unix the daemon
+// creates its own PipeWire/PulseAudio source; the list is informational.
+// ---------------------------------------------------------------------------
+
+pub const DEFAULT_DEVICE_MATCH: &str = "CABLE Input";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Device {
+    pub id: String,
+    pub name: String,
+    pub adapter: String,
+    pub state: String,
+    pub active: bool,
+}
+
+impl Device {
+    pub fn display_name(&self) -> String {
+        let name = self.name.trim();
+        let adapter = self.adapter.trim();
+        if adapter.is_empty() || name.to_lowercase().contains(&adapter.to_lowercase()) {
+            return name.to_string();
+        }
+        if name.is_empty() {
+            return adapter.to_string();
+        }
+        format!("{name} ({adapter})")
+    }
+
+    pub fn to_j(&self) -> crate::json::J {
+        use crate::json::J;
+        let mut fields = vec![
+            ("id".to_string(), J::str(&self.id)),
+            ("name".to_string(), J::str(&self.name)),
+        ];
+        if !self.adapter.is_empty() {
+            fields.push(("adapter".to_string(), J::str(&self.adapter)));
+        }
+        fields.push(("state".to_string(), J::str(&self.state)));
+        fields.push(("active".to_string(), J::Bool(self.active)));
+        J::Obj(fields)
+    }
+}
+
+pub fn parse_pactl_sources(text: &str) -> Vec<Device> {
+    let mut devices = Vec::new();
+    for line in text.split('\n') {
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() < 5 {
+            continue;
+        }
+        let state = fields[4].trim().to_lowercase();
+        devices.push(Device {
+            id: fields[0].trim().to_string(),
+            name: fields[1].trim().to_string(),
+            adapter: String::new(),
+            active: state == "running",
+            state,
+        });
+    }
+    devices
+}
+
+pub fn list_devices() -> Result<Vec<Device>, String> {
+    let args = vec![
+        "list".to_string(),
+        "short".to_string(),
+        "sources".to_string(),
+    ];
+    let out = proc::run_command("pactl", &args, PACTL_TIMEOUT, None)
+        .map_err(|e| format!("pactl {}: {e}", args.join(" ")))?;
+    if !out.success {
+        return Err(format!(
+            "pactl {}: {}",
+            args.join(" "),
+            proc::failure_message(&out)
+        ));
+    }
+    Ok(parse_pactl_sources(&out.stdout_string()))
+}
+
+/// Finds the endpoint whose name contains pattern, ignoring case. Active
+/// devices win; an inactive match is returned as a fallback.
+pub fn match_device(devices: &[Device], pattern: &str) -> (Device, bool) {
+    let mut pattern = pattern.trim().to_string();
+    if pattern.is_empty() {
+        pattern = DEFAULT_DEVICE_MATCH.to_string();
+    }
+    let needle = pattern.to_lowercase();
+    let mut fallback: Option<Device> = None;
+    for d in devices {
+        let display = d.display_name().to_lowercase();
+        if !display.contains(&needle) && !d.name.to_lowercase().contains(&needle) {
+            continue;
+        }
+        if d.active {
+            return (d.clone(), true);
+        }
+        if fallback.is_none() {
+            fallback = Some(d.clone());
+        }
+    }
+    match fallback {
+        Some(d) => (d, true),
+        None => (Device::default(), false),
+    }
+}
+
+pub fn device_names(devices: &[Device]) -> String {
+    if devices.is_empty() {
+        return "none".to_string();
+    }
+    devices
+        .iter()
+        .map(Device::display_name)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub fn missing_device_error(pattern: &str, devices: &[Device]) -> String {
+    let mut pattern = pattern.trim().to_string();
+    if pattern.is_empty() {
+        pattern = DEFAULT_DEVICE_MATCH.to_string();
+    }
+    if devices.is_empty() {
+        return "no audio playback devices found; install VB-CABLE from https://www.vb-cable.com and reboot the computer".to_string();
+    }
+    format!(
+        "VB-CABLE not found: no playback device matches {pattern:?}; install VB-CABLE from https://www.vb-cable.com and reboot the computer (found: {})",
+        device_names(devices)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,6 +595,69 @@ mod tests {
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn pactl_sources_parse_and_match_rules() {
+        let parsed = parse_pactl_sources(
+            "0\tsawt-plus\tsawtplus.ts\ts16le 1ch 48000Hz\tsuspended\n1\talsa_output.pci.analog-stereo\tPipeWire\ts32le 2ch 48000Hz\trunning\n2\tMic\tPipeWire\ts16le 1ch 48000Hz\trunning\nshort\n",
+        );
+        assert_eq!(parsed.len(), 3);
+        assert_eq!(parsed[0].id, "0");
+        assert_eq!(parsed[0].name, "sawt-plus");
+        assert_eq!(parsed[0].state, "suspended");
+        assert!(!parsed[0].active);
+        assert!(parsed[1].active);
+        assert_eq!(parsed[2].name, "Mic");
+        let (m, ok) = match_device(&parsed, "sawt-plus");
+        assert!(ok && m.id == "0");
+        let (m, ok) = match_device(&parsed, "mic");
+        assert!(ok && m.id == "2");
+        assert!(!match_device(&parsed, "missing").1);
+        let empty_pattern = vec![Device {
+            id: "1".into(),
+            name: "CABLE Input".into(),
+            adapter: "VB-Audio".into(),
+            state: "active".into(),
+            active: true,
+        }];
+        let (m, ok) = match_device(&empty_pattern, "  ");
+        assert!(ok && m.id == "1");
+        // Inactive match is returned as fallback, active wins.
+        let devices = vec![
+            Device {
+                id: "a".into(),
+                name: "CABLE Input".into(),
+                adapter: "VB-Audio Virtual Cable".into(),
+                state: "disabled".into(),
+                active: false,
+            },
+            Device {
+                id: "b".into(),
+                name: "CABLE Input".into(),
+                adapter: "VB-Audio Virtual Cable".into(),
+                state: "active".into(),
+                active: true,
+            },
+        ];
+        let (m, ok) = match_device(&devices, "cable input");
+        assert!(ok && m.id == "b");
+        let (m, ok) = match_device(&devices[..1], "CABLE Input");
+        assert!(ok && !m.active);
+        assert_eq!(
+            devices[0].display_name(),
+            "CABLE Input (VB-Audio Virtual Cable)"
+        );
+        assert_eq!(
+            device_names(&devices[..1]),
+            "CABLE Input (VB-Audio Virtual Cable)"
+        );
+        assert_eq!(device_names(&[]), "none");
+        assert!(missing_device_error("", &[]).contains("no audio playback devices"));
+        let missing = missing_device_error("", &devices);
+        assert!(missing.contains("VB-CABLE not found"));
+        assert!(missing.contains("CABLE Input"));
+        assert!(missing.contains("https://www.vb-cable.com"));
     }
 
     #[test]

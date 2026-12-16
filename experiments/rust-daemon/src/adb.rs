@@ -359,6 +359,10 @@ pub fn devices_fresh(
 }
 
 pub fn install(apk: &str, serial: &str) -> Result<(), String> {
+    install_with_timeout(apk, serial, Duration::from_secs(120))
+}
+
+pub fn install_with_timeout(apk: &str, serial: &str, timeout: Duration) -> Result<(), String> {
     if !available() {
         return Err("adb not found".to_string());
     }
@@ -371,8 +375,8 @@ pub fn install(apk: &str, serial: &str) -> Result<(), String> {
         args.push(a.to_string());
     }
     args.push(apk.to_string());
-    let out = proc::run_command("adb", &args, Duration::from_secs(120), None)
-        .map_err(|e| format!("adb install: {e}"))?;
+    let out =
+        proc::run_command("adb", &args, timeout, None).map_err(|e| format!("adb install: {e}"))?;
     if !out.success {
         let mut combined = out.stdout_string();
         combined.push_str(&out.stderr_string());

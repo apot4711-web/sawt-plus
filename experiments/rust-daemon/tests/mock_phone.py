@@ -624,6 +624,7 @@ def main():
         f.write(str(port))
     os.replace(tmp, ARGS.port_file)
     ctx = make_tls_context()
+    first_pair_conn = True
     while True:
         try:
             conn, _ = srv.accept()
@@ -647,6 +648,13 @@ def main():
                 raw.close()
             elif ARGS.mode == "pair_ok":
                 handle_pair(raw, True)
+                raw.close()
+            elif ARGS.mode == "pair_then_stream":
+                if first_pair_conn:
+                    first_pair_conn = False
+                    handle_pair(raw, True)
+                else:
+                    handle_stream(raw)
                 raw.close()
             elif ARGS.mode == "pair_reject":
                 handle_pair(raw, False)

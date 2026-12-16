@@ -453,6 +453,114 @@ pub fn format_json_float(f: f64) -> String {
     s
 }
 
+/// Ordered JSON value used for Go-compatible compact/indented encoding
+/// (encoding/json / MarshalIndent field order and 2-space indentation).
+#[derive(Clone, Debug, PartialEq)]
+pub enum J {
+    Null,
+    Bool(bool),
+    Int(i64),
+    UInt(u64),
+    Float(f64),
+    Str(String),
+    Arr(Vec<J>),
+    Obj(Vec<(String, J)>),
+}
+
+impl J {
+    pub fn str(s: impl Into<String>) -> J {
+        J::Str(s.into())
+    }
+
+    fn compact_into(&self, out: &mut String) {
+        match self {
+            J::Null => out.push_str("null"),
+            J::Bool(true) => out.push_str("true"),
+            J::Bool(false) => out.push_str("false"),
+            J::Int(n) => out.push_str(&n.to_string()),
+            J::UInt(n) => out.push_str(&n.to_string()),
+            J::Float(f) => out.push_str(&format_json_float(*f)),
+            J::Str(s) => {
+                out.push('"');
+                out.push_str(&escape_string(s));
+                out.push('"');
+            }
+            J::Arr(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    item.compact_into(out);
+                }
+                out.push(']');
+            }
+            J::Obj(entries) => {
+                out.push('{');
+                for (i, (key, value)) in entries.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    out.push('"');
+                    out.push_str(&escape_string(key));
+                    out.push_str("\":");
+                    value.compact_into(out);
+                }
+                out.push('}');
+            }
+        }
+    }
+
+    pub fn compact(&self) -> String {
+        let mut out = String::new();
+        self.compact_into(&mut out);
+        out
+    }
+
+    fn pretty_into(&self, out: &mut String, indent: usize) {
+        match self {
+            J::Arr(items) if !items.is_empty() => {
+                out.push_str("[\n");
+                let pad = "  ".repeat(indent + 1);
+                for (i, item) in items.iter().enumerate() {
+                    out.push_str(&pad);
+                    item.pretty_into(out, indent + 1);
+                    if i + 1 < items.len() {
+                        out.push(',');
+                    }
+                    out.push('\n');
+                }
+                out.push_str(&"  ".repeat(indent));
+                out.push(']');
+            }
+            J::Obj(entries) if !entries.is_empty() => {
+                out.push_str("{\n");
+                let pad = "  ".repeat(indent + 1);
+                for (i, (key, value)) in entries.iter().enumerate() {
+                    out.push_str(&pad);
+                    out.push('"');
+                    out.push_str(&escape_string(key));
+                    out.push_str("\": ");
+                    value.pretty_into(out, indent + 1);
+                    if i + 1 < entries.len() {
+                        out.push(',');
+                    }
+                    out.push('\n');
+                }
+                out.push_str(&"  ".repeat(indent));
+                out.push('}');
+            }
+            _ => self.compact_into(out),
+        }
+    }
+
+    pub fn pretty(&self) -> String {
+        let mut out = String::new();
+        self.pretty_into(&mut out, 0);
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

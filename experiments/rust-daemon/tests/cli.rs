@@ -30,7 +30,10 @@ fn daemon_lock_log_token_and_sigterm_shutdown() {
     fs::create_dir_all(&empty_bin).unwrap();
     fs::write(
         config_dir.join("config.toml"),
-        "[audio]\n  source_name = \"sawt-plus-rust-test-cli\"\n[daemon]\n  auto_connect = false\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n",
+        format!(
+            "[audio]\n  source_name = \"sawt-plus-rust-test-cli\"\n[daemon]\n  web_addr = \"127.0.0.1:{}\"\n  auto_connect = false\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n",
+            free_local_port()
+        ),
     )
     .unwrap();
     let bin = env!("CARGO_BIN_EXE_sawt");

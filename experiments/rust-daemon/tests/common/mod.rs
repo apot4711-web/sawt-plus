@@ -257,6 +257,14 @@ impl AudioSink for FakeSink {
     }
 }
 
+pub fn free_local_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
 pub fn set_xdg_config(dir: &Path) {
     std::env::set_var("XDG_CONFIG_HOME", dir);
 }

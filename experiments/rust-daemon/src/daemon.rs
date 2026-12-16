@@ -117,81 +117,200 @@ pub struct Status {
 }
 
 impl Status {
-    pub fn to_json(&self) -> String {
-        use crate::json::escape_string;
-        let mut out = String::from("{");
-        let mut first = true;
-        let mut add = |out: &mut String, key: &str, val: String| {
-            if !first {
-                out.push(',');
-            }
-            first = false;
-            out.push('"');
-            out.push_str(key);
-            out.push_str("\":");
-            out.push_str(&val);
-        };
-        let s = |v: &str| format!("\"{}\"", escape_string(v));
-        add(&mut out, "state", s(self.state.as_str()));
-        add(&mut out, "device", s(&self.device));
-        add(&mut out, "device_id", s(&self.device_id));
-        add(&mut out, "address", s(&self.address));
-        add(&mut out, "transport", s(&self.transport));
-        add(&mut out, "source", s(&self.source));
-        add(&mut out, "rate", self.rate.to_string());
-        add(&mut out, "channels", self.channels.to_string());
-        add(&mut out, "frame_ms", self.frame_ms.to_string());
-        add(&mut out, "clients", self.clients.to_string());
-        add(&mut out, "rtt_ms", self.rtt_ms.to_string());
-        add(&mut out, "frames", self.frames.to_string());
-        add(&mut out, "bytes", self.bytes.to_string());
-        add(&mut out, "dropped", self.dropped.to_string());
-        add(&mut out, "gain", crate::json::format_json_float(self.gain));
-        add(&mut out, "mute", self.mute.to_string());
-        add(
-            &mut out,
-            "since",
-            s(&timefmt::format_rfc3339_nano(self.since)),
-        );
+    pub fn to_j(&self) -> crate::json::J {
+        use crate::json::J;
+        let mut fields: Vec<(String, J)> = Vec::with_capacity(30);
+        let mut add = |k: &str, v: J| fields.push((k.to_string(), v));
+        add("state", J::str(self.state.as_str()));
+        add("device", J::str(&self.device));
+        add("device_id", J::str(&self.device_id));
+        add("address", J::str(&self.address));
+        add("transport", J::str(&self.transport));
+        add("source", J::str(&self.source));
+        add("rate", J::Int(self.rate as i64));
+        add("channels", J::Int(self.channels as i64));
+        add("frame_ms", J::Int(self.frame_ms as i64));
+        add("clients", J::Int(self.clients as i64));
+        add("rtt_ms", J::Int(self.rtt_ms));
+        add("frames", J::UInt(self.frames));
+        add("bytes", J::UInt(self.bytes));
+        add("dropped", J::UInt(self.dropped));
+        add("gain", J::Float(self.gain));
+        add("mute", J::Bool(self.mute));
+        add("since", J::str(timefmt::format_rfc3339_nano(self.since)));
         let last_frame = self
             .last_frame_at
             .map(timefmt::format_rfc3339_nano)
             .unwrap_or_else(|| timefmt::GO_ZERO_TIME.to_string());
-        add(&mut out, "last_frame_at", s(&last_frame));
-        add(&mut out, "active", self.active.to_string());
+        add("last_frame_at", J::str(last_frame));
+        add("active", J::Bool(self.active));
         if !self.error.is_empty() {
-            add(&mut out, "error", s(&self.error));
+            add("error", J::str(&self.error));
         }
-        add(&mut out, "queue_depth", self.queue_depth.to_string());
-        add(
-            &mut out,
-            "queue_max_depth",
-            self.queue_max_depth.to_string(),
-        );
-        add(&mut out, "queue_capacity", self.queue_capacity.to_string());
-        add(&mut out, "queue_dropped", self.queue_dropped.to_string());
+        add("queue_depth", J::UInt(self.queue_depth as u64));
+        add("queue_max_depth", J::UInt(self.queue_max_depth as u64));
+        add("queue_capacity", J::UInt(self.queue_capacity as u64));
+        add("queue_dropped", J::UInt(self.queue_dropped));
         if let Some(at) = self.queue_oldest_at {
-            add(
-                &mut out,
-                "queue_oldest_at",
-                s(&timefmt::format_rfc3339_nano(at)),
-            );
+            add("queue_oldest_at", J::str(timefmt::format_rfc3339_nano(at)));
         }
         if let Some(at) = self.queue_newest_at {
-            add(
-                &mut out,
-                "queue_newest_at",
-                s(&timefmt::format_rfc3339_nano(at)),
-            );
+            add("queue_newest_at", J::str(timefmt::format_rfc3339_nano(at)));
         }
         if let Some(ms) = self.queue_oldest_age_ms {
-            add(&mut out, "queue_oldest_age_ms", ms.to_string());
+            add("queue_oldest_age_ms", J::Int(ms));
         }
         if let Some(ms) = self.queue_newest_age_ms {
-            add(&mut out, "queue_newest_age_ms", ms.to_string());
+            add("queue_newest_age_ms", J::Int(ms));
         }
-        out.push('}');
-        out
+        J::Obj(fields)
+    }
+
+    pub fn to_json(&self) -> String {
+        self.to_j().compact()
+    }
+
+    pub fn to_pretty_json(&self) -> String {
+        self.to_j().pretty()
+    }
+}
+
+impl LogEntry {
+    pub fn to_j(&self) -> crate::json::J {
+        use crate::json::J;
+        J::Obj(vec![
+            (
+                "time".to_string(),
+                J::str(timefmt::format_rfc3339_nano(self.time)),
+            ),
+            ("level".to_string(), J::str(&self.level)),
+            ("message".to_string(), J::str(&self.message)),
+        ])
+    }
+}
+
+pub fn logs_to_j(logs: &[LogEntry]) -> crate::json::J {
+    crate::json::J::Arr(logs.iter().map(LogEntry::to_j).collect())
+}
+
+impl Status {
+    pub fn from_json_value(v: &crate::json::Value) -> Result<Status, String> {
+        use crate::json::Value;
+        let obj = v;
+        let is_null = matches!(obj, Value::Null);
+        if !is_null && !matches!(obj, Value::Object(_)) {
+            return Err("daemon status is not a JSON object".to_string());
+        }
+        let s = |key: &str| -> String {
+            obj.get(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        let i = |key: &str| -> i64 { obj.get(key).and_then(Value::as_i64).unwrap_or(0) };
+        let u = |key: &str| -> u64 {
+            obj.get(key)
+                .and_then(|x| x.as_u64().or_else(|| x.as_i64().map(|v| v.max(0) as u64)))
+                .unwrap_or(0)
+        };
+        let b = |key: &str| -> bool { obj.get(key).and_then(Value::as_bool).unwrap_or(false) };
+        let f = |key: &str| -> f64 { obj.get(key).and_then(Value::as_f64).unwrap_or(0.0) };
+        let state_str = s("state");
+        let state = match state_str.as_str() {
+            "idle" => State::Idle,
+            "discovering" => State::Discovering,
+            "pairing" => State::Pairing,
+            "connecting" => State::Connecting,
+            "streaming" => State::Streaming,
+            "error" => State::Error,
+            _ => State::Idle,
+        };
+        let since = obj
+            .get("since")
+            .and_then(Value::as_str)
+            .and_then(timefmt::parse_rfc3339_nano)
+            .unwrap_or(std::time::UNIX_EPOCH);
+        let last_frame_at = obj
+            .get("last_frame_at")
+            .and_then(Value::as_str)
+            .filter(|t| *t != timefmt::GO_ZERO_TIME)
+            .and_then(timefmt::parse_rfc3339_nano);
+        let queue_oldest_at = obj
+            .get("queue_oldest_at")
+            .and_then(Value::as_str)
+            .and_then(timefmt::parse_rfc3339_nano);
+        let queue_newest_at = obj
+            .get("queue_newest_at")
+            .and_then(Value::as_str)
+            .and_then(timefmt::parse_rfc3339_nano);
+        let opt_i64 = |key: &str| -> Option<i64> {
+            obj.get(key)
+                .filter(|v| !matches!(v, Value::Null))
+                .and_then(|v| v.as_i64())
+        };
+        let st = Status {
+            state,
+            device: s("device"),
+            device_id: s("device_id"),
+            address: s("address"),
+            transport: s("transport"),
+            source: s("source"),
+            rate: i("rate") as i32,
+            channels: i("channels") as i32,
+            frame_ms: i("frame_ms") as i32,
+            clients: i("clients") as i32,
+            rtt_ms: i("rtt_ms"),
+            frames: u("frames"),
+            bytes: u("bytes"),
+            dropped: u("dropped"),
+            gain: f("gain"),
+            mute: b("mute"),
+            since,
+            last_frame_at,
+            active: b("active"),
+            error: s("error"),
+            queue_depth: u("queue_depth") as usize,
+            queue_max_depth: u("queue_max_depth") as usize,
+            queue_capacity: u("queue_capacity") as usize,
+            queue_dropped: u("queue_dropped"),
+            queue_oldest_at,
+            queue_newest_at,
+            queue_oldest_age_ms: opt_i64("queue_oldest_age_ms"),
+            queue_newest_age_ms: opt_i64("queue_newest_age_ms"),
+        };
+        if st.rate == 0 && st.channels == 0 && st.frame_ms == 0 {
+            // Preserve zero values from a server as-is (the CLI only formats
+            // them); no normalization on the client side.
+        }
+        Ok(st)
+    }
+
+    pub fn from_json_str(text: &str) -> Result<Status, String> {
+        let v = crate::json::parse(text)?;
+        Status::from_json_value(&v)
+    }
+}
+
+impl LogEntry {
+    pub fn from_json_value(v: &crate::json::Value) -> Result<LogEntry, String> {
+        let time = v
+            .get("time")
+            .and_then(crate::json::Value::as_str)
+            .and_then(timefmt::parse_rfc3339_nano)
+            .unwrap_or(std::time::UNIX_EPOCH);
+        Ok(LogEntry {
+            time,
+            level: v
+                .get("level")
+                .and_then(crate::json::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            message: v
+                .get("message")
+                .and_then(crate::json::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+        })
     }
 }
 
@@ -203,12 +322,51 @@ pub struct SavedDevice {
     pub active: bool,
 }
 
+impl SavedDevice {
+    pub fn to_j(&self) -> crate::json::J {
+        use crate::json::J;
+        J::Obj(vec![
+            ("id".to_string(), J::str(&self.id)),
+            ("name".to_string(), J::str(&self.name)),
+            ("address".to_string(), J::str(&self.address)),
+            ("active".to_string(), J::Bool(self.active)),
+        ])
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Event {
     pub kind: String,
     pub status: Status,
     pub log: Option<LogEntry>,
     pub devices: Option<Vec<DiscoveryDevice>>,
+}
+
+impl Event {
+    pub fn to_j(&self) -> crate::json::J {
+        use crate::json::J;
+        let mut fields = vec![
+            ("type".to_string(), J::str(&self.kind)),
+            ("status".to_string(), self.status.to_j()),
+        ];
+        if let Some(log) = &self.log {
+            fields.push(("log".to_string(), log.to_j()));
+        }
+        if let Some(devices) = &self.devices {
+            // Go's `json:"devices,omitempty"` omits an empty slice.
+            if !devices.is_empty() {
+                fields.push((
+                    "devices".to_string(),
+                    J::Arr(devices.iter().map(|d| d.to_j()).collect()),
+                ));
+            }
+        }
+        J::Obj(fields)
+    }
+
+    pub fn to_json(&self) -> String {
+        self.to_j().compact()
+    }
 }
 
 #[derive(Clone, Debug)]

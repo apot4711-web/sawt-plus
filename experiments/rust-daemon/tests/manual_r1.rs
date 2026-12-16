@@ -140,8 +140,9 @@ fn write_manual_config(
     auto_connect: bool,
 ) {
     fs::create_dir_all(cfg_dir).unwrap();
+    let web_port = free_local_port();
     let body = format!(
-        "[audio]\n  rate = 48000\n  channels = 1\n  frame_ms = 20\n  gain = 1.0\n  mute = false\n  keep_source = true\n  source_name = \"{source_name}\"\n  device_match = \"CABLE Input\"\n  description = \"Sawt R1 Manual Test\"\n  pipe_size = 8192\n[daemon]\n  web_addr = \"127.0.0.1:8787\"\n  auto_connect = {auto_connect}\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n[[devices]]\n  id = \"manual\"\n  name = \"Manual Phone\"\n  address = \"{phone_addr}\"\n  token = \"manual-token\"\n  cert_sha256 = \"{fp}\"\n"
+        "[audio]\n  rate = 48000\n  channels = 1\n  frame_ms = 20\n  gain = 1.0\n  mute = false\n  keep_source = true\n  source_name = \"{source_name}\"\n  device_match = \"CABLE Input\"\n  description = \"Sawt R1 Manual Test\"\n  pipe_size = 8192\n[daemon]\n  web_addr = \"127.0.0.1:{web_port}\"\n  auto_connect = {auto_connect}\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n[[devices]]\n  id = \"manual\"\n  name = \"Manual Phone\"\n  address = \"{phone_addr}\"\n  token = \"manual-token\"\n  cert_sha256 = \"{fp}\"\n"
     );
     fs::write(cfg_dir.join("config.toml"), body).unwrap();
 }

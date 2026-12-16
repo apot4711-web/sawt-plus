@@ -133,6 +133,167 @@ pub fn format_rfc3339_nano(time: SystemTime) -> String {
     out
 }
 
+/// Local clock `HH:MM:SS` (charmbracelet/log CLI lines).
+pub fn format_clock(time: SystemTime) -> String {
+    let text = format_log_time(time);
+    text.get(11..).unwrap_or(&text).to_string()
+}
+
+fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = (if y >= 0 { y } else { y - 399 }) / 400;
+    let yoe = (y - era * 400) as u64;
+    let mp = if m > 2 { m - 3 } else { m + 9 } as u64;
+    let doy = (153 * mp + 2) / 5 + d as u64 - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe as i64 - 719_468
+}
+
+/// Parses RFC3339 timestamps (with offset or Z, optional fractional seconds)
+/// as emitted by Go's time.Time JSON marshaling.
+pub fn parse_rfc3339_nano(text: &str) -> Option<SystemTime> {
+    let b = text.as_bytes();
+    if !text.is_ascii()
+        || b.len() < 20
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || (b[10] != b'T' && b[10] != b't')
+    {
+        return None;
+    }
+    let date = |s: &str| -> Option<i64> { s.parse::<i64>().ok() };
+    let year = date(&text[0..4])?;
+    let month = date(&text[5..7])? as u32;
+    let day = date(&text[8..10])? as u32;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let hour = date(&text[11..13])?;
+    let min = date(&text[14..16])?;
+    let sec = date(&text[17..19])?;
+    if !(0..=23).contains(&hour) || !(0..=59).contains(&min) || !(0..=60).contains(&sec) {
+        return None;
+    }
+    let mut rest = &text[19..];
+    let mut nanos: u32 = 0;
+    if let Some(after_dot) = rest.strip_prefix('.') {
+        let digits = after_dot.bytes().take_while(|c| c.is_ascii_digit()).count();
+        if digits == 0 {
+            return None;
+        }
+        let frac = &after_dot[..digits];
+        let mut padded = frac.to_string();
+        while padded.len() < 9 {
+            padded.push('0');
+        }
+        padded.truncate(9);
+        nanos = padded.parse::<u32>().ok()?;
+        rest = &after_dot[digits..];
+    }
+    let offset_secs: i64 = if rest == "Z" || rest == "z" {
+        0
+    } else if rest.len() == 6 && (rest.starts_with('+') || rest.starts_with('-')) {
+        let sign = if rest.starts_with('-') { -1 } else { 1 };
+        let hh = rest[1..3].parse::<i64>().ok()?;
+        let mm = rest[4..6].parse::<i64>().ok()?;
+        if rest.as_bytes()[3] != b':' || !(0..=23).contains(&hh) || !(0..=59).contains(&mm) {
+            return None;
+        }
+        sign * (hh * 3600 + mm * 60)
+    } else {
+        return None;
+    };
+    // Go zero time is represented separately by callers.
+    let days = days_from_civil(year, month, day);
+    let total = days
+        .checked_mul(86_400)?
+        .checked_add(hour.checked_mul(3600)?)?
+        .checked_add(min * 60 + sec)?
+        .checked_sub(offset_secs)?;
+    if total < 0 {
+        return None;
+    }
+    Some(UNIX_EPOCH + Duration::new(total as u64, nanos))
+}
+
+/// Parses Go `time.ParseDuration` syntax (`300ms`, `1.5s`, `1m30s`, `0`).
+/// Returns `(negative, absolute_duration)` so callers can distinguish signs.
+pub fn parse_go_duration_signed(input: &str) -> Option<(bool, Duration)> {
+    let s = input.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let bytes = s.as_bytes();
+    let mut i = 0usize;
+    let mut neg = false;
+    if bytes[i] == b'+' || bytes[i] == b'-' {
+        neg = bytes[i] == b'-';
+        i += 1;
+    }
+    if i >= bytes.len() {
+        return None;
+    }
+    if i + 1 == bytes.len() && bytes[i] == b'0' {
+        return Some((neg, Duration::ZERO));
+    }
+    let mut total_nanos = 0f64;
+    let mut saw_unit = false;
+    while i < bytes.len() {
+        let num_start = i;
+        let mut saw_digit = false;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            saw_digit = true;
+            i += 1;
+        }
+        if i < bytes.len() && bytes[i] == b'.' {
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                saw_digit = true;
+                i += 1;
+            }
+        }
+        if !saw_digit {
+            return None;
+        }
+        let number: f64 = std::str::from_utf8(&bytes[num_start..i])
+            .ok()?
+            .parse()
+            .ok()?;
+        let rest = std::str::from_utf8(&bytes[i..]).ok()?;
+        let (unit_nanos, bytes_len): (f64, usize) = if rest.starts_with("ns") {
+            (1.0, 2)
+        } else if rest.starts_with("us") || rest.starts_with("µs") || rest.starts_with("μs") {
+            (1_000.0, "µs".len())
+        } else if rest.starts_with("ms") {
+            (1_000_000.0, 2)
+        } else if rest.starts_with('s') {
+            (1_000_000_000.0, 1)
+        } else if rest.starts_with('m') {
+            (60_000_000_000.0, 1)
+        } else if rest.starts_with('h') {
+            (3_600_000_000_000.0, 1)
+        } else {
+            return None;
+        };
+        i += bytes_len;
+        saw_unit = true;
+        total_nanos += number * unit_nanos;
+        if !total_nanos.is_finite() || total_nanos > i64::MAX as f64 {
+            return None;
+        }
+    }
+    if !saw_unit {
+        return None;
+    }
+    Some((neg, Duration::from_nanos(total_nanos.trunc() as u64)))
+}
+
+/// Positive timeout duration; negative Go durations clamp to zero (immediate
+/// deadline in Go callers).
+pub fn parse_go_duration(input: &str) -> Option<Duration> {
+    parse_go_duration_signed(input).map(|(neg, dur)| if neg { Duration::ZERO } else { dur })
+}
+
 /// Go zero `time.Time` JSON representation (always UTC "Z").
 pub const GO_ZERO_TIME: &str = "0001-01-01T00:00:00Z";
 
@@ -229,6 +390,50 @@ mod tests {
             Some(v) => std::env::set_var("TZ", v),
             None => std::env::remove_var("TZ"),
         }
+    }
+
+    #[test]
+    fn parse_go_durations_and_rfc3339() {
+        assert_eq!(parse_go_duration("3s"), Some(Duration::from_secs(3)));
+        assert_eq!(parse_go_duration("500ms"), Some(Duration::from_millis(500)));
+        assert_eq!(parse_go_duration("1m30s"), Some(Duration::from_secs(90)));
+        assert_eq!(parse_go_duration("1.5s"), Some(Duration::from_millis(1500)));
+        assert_eq!(parse_go_duration("0"), Some(Duration::ZERO));
+        assert_eq!(parse_go_duration("bad"), None);
+        assert_eq!(parse_go_duration(""), None);
+        assert_eq!(parse_go_duration("5"), None);
+        assert_eq!(
+            parse_go_duration_signed("-1.5s"),
+            Some((true, Duration::from_millis(1500)))
+        );
+        assert_eq!(
+            parse_go_duration_signed("+2m"),
+            Some((false, Duration::from_secs(120)))
+        );
+        assert_eq!(parse_go_duration("-2s"), Some(Duration::ZERO));
+        for bad in ["é", "1é", "+é", "1µ", "µs", "%", "1.2.3s"] {
+            assert_eq!(parse_go_duration(bad), None);
+            let _ = parse_go_duration_signed(bad);
+        }
+        assert_eq!(parse_go_duration("1µs"), Some(Duration::from_nanos(1000)));
+        for bad_time in [
+            "é",
+            "2023-é-14T22:13:20Z",
+            "2023-11-14T22:13:é0Z",
+            "2023-11-14T22:13:20é",
+            "2023-11-14T22:13:20+é:00",
+            "2023-11-14T22:13:20Zé",
+            "0001-01-01T00:00:00Z",
+            "%2",
+        ] {
+            assert!(parse_rfc3339_nano(bad_time).is_none(), "{bad_time}");
+        }
+        let t = parse_rfc3339_nano("2023-11-14T22:13:20.123Z").unwrap();
+        assert_eq!(t, UNIX_EPOCH + Duration::new(1_700_000_000, 123_000_000));
+        let t2 = parse_rfc3339_nano("2023-11-15T01:13:20+03:00").unwrap();
+        assert_eq!(t2, UNIX_EPOCH + Duration::from_secs(1_700_000_000));
+        assert!(parse_rfc3339_nano("0001-01-01T00:00:00Z").is_none());
+        assert!(parse_rfc3339_nano("not-a-time").is_none());
     }
 
     #[test]

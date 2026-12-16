@@ -26,6 +26,7 @@ pub const POLLOUT: c_short = 0x004;
 pub const POLLERR: c_short = 0x008;
 pub const POLLHUP: c_short = 0x010;
 pub const POLLNVAL: c_short = 0x020;
+pub const POLLRDHUP: c_short = 0x2000;
 
 pub const MSG_NOSIGNAL: c_int = 0x4000;
 
@@ -115,6 +116,22 @@ pub fn mkfifo_path(path: &Path, mode: u32) -> io::Result<()> {
         Ok(())
     } else {
         Err(io::Error::last_os_error())
+    }
+}
+
+/// Polls multiple descriptors (like libc `poll`), retrying on EINTR.
+pub fn poll_fds(fds: &mut [PollFd], timeout_ms: c_int) -> io::Result<c_int> {
+    loop {
+        // Safe: `fds` is a live mutable slice of POD PollFd structs.
+        let rc = unsafe { poll(fds.as_mut_ptr(), fds.len() as c_ulong, timeout_ms) };
+        if rc < 0 {
+            let err = io::Error::last_os_error();
+            if err.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(err);
+        }
+        return Ok(rc);
     }
 }
 

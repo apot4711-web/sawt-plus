@@ -39,6 +39,50 @@ impl Device {
             &self.address
         }
     }
+
+    pub fn to_j(&self) -> crate::json::J {
+        use crate::json::J;
+        J::Obj(vec![
+            ("id".to_string(), J::str(&self.id)),
+            ("name".to_string(), J::str(&self.name)),
+            ("host".to_string(), J::str(&self.host)),
+            ("address".to_string(), J::str(&self.address)),
+            ("port".to_string(), J::Int(self.port as i64)),
+            ("version".to_string(), J::str(&self.version)),
+            ("pairing".to_string(), J::Bool(self.pairing)),
+            ("transport".to_string(), J::str(&self.transport)),
+            ("cert_sha256".to_string(), J::str(&self.cert_sha256)),
+        ])
+    }
+
+    pub fn from_json_value(v: &crate::json::Value) -> Result<Device, String> {
+        use crate::json::Value;
+        if !matches!(v, Value::Object(_)) {
+            return Err("device is not a JSON object".to_string());
+        }
+        let s = |key: &str| -> String {
+            v.get(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        let port = v
+            .get("port")
+            .and_then(Value::as_i64)
+            .unwrap_or(0)
+            .clamp(0, u16::MAX as i64) as u16;
+        Ok(Device {
+            id: s("id"),
+            name: s("name"),
+            host: s("host"),
+            address: s("address"),
+            port,
+            version: s("version"),
+            pairing: v.get("pairing").and_then(Value::as_bool).unwrap_or(false),
+            transport: s("transport"),
+            cert_sha256: s("cert_sha256"),
+        })
+    }
 }
 
 pub fn join_host_port(host: &str, port: u16) -> String {

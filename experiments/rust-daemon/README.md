@@ -1,9 +1,17 @@
-# Sawt+ Rust daemon — R1 foundation (Linux)
+# Sawt+ Rust daemon — R2 (Linux)
 
-R1 replaces the stdin/status spike with the real Rust daemon foundation:
-feature parity with the Go daemon's transport and audio core on Linux. The
-CLI commands, local API and browser UI arrive in R2/R3; the R1 binary provides
-`sawt daemon`, `sawt version` / `--version`, and exits 2 for other commands.
+R1 replaced the stdin/status spike with the real Rust daemon foundation:
+feature parity with the Go daemon's transport and audio core on Linux. R2 adds
+full CLI parity (`daemon`, `shutdown`, `web`, `discover`, `pair`, `unpair`,
+`connect`, `disconnect`, `status`, `logs`, `gain`, `mute`, `audio`, `doctor`,
+`autotransport`, `autostart`, `autolaunch`, `adb`, `desktop`, `build`,
+`install`, `version`, `help` and aliases), the local HTTP/WebSocket API used
+by the CLI/browser (`src/api.rs`, `src/client.rs`), the browser opener chain
+(`src/browser.rs`), per-user autostart (`src/autostart.rs`), desktop shortcuts
+(`src/desktop.rs`, embedding the five Go icon PNGs at compile time), Android
+device/tone audio tooling and doctor checks. The real browser UI is embedded
+in R3; in R2 `/` serves a minimal placeholder page and unknown paths 404.
+The CLI stays terminal-first with no TUI.
 
 - Zero external crates; offline builds.
 - TLS 1.2 + 1.3 through system **mbedTLS 3.6.8** via a small C shim
@@ -85,6 +93,76 @@ CLI commands, local API and browser UI arrive in R2/R3; the R1 binary provides
   opens/rotates `daemon.log`, initializes `api.token`, handles
   SIGINT/SIGTERM gracefully, logs `sawt 2.3.2 started`, calls
   `StartAutoConnect` and stays running until signalled.
+
+## Manual startup lines (documentation only)
+
+`sawt autostart` deliberately detects/enables only the systemd user manager,
+OpenRC user services (with `pam_openrc`), a dinit user instance, or XDG
+autostart (one layer at a time). It does **not** detect or write runit, s6 or
+SysVinit files. If you use one of those, create the service yourself; these
+are ready-to-adapt manual definitions (replace `/usr/local/bin/sawt` with the
+installed binary path):
+
+- **runit** (per-user service directory; adapt the service path to your runsv
+  tree, e.g. `~/.config/service/sawt-plus/run`):
+
+  ```sh
+  mkdir -p ~/.config/service/sawt-plus
+  cat > ~/.config/service/sawt-plus/run <<'EOF'
+  #!/bin/sh
+  exec /usr/local/bin/sawt daemon
+  EOF
+  chmod +x ~/.config/service/sawt-plus/run
+  ```
+
+  Then supervise it with `runsv ~/.config/service/sawt-plus` (or link it into
+  your existing runsvdir service directory).
+
+- **s6** (s6-supervise longrun; adapt the service directory to your s6 scan
+  tree):
+
+  ```sh
+  mkdir -p ~/.config/s6/sawt-plus
+  cat > ~/.config/s6/sawt-plus/run <<'EOF'
+  #!/bin/sh
+  exec /usr/local/bin/sawt daemon
+  EOF
+  chmod +x ~/.config/s6/sawt-plus/run
+  ```
+
+  Run `s6-svscan ~/.config/s6` (or place `sawt-plus` in your existing scan
+  directory); the empty `down` file can be used to keep it stopped until
+  `s6-svc -u`.
+
+- **SysVinit** (system-wide, root-owned init script — this is manual and not
+  installed by `sawt` or the Android/desktop tools):
+
+  ```sh
+  sudo tee /etc/init.d/sawt-plus >/dev/null <<'EOF'
+  #!/bin/sh
+  ### BEGIN INIT INFO
+  # Provides:          sawt-plus
+  # Required-Start:    $local_fs $network
+  # Required-Stop:     $local_fs $network
+  # Default-Start:     2 3 4 5
+  # Default-Stop:      0 1 6
+  # Short-Description: Sawt+ audio daemon
+  ### END INIT INFO
+  DAEMON=/usr/local/bin/sawt
+  case "$1" in
+    start) "$DAEMON" daemon >/dev/null 2>&1 & ;;
+    stop) "$DAEMON" shutdown ;;
+    status) "$DAEMON" status ;;
+    *) echo "usage: $0 {start|stop|status}" >&2; exit 2 ;;
+  esac
+  EOF
+  sudo chmod 755 /etc/init.d/sawt-plus
+  ```
+
+  Register it with your distribution's SysV update tool (e.g.
+  `sudo update-rc.d sawt-plus defaults`) and start/stop it with
+  `/etc/init.d/sawt-plus start|stop|status`. `sawt autostart` does not touch
+  `/etc/init.d` or any system service.
 
 ## Build and test
 

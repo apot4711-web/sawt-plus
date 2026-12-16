@@ -2,11 +2,16 @@
 //! with the Go daemon, zero external crates, system mbedTLS via FFI.
 
 pub mod adb;
+pub mod api;
 pub mod audio;
+pub mod autostart;
+pub mod browser;
 pub mod cancel;
+pub mod client;
 pub mod config;
 pub mod crypto;
 pub mod daemon;
+pub mod desktop;
 pub mod discovery;
 pub mod dsp;
 pub mod json;

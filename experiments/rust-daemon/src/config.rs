@@ -250,7 +250,7 @@ pub fn runtime_dir() -> PathBuf {
 
 /// Creates `path` (recursively) with mode 0700 on newly created directories;
 /// pre-existing directories are left untouched (never chmodded).
-pub(crate) fn ensure_private_dir(path: &Path) -> io::Result<()> {
+pub fn ensure_private_dir(path: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true).mode(0o700);
     match builder.create(path) {
@@ -916,6 +916,264 @@ pub fn parse_gain(value: &str) -> Result<f64, String> {
 /// helpers in tests if needed.
 #[allow(dead_code)]
 fn _typecheck(_: Option<BTreeMap<String, String>>) {}
+
+// ---------------------------------------------------------------------------
+// Go encoding/json parity for Config / DeviceEntry (no json tags in Go, so
+// JSON keys are the exported Go field names).
+// ---------------------------------------------------------------------------
+
+fn get_ci<'a>(value: &'a crate::json::Value, key: &str) -> Option<&'a crate::json::Value> {
+    let crate::json::Value::Object(map) = value else {
+        return None;
+    };
+    if let Some(v) = map.get(key) {
+        return Some(v);
+    }
+    map.iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(key))
+        .map(|(_, v)| v)
+}
+
+fn json_str(value: &crate::json::Value, field: &str) -> Result<String, String> {
+    match value {
+        crate::json::Value::Null => Ok(String::new()),
+        crate::json::Value::String(s) => Ok(s.clone()),
+        _ => Err(format!(
+            "json: cannot unmarshal value into string field {field}"
+        )),
+    }
+}
+
+fn json_bool(value: &crate::json::Value, field: &str) -> Result<bool, String> {
+    match value {
+        crate::json::Value::Null => Ok(false),
+        crate::json::Value::Bool(b) => Ok(*b),
+        _ => Err(format!(
+            "json: cannot unmarshal value into bool field {field}"
+        )),
+    }
+}
+
+fn json_int(value: &crate::json::Value, field: &str) -> Result<i32, String> {
+    match value {
+        crate::json::Value::Null => Ok(0),
+        crate::json::Value::Number(_) => {
+            let n = value
+                .as_i64()
+                .ok_or_else(|| format!("json: cannot unmarshal number into int field {field}"))?;
+            i32::try_from(n).map_err(|_| format!("json: number out of range for int field {field}"))
+        }
+        _ => Err(format!(
+            "json: cannot unmarshal value into int field {field}"
+        )),
+    }
+}
+
+fn json_float(value: &crate::json::Value, field: &str) -> Result<f64, String> {
+    match value {
+        crate::json::Value::Null => Ok(0.0),
+        crate::json::Value::Number(_) => value
+            .as_f64()
+            .ok_or_else(|| format!("json: cannot unmarshal number into float field {field}")),
+        _ => Err(format!(
+            "json: cannot unmarshal value into float field {field}"
+        )),
+    }
+}
+
+fn parse_object_for<'a>(
+    value: &'a crate::json::Value,
+    typ: &str,
+) -> Result<Option<&'a crate::json::Value>, String> {
+    match value {
+        crate::json::Value::Null => Ok(None),
+        crate::json::Value::Object(_) => Ok(Some(value)),
+        _ => Err(format!(
+            "json: cannot unmarshal value into Go value of type {typ}"
+        )),
+    }
+}
+
+impl DeviceEntry {
+    pub fn to_j(&self, strip_token: bool) -> crate::json::J {
+        use crate::json::J;
+        J::Obj(vec![
+            ("ID".to_string(), J::str(&self.id)),
+            ("Name".to_string(), J::str(&self.name)),
+            ("Address".to_string(), J::str(&self.address)),
+            (
+                "Token".to_string(),
+                J::str(if strip_token { "" } else { &self.token }),
+            ),
+            ("CertSHA256".to_string(), J::str(&self.cert_sha256)),
+        ])
+    }
+
+    pub fn to_json(&self, strip_token: bool) -> String {
+        self.to_j(strip_token).compact()
+    }
+
+    pub fn from_json_value(value: &crate::json::Value) -> Result<DeviceEntry, String> {
+        let Some(value) = parse_object_for(value, "config.DeviceEntry")? else {
+            return Ok(DeviceEntry::default());
+        };
+        let mut entry = DeviceEntry::default();
+        if let Some(v) = get_ci(value, "ID").filter(|v| !matches!(v, crate::json::Value::Null)) {
+            entry.id = json_str(v, "ID")?;
+        }
+        if let Some(v) = get_ci(value, "Name").filter(|v| !matches!(v, crate::json::Value::Null)) {
+            entry.name = json_str(v, "Name")?;
+        }
+        if let Some(v) = get_ci(value, "Address").filter(|v| !matches!(v, crate::json::Value::Null))
+        {
+            entry.address = json_str(v, "Address")?;
+        }
+        if let Some(v) = get_ci(value, "Token").filter(|v| !matches!(v, crate::json::Value::Null)) {
+            entry.token = json_str(v, "Token")?;
+        }
+        if let Some(v) =
+            get_ci(value, "CertSHA256").filter(|v| !matches!(v, crate::json::Value::Null))
+        {
+            entry.cert_sha256 = json_str(v, "CertSHA256")?;
+        }
+        Ok(entry)
+    }
+
+    pub fn from_json_str(text: &str) -> Result<DeviceEntry, String> {
+        let value = crate::json::parse(text)?;
+        DeviceEntry::from_json_value(&value)
+    }
+}
+
+pub fn config_to_json(cfg: &Config, strip_tokens: bool) -> String {
+    use crate::json::J;
+    let audio = J::Obj(vec![
+        ("Rate".to_string(), J::Int(cfg.audio.rate as i64)),
+        ("Channels".to_string(), J::Int(cfg.audio.channels as i64)),
+        ("FrameMS".to_string(), J::Int(cfg.audio.frame_ms as i64)),
+        ("Gain".to_string(), J::Float(cfg.audio.gain)),
+        ("Mute".to_string(), J::Bool(cfg.audio.mute)),
+        ("KeepSource".to_string(), J::Bool(cfg.audio.keep_source)),
+        ("SourceName".to_string(), J::str(&cfg.audio.source_name)),
+        ("DeviceMatch".to_string(), J::str(&cfg.audio.device_match)),
+        ("Description".to_string(), J::str(&cfg.audio.description)),
+        ("PipeSize".to_string(), J::Int(cfg.audio.pipe_size as i64)),
+    ]);
+    let daemon = J::Obj(vec![
+        ("WebAddr".to_string(), J::str(&cfg.daemon.web_addr)),
+        ("AutoConnect".to_string(), J::Bool(cfg.daemon.auto_connect)),
+        (
+            "AutoTransport".to_string(),
+            J::str(&cfg.daemon.auto_transport),
+        ),
+        ("LaunchApp".to_string(), J::Bool(cfg.daemon.launch_app)),
+        ("Reconnect".to_string(), J::Bool(cfg.daemon.reconnect)),
+    ]);
+    let ui = J::Obj(vec![("Theme".to_string(), J::str(&cfg.ui.theme))]);
+    let devices = J::Arr(cfg.devices.iter().map(|d| d.to_j(strip_tokens)).collect());
+    J::Obj(vec![
+        ("Audio".to_string(), audio),
+        ("Daemon".to_string(), daemon),
+        ("UI".to_string(), ui),
+        ("Devices".to_string(), devices),
+    ])
+    .compact()
+}
+
+pub fn config_from_json_value(value: &crate::json::Value) -> Result<Config, String> {
+    // Start from Go's zero Config: missing fields stay zero; Normalize later
+    // fills defaults (and UpdateConfig treats a zero Audio block as omitted).
+    let mut cfg = Config {
+        audio: AudioConfig::default(),
+        daemon: DaemonConfig::default(),
+        ui: UiConfig::default(),
+        devices: Vec::new(),
+    };
+    let Some(obj) = parse_object_for(value, "config.Config")? else {
+        return Ok(cfg);
+    };
+    if let Some(audio_val) = get_ci(obj, "Audio") {
+        if let Some(a) = parse_object_for(audio_val, "config.AudioConfig")? {
+            if let Some(v) = get_ci(a, "Rate") {
+                cfg.audio.rate = json_int(v, "Audio.Rate")?;
+            }
+            if let Some(v) = get_ci(a, "Channels") {
+                cfg.audio.channels = json_int(v, "Audio.Channels")?;
+            }
+            if let Some(v) = get_ci(a, "FrameMS") {
+                cfg.audio.frame_ms = json_int(v, "Audio.FrameMS")?;
+            }
+            if let Some(v) = get_ci(a, "Gain") {
+                cfg.audio.gain = json_float(v, "Audio.Gain")?;
+            }
+            if let Some(v) = get_ci(a, "Mute") {
+                cfg.audio.mute = json_bool(v, "Audio.Mute")?;
+            }
+            if let Some(v) = get_ci(a, "KeepSource") {
+                cfg.audio.keep_source = json_bool(v, "Audio.KeepSource")?;
+            }
+            if let Some(v) = get_ci(a, "SourceName") {
+                cfg.audio.source_name = json_str(v, "Audio.SourceName")?;
+            }
+            if let Some(v) = get_ci(a, "DeviceMatch") {
+                cfg.audio.device_match = json_str(v, "Audio.DeviceMatch")?;
+            }
+            if let Some(v) = get_ci(a, "Description") {
+                cfg.audio.description = json_str(v, "Audio.Description")?;
+            }
+            if let Some(v) = get_ci(a, "PipeSize") {
+                cfg.audio.pipe_size = json_int(v, "Audio.PipeSize")?;
+            }
+        }
+    }
+    if let Some(daemon_val) = get_ci(obj, "Daemon") {
+        if let Some(d) = parse_object_for(daemon_val, "config.DaemonConfig")? {
+            if let Some(v) = get_ci(d, "WebAddr") {
+                cfg.daemon.web_addr = json_str(v, "Daemon.WebAddr")?;
+            }
+            if let Some(v) = get_ci(d, "AutoConnect") {
+                cfg.daemon.auto_connect = json_bool(v, "Daemon.AutoConnect")?;
+            }
+            if let Some(v) = get_ci(d, "AutoTransport") {
+                cfg.daemon.auto_transport = json_str(v, "Daemon.AutoTransport")?;
+            }
+            if let Some(v) = get_ci(d, "LaunchApp") {
+                cfg.daemon.launch_app = json_bool(v, "Daemon.LaunchApp")?;
+            }
+            if let Some(v) = get_ci(d, "Reconnect") {
+                cfg.daemon.reconnect = json_bool(v, "Daemon.Reconnect")?;
+            }
+        }
+    }
+    if let Some(ui_val) = get_ci(obj, "UI") {
+        if let Some(u) = parse_object_for(ui_val, "config.UIConfig")? {
+            if let Some(v) = get_ci(u, "Theme") {
+                cfg.ui.theme = json_str(v, "UI.Theme")?;
+            }
+        }
+    }
+    if let Some(devs_val) = get_ci(obj, "Devices") {
+        match devs_val {
+            crate::json::Value::Null => {}
+            crate::json::Value::Array(items) => {
+                for item in items {
+                    cfg.devices.push(DeviceEntry::from_json_value(item)?);
+                }
+            }
+            _ => {
+                return Err(
+                    "json: cannot unmarshal value into Go struct field Config.Devices".to_string(),
+                );
+            }
+        }
+    }
+    Ok(cfg)
+}
+
+pub fn config_from_json(text: &str) -> Result<Config, String> {
+    let value = crate::json::parse(text)?;
+    config_from_json_value(&value)
+}
 
 #[cfg(test)]
 mod tests {
