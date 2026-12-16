@@ -51,7 +51,7 @@ func NewSource(cfg config.AudioConfig) (*Source, error) {
 	return &Source{
 		cfg:   cfg,
 		fifo:  filepath.Join(dir, cfg.SourceName+".fifo"),
-		queue: newFrameQueue(48),
+		queue: newFrameQueue(queueFrames),
 		done:  make(chan struct{}),
 	}, nil
 }

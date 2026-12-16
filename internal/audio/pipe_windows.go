@@ -24,9 +24,6 @@ const (
 	// waitTimeout is WAIT_TIMEOUT. Waiting with a timeout keeps Close and
 	// context cancellation responsive instead of blocking forever.
 	waitTimeout = 0x102
-	// queueFrames is the number of 20 ms frames buffered between the network
-	// reader and the audio engine before frames are dropped.
-	queueFrames = 48
 )
 
 // Source writes PCM into a virtual cable's playback endpoint (VB-CABLE

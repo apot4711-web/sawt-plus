@@ -5,6 +5,12 @@ import (
 	"time"
 )
 
+// queueFrames is the number of 20 ms PCM frames buffered between the network
+// reader and the audio writer. 8 frames = 160 ms bounds queued-audio latency
+// (down from 48 frames = 960 ms), absorbs normal jitter, and drops the oldest
+// frame on bursts; the wire protocol is unchanged.
+const queueFrames = 8
+
 // QueueStats is a snapshot of the frame queue between the network reader and
 // the audio writer. Oldest and Newest are the enqueue timestamps of the frames
 // currently at the head and tail of the queue; they are zero when Depth is 0.
@@ -29,7 +35,8 @@ type queuedFrame struct {
 // head of the FIFO: after a network burst fills the queue, every new frame
 // is discarded while the writer plays the old ones, so the stream can stay
 // up to capacity*20 ms behind for the rest of the session. Dropping the
-// oldest bounds that to one frame and lets the queue recover.
+// oldest bounds that, and the default queueFrames capacity caps queued-audio
+// latency at queueFrames*20 ms.
 type frameQueue struct {
 	mu       sync.Mutex
 	buf      []queuedFrame

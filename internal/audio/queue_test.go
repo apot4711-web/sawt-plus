@@ -72,6 +72,70 @@ func TestQueueBurstKeepsNewest(t *testing.T) {
 	}
 }
 
+func TestQueueBurstCapsAtQueueFrames(t *testing.T) {
+	q := newFrameQueue(queueFrames)
+	if got := q.stats().Capacity; got != queueFrames {
+		t.Fatalf("capacity = %d, want %d", got, queueFrames)
+	}
+	const frameInterval = 20 * time.Millisecond
+	const burst = 100
+	base := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	for i := 0; i < burst; i++ {
+		q.pushAt([]byte{byte(i)}, base.Add(time.Duration(i)*frameInterval))
+	}
+	st := q.stats()
+	wantDropped := uint64(burst - queueFrames)
+	if st.Depth != queueFrames || st.MaxDepth != queueFrames || st.Capacity != queueFrames || st.Dropped != wantDropped {
+		t.Fatalf("stats = %+v; want depth/max/capacity %d, dropped %d", st, queueFrames, wantDropped)
+	}
+	oldestIdx := burst - queueFrames
+	if !st.Oldest.Equal(base.Add(time.Duration(oldestIdx) * frameInterval)) {
+		t.Fatalf("oldest = %v, want frame %d timestamp", st.Oldest, oldestIdx)
+	}
+	if !st.Newest.Equal(base.Add(time.Duration(burst-1) * frameInterval)) {
+		t.Fatalf("newest = %v, want frame %d timestamp", st.Newest, burst-1)
+	}
+	for i := oldestIdx; i < burst; i++ {
+		got, ok := q.pop()
+		if !ok || len(got) != 1 || got[0] != byte(i) {
+			t.Fatalf("got frame %v (ok=%v), want %d", got, ok, i)
+		}
+	}
+	if _, ok := q.pop(); ok {
+		t.Fatal("queue should be empty after draining")
+	}
+}
+
+func TestQueueContinuousEqualRateAfterBurstStaysBounded(t *testing.T) {
+	const frameInterval = 20 * time.Millisecond
+	const burst = 100
+	q := newFrameQueue(queueFrames)
+	base := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	for i := 0; i < burst; i++ {
+		q.pushAt([]byte{byte(i)}, base.Add(time.Duration(i)*frameInterval))
+	}
+
+	maxAge := time.Duration(queueFrames-1) * frameInterval // 140 ms
+	nextPop := burst - queueFrames
+	for i := burst; i < burst+64; i++ {
+		got, ok := q.pop()
+		if !ok || len(got) != 1 || got[0] != byte(nextPop) {
+			t.Fatalf("step %d: got frame %v (ok=%v), want %d", i, got, ok, nextPop)
+		}
+		nextPop++
+
+		pushedAt := base.Add(time.Duration(i) * frameInterval)
+		q.pushAt([]byte{byte(i)}, pushedAt)
+		st := q.stats()
+		if st.Depth != queueFrames || st.MaxDepth != queueFrames || st.Capacity != queueFrames || st.Dropped != burst-queueFrames {
+			t.Fatalf("step %d: stats = %+v; want depth/max/capacity %d, dropped %d", i, st, queueFrames, burst-queueFrames)
+		}
+		if age := pushedAt.Sub(st.Oldest); age > maxAge {
+			t.Fatalf("step %d: oldest logical age = %v, want <= %v", i, age, maxAge)
+		}
+	}
+}
+
 func TestQueueStatsDepthMaxAndEmpty(t *testing.T) {
 	q := newFrameQueue(3)
 	st := q.stats()
