@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark light" />
-  <title>Sawt+ — Your phone, a microphone for your computer</title>
+  <title>صوت+ — هاتفك لاقط صوت لحاسوبك</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <script>
     try {
@@ -17,94 +17,164 @@
     :root {
       color-scheme: dark;
       --primary: #34d399;
-      --on-primary: #052e1b;
-      --primary-container: #0f3d2e;
+      --on-primary: #003824;
+      --primary-container: #0b513c;
       --on-primary-container: #a7f3d0;
+      --secondary: #67d4e8;
+      --on-secondary: #00363f;
       --secondary-container: #0b3a46;
       --on-secondary-container: #a5f3fc;
-      --tertiary-container: #103049;
-      --on-tertiary-container: #7dd3fc;
+      --tertiary: #c4b5fd;
+      --on-tertiary: #33215a;
+      --tertiary-container: #3b2a63;
+      --on-tertiary-container: #ede9fe;
+      --error: #ffb4ab;
+      --on-error: #690005;
+      --error-container: #93000a;
+      --on-error-container: #ffdad6;
       --surface: #0b1220;
-      --surface-container-lowest: #0f172a;
-      --surface-container-low: #131d31;
-      --surface-container: #18233b;
-      --surface-container-high: #1c2944;
+      --surface-dim: #070d19;
+      --surface-bright: #253245;
+      --surface-container-lowest: #080f1c;
+      --surface-container-low: #101a2c;
+      --surface-container: #141f34;
+      --surface-container-high: #1b2740;
       --surface-container-highest: #22314f;
-      --inverse-surface: #e6edf7;
-      --inverse-on-surface: #0b1220;
       --on-surface: #e6edf7;
-      --on-surface-variant: #9fb0c7;
-      --outline: #3b4a63;
-      --outline-variant: #243349;
-      --error: #f87171;
-      --error-container: #3f1d24;
-      --on-error-container: #fecdd3;
-      --ok: #34d399;
-      --ok-container: #10382b;
-      --warn: #fbbf24;
-      --warn-container: #3b2a0a;
-      --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
-      --shadow-2: 0 2px 8px rgba(0, 0, 0, 0.5);
-      --shadow-3: 0 8px 24px rgba(0, 0, 0, 0.65);
-      --radius-xl: 28px;
-      --radius-lg: 24px;
-      --radius-md: 16px;
-      --radius-sm: 12px;
+      --on-surface-variant: #a8b7cc;
+      --outline: #7c8ca3;
+      --outline-variant: #34445c;
+      --inverse-surface: #e6edf7;
+      --inverse-on-surface: #1b2740;
+      --inverse-primary: #0f766e;
+      --scrim: #000000;
+      --shadow: #000000;
+
+      --type-title-large-size: 22px;
+      --type-title-large-line: 28px;
+      --type-title-large-weight: 400;
+      --type-title-medium-size: 16px;
+      --type-title-medium-line: 24px;
+      --type-title-medium-weight: 500;
+      --type-title-small-size: 14px;
+      --type-title-small-line: 20px;
+      --type-title-small-weight: 500;
+      --type-body-large-size: 16px;
+      --type-body-large-line: 24px;
+      --type-body-large-weight: 400;
+      --type-body-medium-size: 14px;
+      --type-body-medium-line: 20px;
+      --type-body-medium-weight: 400;
+      --type-body-small-size: 12px;
+      --type-body-small-line: 16px;
+      --type-body-small-weight: 400;
+      --type-label-large-size: 14px;
+      --type-label-large-line: 20px;
+      --type-label-large-weight: 500;
+      --type-label-medium-size: 12px;
+      --type-label-medium-line: 16px;
+      --type-label-medium-weight: 500;
+      --type-label-small-size: 11px;
+      --type-label-small-line: 16px;
+      --type-label-small-weight: 500;
+
+      --state-hover: 0.08;
+      --state-focus: 0.10;
+      --state-pressed: 0.10;
+      --state-dragged: 0.16;
+
+      --shadow-0: none;
+      --shadow-1: 0 1px 2px rgb(0 0 0 / 0.30);
+      --shadow-2: 0 1px 2px rgb(0 0 0 / 0.30), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+      --shadow-3: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.30);
+      --shadow-4: 0 6px 10px 4px rgb(0 0 0 / 0.15), 0 2px 3px rgb(0 0 0 / 0.30);
+      --shadow-5: 0 8px 12px 6px rgb(0 0 0 / 0.15), 0 4px 4px rgb(0 0 0 / 0.30);
+
       --ease: cubic-bezier(0.2, 0, 0, 1);
       --duration: 180ms;
-      --field-bg: var(--surface-container-lowest);
+      --field-bg: var(--surface-container-low);
+      --font-sans: "Roboto", "Noto Sans Arabic", "Noto Sans", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
+
     :root[data-theme="light"] {
       color-scheme: light;
       --primary: #0f766e;
       --on-primary: #ffffff;
-      --primary-container: #ccfbf1;
-      --on-primary-container: #134e4a;
-      --secondary-container: #cffafe;
-      --on-secondary-container: #164e63;
-      --tertiary-container: #e0f2fe;
-      --on-tertiary-container: #0c4a6e;
+      --primary-container: #b8f2dc;
+      --on-primary-container: #043b2b;
+      --secondary: #00677a;
+      --on-secondary: #ffffff;
+      --secondary-container: #b3ebf5;
+      --on-secondary-container: #00363f;
+      --tertiary: #6d4d9c;
+      --on-tertiary: #ffffff;
+      --tertiary-container: #ebdcff;
+      --on-tertiary-container: #2b1a4a;
+      --error: #b3261e;
+      --on-error: #ffffff;
+      --error-container: #f9dedc;
+      --on-error-container: #410e0b;
       --surface: #f8fafc;
+      --surface-dim: #d8e0ea;
+      --surface-bright: #ffffff;
       --surface-container-lowest: #ffffff;
-      --surface-container-low: #f1f5f9;
+      --surface-container-low: #f1f5fa;
       --surface-container: #e9eff6;
-      --surface-container-high: #dde6f0;
+      --surface-container-high: #dde6f1;
       --surface-container-highest: #d1ddeb;
-      --inverse-surface: #0f172a;
-      --inverse-on-surface: #f8fafc;
-      --on-surface: #0f172a;
-      --on-surface-variant: #475569;
-      --outline: #64748b;
-      --outline-variant: #cbd5e1;
-      --error: #b91c1c;
-      --error-container: #fee2e2;
-      --on-error-container: #7f1d1d;
-      --ok: #0f766e;
-      --ok-container: #ccfbf1;
-      --warn: #92400e;
-      --warn-container: #fef3c7;
-      --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.08), 0 1px 3px 1px rgba(15, 23, 42, 0.06);
-      --shadow-2: 0 1px 2px rgba(15, 23, 42, 0.08), 0 2px 6px 2px rgba(15, 23, 42, 0.06);
-      --shadow-3: 0 4px 8px 3px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.16);
+      --on-surface: #0f1a2b;
+      --on-surface-variant: #46566b;
+      --outline: #6b7b90;
+      --outline-variant: #c4cedb;
+      --inverse-surface: #0b1220;
+      --inverse-on-surface: #f1f5fa;
+      --inverse-primary: #34d399;
+      --scrim: #000000;
+      --shadow: #000000;
+      --shadow-0: none;
+      --shadow-1: 0 1px 2px rgb(15 23 42 / 0.12);
+      --shadow-2: 0 1px 2px rgb(15 23 42 / 0.12), 0 2px 6px 2px rgb(15 23 42 / 0.08);
+      --shadow-3: 0 4px 8px 3px rgb(15 23 42 / 0.12), 0 1px 3px rgb(15 23 42 / 0.18);
+      --shadow-4: 0 6px 10px 4px rgb(15 23 42 / 0.12), 0 2px 3px rgb(15 23 42 / 0.18);
+      --shadow-5: 0 8px 12px 6px rgb(15 23 42 / 0.12), 0 4px 4px rgb(15 23 42 / 0.18);
+      --field-bg: var(--surface-container-low);
     }
+
     * { box-sizing: border-box; }
-    html, body { min-height: 100%; }
+    html, body { min-height: 100%; max-width: 100%; }
     body {
       margin: 0;
-      font-family: "Roboto", "Noto Sans Arabic", "Noto Sans", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      overflow-x: hidden;
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 400;
       background: var(--surface);
       color: var(--on-surface);
       -webkit-font-smoothing: antialiased;
-      line-height: 1.5;
     }
     body.dialog-open { overflow: hidden; }
-    button, input { font: inherit; color: inherit; }
+    button, input, select { font: inherit; color: inherit; }
     h1, h2, h3, p { margin: 0; }
     [hidden], .hidden { display: none !important; }
+
+    .type-title-large { font-size: 22px; line-height: 28px; font-weight: 400; }
+    .type-title-medium { font-size: 16px; line-height: 24px; font-weight: 500; }
+    .type-title-small { font-size: 14px; line-height: 20px; font-weight: 500; }
+    .type-body-large { font-size: 16px; line-height: 24px; font-weight: 400; }
+    .type-body-medium { font-size: 14px; line-height: 20px; font-weight: 400; }
+    .type-body-small { font-size: 12px; line-height: 16px; font-weight: 400; }
+    .type-label-large { font-size: 14px; line-height: 20px; font-weight: 500; }
+    .type-label-medium { font-size: 12px; line-height: 16px; font-weight: 500; }
+    .type-label-small { font-size: 11px; line-height: 16px; font-weight: 500; }
+
     .mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: var(--font-mono);
       direction: ltr;
-      text-align: start;
+      unicode-bidi: isolate;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
     }
     .icon { width: 24px; height: 24px; fill: currentColor; flex: none; }
     .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -119,21 +189,14 @@
       gap: 16px;
       min-height: 64px;
       padding: 8px clamp(16px, 4vw, 40px);
-      background: color-mix(in srgb, var(--surface) 92%, transparent);
-      box-shadow: var(--shadow-1);
-      backdrop-filter: blur(18px);
+      background: var(--surface);
+      border-bottom: 1px solid var(--outline-variant);
+      box-shadow: var(--shadow-0);
     }
     .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-    .brand-icon {
-      width: 44px;
-      height: 44px;
-      flex: none;
-      display: grid;
-      place-items: center;
-    }
-    .brand-icon .icon { width: 44px; height: 44px; display: block; }
-    .brand h1 { font-size: 20px; font-weight: 600; letter-spacing: 0.01em; line-height: 1.2; }
-    .brand p { font-size: 12px; color: var(--on-surface-variant); margin-top: 2px; }
+    .brand-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; }
+    .brand-icon .icon { width: 36px; height: 36px; display: block; }
+    .brand h1 { white-space: nowrap; }
     .app-actions { display: flex; align-items: center; gap: 8px; }
 
     .state-chip {
@@ -147,9 +210,9 @@
       background: var(--surface-container-high);
       color: var(--on-surface-variant);
       font-size: 12px;
-      font-weight: 600;
+      line-height: 16px;
+      font-weight: 500;
       white-space: nowrap;
-      transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
     }
     .state-chip::before {
       content: "";
@@ -158,30 +221,47 @@
       border-radius: 50%;
       background: currentColor;
     }
-    .state-chip[data-state="streaming"] { background: var(--ok-container); color: var(--ok); border-color: transparent; }
+    .state-chip[data-state="streaming"] { background: var(--primary-container); color: var(--on-primary-container); border-color: transparent; }
     .state-chip[data-state="connecting"],
-    .state-chip[data-state="discovering"] { background: var(--warn-container); color: var(--warn); border-color: transparent; }
-    .state-chip[data-state="pairing"] { background: var(--primary-container); color: var(--on-primary-container); border-color: transparent; }
+    .state-chip[data-state="discovering"] { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; }
+    .state-chip[data-state="pairing"] { background: var(--tertiary-container); color: var(--on-tertiary-container); border-color: transparent; }
     .state-chip[data-state="error"] { background: var(--error-container); color: var(--on-error-container); border-color: transparent; }
     .state-chip.offline { opacity: 0.6; }
 
     .icon-btn {
-      width: 40px;
-      height: 40px;
+      position: relative;
+      width: 48px;
+      height: 48px;
       display: grid;
       place-items: center;
+      padding: 0;
       border: 0;
-      border-radius: 50%;
+      border-radius: 999px;
       background: transparent;
       color: var(--on-surface-variant);
-      font-size: 13px;
-      font-weight: 700;
       cursor: pointer;
-      transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
     }
-    .icon-btn:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
-    .icon-btn:active { background: color-mix(in srgb, currentColor 12%, transparent); }
     .icon-btn.danger { color: var(--error); }
+    .btn, .icon-btn, .device, summary {
+      position: relative;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn::before, .icon-btn::before, .device::before, summary::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: currentColor;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms var(--ease);
+    }
+    .btn:hover::before, .icon-btn:hover::before, .device:hover::before, summary:hover::before { opacity: var(--state-hover); }
+    .btn:focus-visible::before, .icon-btn:focus-visible::before, .device:focus-visible::before, summary:focus-visible::before { opacity: var(--state-focus); }
+    .btn:active::before, .icon-btn:active::before, .device:active::before, summary:active::before { opacity: var(--state-pressed); }
+    .btn[data-dragged="true"]::before, .icon-btn[data-dragged="true"]::before,
+    .device[data-dragged="true"]::before, summary[data-dragged="true"]::before { opacity: var(--state-dragged); }
+    .btn:disabled::before, .icon-btn:disabled::before { opacity: 0; }
 
     .shell {
       max-width: 1120px;
@@ -189,95 +269,129 @@
       padding: clamp(16px, 3vw, 28px) clamp(16px, 4vw, 40px) 40px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 16px;
     }
 
-    .banner {
+    .banner, .adb-alert {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 14px 18px;
-      border-radius: var(--radius-md);
+      padding: 8px 8px 8px 16px;
+      border-radius: 12px;
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+    }
+    .banner #bannerText { flex: 1; min-width: 0; }
+    .adb-alert {
+      align-items: flex-start;
+      padding: 16px;
       background: var(--error-container);
       color: var(--on-error-container);
-      font-size: 14px;
-      box-shadow: var(--shadow-1);
+      border: 1px solid var(--error);
     }
-    .banner.hidden { display: none; }
-    .banner button {
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font-size: 20px;
-      line-height: 1;
-      cursor: pointer;
+    .adb-alert[data-kind="unauthorized"] {
+      background: var(--tertiary-container);
+      color: var(--on-tertiary-container);
+      border-color: var(--tertiary);
     }
+    .adb-alert-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+    .adb-command { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .adb-command code {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+      padding: 8px 12px;
+      border: 1px solid var(--outline-variant);
+      border-radius: 4px;
+      background: var(--surface-container-lowest);
+      color: var(--on-surface);
+      font-family: var(--font-mono);
+      direction: ltr;
+      unicode-bidi: isolate;
+      text-align: left;
+      white-space: pre;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+    }
+    .adb-alert .btn.text { color: inherit; }
+    .adb-docs { color: inherit; font-size: 12px; line-height: 16px; font-weight: 500; direction: ltr; unicode-bidi: isolate; text-align: left; overflow-wrap: anywhere; }
 
     .live-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-
     .card {
-      background: var(--surface-container-low);
-      border-radius: var(--radius-xl);
-      padding: clamp(18px, 3vw, 26px);
-      box-shadow: var(--shadow-1);
       min-width: 0;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--surface-container-low);
+      box-shadow: var(--shadow-0);
     }
     .card-head {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
     }
-    .card-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .card-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .section-icon {
-      width: 48px;
-      height: 48px;
+      width: 32px;
+      height: 32px;
       flex: none;
       display: grid;
       place-items: center;
-      border-radius: 16px;
-      background: var(--primary-container);
-      color: var(--on-primary-container);
+      color: var(--primary);
     }
-    .section-icon .icon { width: 24px; height: 24px; }
-    .card h2 { font-size: 20px; font-weight: 600; letter-spacing: 0.005em; line-height: 1.3; }
-    .card-sub { font-size: 13px; color: var(--on-surface-variant); margin-top: 2px; }
+    .section-icon .icon { width: 22px; height: 22px; }
+    .card h2, .card h3 { margin: 0; }
 
-    .field { position: relative; margin-top: 20px; }
+    .field { position: relative; margin-top: 16px; }
     .field input {
+      display: block;
       width: 100%;
       height: 56px;
-      padding: 0 16px;
+      padding: 16px;
       border: 1px solid var(--outline);
-      border-radius: var(--radius-sm);
-      background: var(--field-bg);
-      outline: none;
-      transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease), background var(--duration) var(--ease);
+      border-radius: 4px;
+      background: transparent;
+      color: var(--on-surface);
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 400;
+      transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
     }
-    .field input:hover { background: color-mix(in srgb, var(--on-surface) 3%, var(--field-bg)); }
+    .field input:hover { border-color: var(--on-surface); }
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .field input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
     .field label {
       position: absolute;
       inset-inline-start: 12px;
       top: 50%;
       transform: translateY(-50%);
       padding: 0 4px;
-      background: var(--field-bg);
       color: var(--on-surface-variant);
+      background: var(--field-bg);
       font-size: 16px;
+      line-height: 24px;
+      font-weight: 400;
       pointer-events: none;
-      transition: top 0.16s var(--ease), font-size 0.16s var(--ease), color 0.16s var(--ease);
+      transition: top var(--duration) var(--ease), font-size var(--duration) var(--ease);
     }
-    .field input:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
     .field input:focus + label,
     .field input:not(:placeholder-shown) + label {
       top: 0;
       font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
       color: var(--primary);
     }
     .field input::placeholder { color: transparent; }
-    .field .mono { direction: ltr; text-align: start; }
+    .dialog .field label { background: var(--surface-container-high); }
 
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
     .btn {
@@ -286,506 +400,506 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      min-height: 44px;
-      padding: 0 22px;
+      min-height: 40px;
+      padding: 0 16px;
       border: 1px solid transparent;
       border-radius: 999px;
       background: transparent;
       color: var(--primary);
       font-size: 14px;
-      font-weight: 600;
+      line-height: 20px;
+      font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
-      transition: background var(--duration) var(--ease), color var(--duration) var(--ease),
-        transform var(--duration) var(--ease), opacity var(--duration) var(--ease);
+      text-decoration: none;
+    }
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: inherit;
     }
     .btn .icon { width: 20px; height: 20px; }
-    .btn:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
-    .btn:active { transform: scale(0.97); }
-    .btn:disabled { opacity: 0.38; cursor: not-allowed; transform: none; background: transparent; }
     .btn.filled { background: var(--primary); color: var(--on-primary); }
-    .btn.filled:hover { background: color-mix(in srgb, var(--on-primary) 12%, var(--primary)); }
     .btn.tonal { background: var(--secondary-container); color: var(--on-secondary-container); }
-    .btn.tonal:hover { background: color-mix(in srgb, var(--on-secondary-container) 8%, var(--secondary-container)); }
-    .btn.outlined { border-color: var(--outline); color: var(--primary); }
-    .btn.outlined:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
-    .btn.text { padding: 0 12px; }
-    .btn.danger { border-color: var(--error); color: var(--error); }
-    .btn.danger:hover { background: color-mix(in srgb, var(--error) 8%, transparent); }
-    .btn.small { min-height: 38px; padding: 0 16px; font-size: 13px; }
-    .btn:focus-visible, .icon-btn:focus-visible, .device:focus-visible, summary:focus-visible {
-      outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
-      outline-offset: 2px;
+    .btn.outlined { border-color: var(--outline); color: var(--primary); background: transparent; }
+    .btn.text { color: var(--primary); background: transparent; }
+    .btn.danger { background: var(--error); color: var(--on-error); }
+    .btn.small { min-height: 40px; padding: 0 16px; }
+    .btn:disabled, .icon-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
     }
 
-    .hint {
-      margin-top: 12px;
-      font-size: 13px;
-      line-height: 1.6;
-      color: var(--on-surface-variant);
+    button:focus-visible, select:focus-visible, summary:focus-visible, .device:focus-visible, .btn:focus-visible, .icon-btn:focus-visible {
+      outline: 3px solid var(--primary);
+      outline-offset: 2px;
     }
-    .devices-card { padding: clamp(18px, 3vw, 28px); }
-    .devices-head { align-items: center; flex-wrap: wrap; }
-    .device-groups { display: flex; flex-direction: column; gap: 24px; }
-    .device-group { min-width: 0; }
+    .btn:focus-visible, .icon-btn:focus-visible { outline-offset: 2px; }
+
+    .hint {
+      margin-top: 8px;
+      color: var(--on-surface-variant);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+    }
+
+    .device-groups { display: flex; flex-direction: column; }
+    .device-group { min-width: 0; padding: 12px 0; border-top: 1px solid var(--outline-variant); }
+    .device-group:first-child { border-top: 0; padding-top: 0; }
     .group-head {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
-      padding: 0 4px;
+      gap: 8px;
+      min-height: 32px;
+      margin-bottom: 4px;
     }
-    .group-icon {
-      width: 30px;
-      height: 30px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      border-radius: 10px;
-      background: var(--surface-container-high);
-      color: var(--on-surface-variant);
-    }
-    .group-icon .icon { width: 17px; height: 17px; }
-    .group-head h3 { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
+    .group-icon { display: grid; place-items: center; color: var(--on-surface-variant); }
+    .group-icon .icon { width: 18px; height: 18px; }
+    .group-head h3 { margin: 0; }
     .count {
-      min-width: 28px;
-      height: 24px;
       margin-inline-start: auto;
-      padding: 0 8px;
-      display: inline-grid;
-      place-items: center;
+      min-width: 24px;
+      padding: 2px 8px;
       border-radius: 999px;
-      background: var(--surface-container-high);
+      background: var(--surface-container-highest);
       color: var(--on-surface-variant);
-      font-size: 12px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
+      text-align: center;
+      font-size: 11px;
+      line-height: 16px;
+      font-weight: 500;
     }
-    .device-list { display: flex; flex-direction: column; gap: 6px; }
+    .device-list { display: flex; flex-direction: column; }
     .device {
-      position: relative;
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       width: 100%;
-      min-height: 72px;
-      padding: 12px 16px;
-      border: 1px solid transparent;
-      border-radius: 20px;
-      background: var(--surface-container-lowest);
+      min-height: 56px;
+      min-width: 0;
+      padding: 8px 4px;
+      border: 0;
+      border-bottom: 1px solid var(--outline-variant);
+      border-radius: 0;
+      background: transparent;
       color: inherit;
       text-align: start;
       cursor: pointer;
-      overflow: hidden;
-      transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease),
-        transform var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
     }
-    /* Entry animation only for a row that is actually new. Reused rows are
-       updated in place, so a poll or a state change cannot make the list
-       flicker. */
+    .device:last-child { border-bottom: 0; }
     .device.row-in { animation: row-in 220ms var(--ease) both; }
-    .device::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: transparent;
-      pointer-events: none;
-      transition: background var(--duration) var(--ease);
-    }
-    .device:hover::after { background: color-mix(in srgb, currentColor 7%, transparent); }
-    .device:active { transform: scale(0.985); }
-    .device.active {
-      background: color-mix(in srgb, var(--primary-container) 55%, var(--surface-container-lowest));
-      border-color: color-mix(in srgb, var(--primary) 45%, transparent);
-      box-shadow: var(--shadow-1);
-    }
     .device-icon {
-      position: relative;
-      width: 48px;
-      height: 48px;
+      width: 40px;
+      height: 40px;
       flex: none;
-      display: grid;
-      place-items: center;
-      border-radius: 16px;
-      background: var(--surface-container-high);
-      color: var(--primary);
-    }
-    .device-icon .icon { width: 24px; height: 24px; }
-    .device-icon.active { background: var(--primary); color: var(--on-primary); }
-    .device-icon.saved { background: var(--secondary-container); color: var(--on-secondary-container); }
-    .device-icon.available { background: var(--tertiary-container); color: var(--on-tertiary-container); }
-    .device-main { flex: 1; min-width: 0; display: block; }
-    .device-main b,
-    .device-main bdi {
-      display: block;
-      font-size: 16px;
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      /* Isolate the name so an English brand such as "Sawt+" keeps its order
-         inside an Arabic (RTL) row instead of rendering as "+Sawt". */
-      unicode-bidi: isolate;
-    }
-    .device-main small {
-      display: block;
-      margin-top: 2px;
-      font-size: 12px;
-      color: var(--on-surface-variant);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      direction: ltr;
-      text-align: start;
-      overflow-wrap: anywhere;
-    }
-    .device-meta { display: flex; align-items: center; gap: 8px; flex: none; }
-    .auto-mark {
-      width: 28px;
-      height: 28px;
       display: grid;
       place-items: center;
       border-radius: 50%;
-      background: var(--primary-container);
-      color: var(--on-primary-container);
+      background: var(--surface-container-highest);
+      color: var(--on-surface-variant);
     }
+    .device-icon .icon { width: 22px; height: 22px; }
+    .device-icon.active { background: var(--primary-container); color: var(--on-primary-container); }
+    .device-icon.saved { background: var(--secondary-container); color: var(--on-secondary-container); }
+    .device-icon.available { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+    .device-main { flex: 1; min-width: 0; display: block; }
+    .device-main b, .device-main bdi {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 500;
+    }
+    .device-main small {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--on-surface-variant);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+    }
+    .device-meta { display: flex; align-items: center; gap: 8px; flex: none; }
+    .auto-mark { display: grid; place-items: center; color: var(--primary); }
     .auto-mark .icon { width: 16px; height: 16px; }
     .tag {
-      flex: none;
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 2px 10px;
       border-radius: 999px;
       background: var(--surface-container-high);
       color: var(--on-surface-variant);
-      font-size: 11px;
-      font-weight: 600;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
       white-space: nowrap;
     }
-    .tag.active { background: var(--ok-container); color: var(--ok); }
+    .tag.active { background: var(--primary-container); color: var(--on-primary-container); }
     .tag.saved { background: var(--secondary-container); color: var(--on-secondary-container); }
-    .tag.available { background: var(--warn-container); color: var(--warn); }
+    .tag.available { background: var(--tertiary-container); color: var(--on-tertiary-container); }
     .tag.adb { background: var(--primary-container); color: var(--on-primary-container); }
-    /* The active row carries a transport tag whose colour follows the real
-       state: green only while streaming, amber while connecting/pairing, red
-       on error. These rules come after .tag.adb so an active USB row is
-       coloured by its state too. */
-    .tag[data-state="streaming"] { background: var(--ok-container); color: var(--ok); }
+    .tag[data-state="streaming"] { background: var(--primary-container); color: var(--on-primary-container); }
     .tag[data-state="connecting"],
-    .tag[data-state="pairing"],
-    .tag[data-state="discovering"] { background: var(--warn-container); color: var(--warn); }
+    .tag[data-state="discovering"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+    .tag[data-state="pairing"] { background: var(--tertiary-container); color: var(--on-tertiary-container); }
     .tag[data-state="error"] { background: var(--error-container); color: var(--on-error-container); }
-    /* The streaming device pulses around its rounded tile instead of carrying
-       a small status dot inside it. */
-    .device[data-state="streaming"] .device-icon.active {
-      animation: device-pulse 2.6s var(--ease) infinite;
-    }
+    .device[data-state="streaming"] .device-icon.active { animation: device-pulse 1.8s var(--ease) infinite; }
     @keyframes device-pulse {
-      0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 38%, transparent); }
-      50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--primary) 10%, transparent); }
+      0%, 100% { box-shadow: 0 0 0 0 transparent; }
+      50% { box-shadow: 0 0 0 4px var(--primary-container); }
     }
-    .chevron { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on-surface-variant); opacity: 0.75; }
-    .chevron .icon { width: 20px; height: 20px; }
-    html[dir="rtl"] .chevron .icon { transform: scaleX(-1); }
-    .group-empty {
-      padding: 15px 16px;
-      border: 1px dashed var(--outline-variant);
-      border-radius: var(--radius-md);
-      color: var(--on-surface-variant);
-      font-size: 13px;
-      line-height: 1.7;
-      background: color-mix(in srgb, var(--surface-container-lowest) 55%, transparent);
-    }
-    .manual {
-      margin-top: 22px;
-      padding-top: 14px;
-      border-top: 1px solid var(--outline-variant);
-    }
-    .manual summary {
+    .chevron { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on-surface-variant); }
+    .chevron .icon, .summary-chevron { width: 20px; height: 20px; }
+    .group-empty { padding: 12px 0; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; font-weight: 400; }
+
+    details.manual { margin-top: 8px; border-top: 1px solid var(--outline-variant); }
+    details.manual summary, .diagnostics-summary {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 10px 6px;
-      border-radius: var(--radius-sm);
-      color: var(--primary);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      list-style: none;
-      transition: background var(--duration) var(--ease);
-    }
-    .manual summary::-webkit-details-marker { display: none; }
-    .manual summary::after {
-      content: "";
-      width: 8px;
-      height: 8px;
-      margin-inline-start: auto;
-      border-inline-end: 2px solid currentColor;
-      border-bottom: 2px solid currentColor;
-      transform: rotate(45deg);
-      transition: transform var(--duration) var(--ease);
-    }
-    .manual[open] summary::after { transform: rotate(225deg); }
-    .manual summary:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
-    .manual summary .icon { width: 20px; height: 20px; }
-    .manual-body { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-    .manual .field { flex: 1; min-width: 220px; }
-    .manual .btn { margin-bottom: 1px; }
-
-    .level-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 8px;
-    }
-    .level-head span { font-size: 13px; color: var(--on-surface-variant); }
-    output {
-      font-size: 22px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--primary);
-    }
-    input[type="range"] {
-      width: 100%;
-      height: 36px;
-      margin: 0;
-      accent-color: var(--primary);
-      direction: ltr;
+      min-height: 48px;
+      padding: 8px 4px;
+      list-style: none;
       cursor: pointer;
+      color: var(--on-surface);
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+    }
+    details summary::-webkit-details-marker { display: none; }
+    details.manual summary .summary-chevron,
+    .diagnostics-summary .summary-chevron { transition: transform var(--duration) var(--ease); }
+    details.manual[open] summary .summary-chevron,
+    details.diagnostics[open] .diagnostics-summary .summary-chevron { transform: rotate(90deg); }
+    .manual-body { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 4px 0 12px; }
+    .manual .field { flex: 1; min-width: 220px; margin-top: 8px; }
+    .manual .btn { margin-bottom: 0; }
+
+    .level-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+    .level-head span { color: var(--on-surface-variant); }
+    .slider { position: relative; height: 48px; margin-top: 36px; --pct: 12.5; }
+    .slider-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 16px;
+      transform: translateY(-50%);
+      border-radius: 8px;
+      background: var(--outline-variant);
+    }
+    .slider-active {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: calc(var(--pct) * 1%);
+      border-radius: 8px;
+      background: var(--primary);
+    }
+    .slider-thumb {
+      position: absolute;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: var(--primary);
+      z-index: 1;
+    }
+    .slider-thumb::after {
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 120ms var(--ease);
+    }
+    html[dir="ltr"] .slider-active { left: 0; right: auto; }
+    html[dir="rtl"] .slider-active { right: 0; left: auto; }
+    html[dir="ltr"] .slider-thumb {
+      left: calc(var(--pct) * 1%);
+      right: auto;
+      transform: translate(-50%, -50%);
+    }
+    html[dir="rtl"] .slider-thumb {
+      right: calc(var(--pct) * 1%);
+      left: auto;
+      transform: translate(50%, -50%);
+    }
+    .slider-indicator {
+      position: absolute;
+      top: -34px;
+      min-width: 52px;
+      padding: 4px 8px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--on-primary);
+      text-align: center;
+      white-space: nowrap;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      font-family: var(--font-mono);
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    html[dir="ltr"] .slider-indicator {
+      left: calc(var(--pct) * 1%);
+      right: auto;
+      transform: translateX(-50%);
+    }
+    html[dir="rtl"] .slider-indicator {
+      right: calc(var(--pct) * 1%);
+      left: auto;
+      transform: translateX(50%);
+    }
+    .slider:hover .slider-thumb::after { opacity: var(--state-hover); }
+    .slider:has(.m3-slider:focus-visible) .slider-thumb::after { opacity: var(--state-focus); }
+    .slider:active .slider-thumb::after { opacity: var(--state-pressed); }
+    .slider[data-dragged="true"] .slider-thumb::after { opacity: var(--state-dragged); }
+    .m3-slider {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 48px;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
+      direction: inherit;
+      z-index: 2;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+    }
+    .slider:has(.m3-slider:focus-visible) .slider-track {
+      outline: 3px solid var(--primary);
+      outline-offset: 4px;
     }
     .status-line { margin-top: 16px; }
-    .shutdown-text { margin-top: 12px; color: var(--on-surface-variant); font-size: 14px; }
 
-    .status-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-    .kv {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .kv > div {
-      padding: 12px 14px;
-      border-radius: var(--radius-md);
-      background: var(--surface-container-lowest);
+    .diagnostics { padding: 16px; min-width: 0; max-width: 100%; }
+    .diagnostics-summary { padding: 4px 0; min-width: 0; }
+    .diagnostics-title { flex: none; }
+    .diagnostics-meta {
+      flex: 1;
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--on-surface-variant);
+      text-align: end;
     }
-    .kv span { display: block; font-size: 11px; color: var(--on-surface-variant); margin-bottom: 4px; }
+    .diagnostics-summary .summary-chevron { margin-inline-start: auto; color: var(--on-surface-variant); }
+    .diagnostics-meta + .summary-chevron { margin-inline-start: 0; }
+    .diagnostics-body {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--outline-variant);
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    .diag-section { min-width: 0; max-width: 100%; }
+    .diag-section + .diag-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--outline-variant); }
+    .diag-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+    .status-grid { display: grid; grid-template-columns: 1fr; gap: 0; margin-top: 8px; min-width: 0; }
+    .kv { display: flex; flex-direction: column; min-width: 0; }
+    .kv > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 40px;
+      min-width: 0;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--outline-variant);
+    }
+    .kv span { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 500; min-width: 0; }
     .kv strong {
-      display: block;
-      font-size: 14px;
-      font-weight: 600;
+      min-width: 0;
+      max-width: 100%;
       overflow-wrap: anywhere;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
+      text-align: end;
     }
     .stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
+      gap: 0;
       margin-top: 12px;
+      min-width: 0;
+      max-width: 100%;
+      border-top: 1px solid var(--outline-variant);
+      border-bottom: 1px solid var(--outline-variant);
     }
     .stats > div {
-      padding: 10px;
-      border-radius: var(--radius-sm);
-      background: var(--surface-container-lowest);
-      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 10px 8px;
+      border-inline-end: 1px solid var(--outline-variant);
+      min-width: 0;
+      overflow: hidden;
     }
-    .stats b {
-      display: block;
-      font-size: 17px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    .stats span { font-size: 11px; color: var(--on-surface-variant); }
-
+    .stats > div:last-child { border-inline-end: 0; }
+    .stats b { font-size: 16px; line-height: 24px; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
+    .stats span { color: var(--on-surface-variant); font-size: 11px; line-height: 16px; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
     .logs {
-      margin: 0;
-      min-height: 160px;
-      max-height: 300px;
-      overflow: auto;
-      padding: 14px;
-      border-radius: var(--radius-md);
-      background: var(--surface-container-lowest);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.7;
+      margin: 8px 0 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      max-height: 260px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      border: 0;
+      background: transparent;
+      color: var(--on-surface-variant);
       direction: ltr;
-      text-align: start;
+      text-align: left;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
     }
-    .log-line { display: block; }
-    .log-line .t { color: var(--on-surface-variant); opacity: 0.7; }
-    .log-line .l { display: inline-block; min-width: 46px; font-weight: 700; }
+    .log-line { display: block; padding: 4px 0; border-bottom: 1px solid var(--outline-variant); }
+    .log-line .t { color: var(--on-surface-variant); opacity: 0.75; }
+    .log-line .l { display: inline-block; min-width: 46px; font-weight: 500; }
     .log-line.info .l { color: var(--primary); }
-    .log-line.warn .l { color: var(--warn); }
+    .log-line.warn .l { color: var(--secondary); }
     .log-line.error .l { color: var(--error); }
 
     .toast {
       position: fixed;
-      left: 50%;
+      inset-inline: 0;
       bottom: 24px;
-      transform: translateX(-50%);
-      z-index: 80;
-      max-width: min(560px, calc(100vw - 32px));
-      padding: 14px 18px;
-      border-radius: var(--radius-sm);
+      z-index: 60;
+      width: fit-content;
+      max-width: calc(100vw - 32px);
+      margin: 0 auto;
+      padding: 12px 16px;
+      border-radius: 12px;
       background: var(--inverse-surface);
       color: var(--inverse-on-surface);
-      font-size: 14px;
-      box-shadow: var(--shadow-3);
-      transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+      box-shadow: var(--shadow-2);
     }
-    .toast.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateX(-50%) translateY(8px);
-    }
+    .toast.hidden { display: none !important; }
     .toast.error { background: var(--error-container); color: var(--on-error-container); }
 
     .dialog-scrim {
       position: fixed;
       inset: 0;
-      z-index: 70;
+      z-index: 50;
       display: grid;
       place-items: center;
       padding: 16px;
-      background: rgba(0, 0, 0, 0.42);
-      backdrop-filter: blur(3px);
-      transition: opacity var(--duration) var(--ease);
+      background: color-mix(in srgb, var(--scrim) 60%, transparent);
     }
-    .dialog-scrim.hidden { opacity: 0; pointer-events: none; }
+    .dialog-scrim.hidden { display: none !important; }
     .dialog {
-      width: min(560px, 100%);
-      max-height: min(720px, calc(100dvh - 32px));
-      overflow: auto;
+      width: min(560px, calc(100vw - 32px));
+      min-width: 280px;
+      max-width: 560px;
+      max-height: calc(100dvh - 32px);
+      overflow-x: hidden;
+      overflow-y: auto;
       padding: 24px;
-      border-radius: var(--radius-xl);
+      border-radius: 28px;
       background: var(--surface-container-high);
       color: var(--on-surface);
       box-shadow: var(--shadow-3);
-      transform: translateY(0) scale(1);
-      transition: transform 220ms var(--ease), opacity 220ms var(--ease);
     }
-    .dialog-scrim.hidden .dialog { transform: translateY(12px) scale(0.96); opacity: 0; }
-    .dialog-head { display: flex; align-items: flex-start; gap: 14px; }
-    .dialog-icon {
-      width: 56px;
-      height: 56px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      border-radius: 18px;
-      background: var(--primary-container);
-      color: var(--on-primary-container);
-    }
-    .dialog-icon .icon { width: 28px; height: 28px; }
-    .dialog-title { flex: 1; min-width: 0; padding-top: 2px; }
-    .dialog-title h2 {
-      font-size: 22px;
-      font-weight: 600;
-      line-height: 1.3;
-      overflow-wrap: anywhere;
-      unicode-bidi: isolate;
-    }
-    .dialog-title p {
-      margin-top: 4px;
-      font-size: 13px;
-      color: var(--on-surface-variant);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      direction: ltr;
-      text-align: start;
-      overflow-wrap: anywhere;
-    }
-    .dialog-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
-    .dialog-status .muted { font-size: 13px; color: var(--on-surface-variant); }
-    .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .dialog-head { display: flex; align-items: flex-start; gap: 12px; }
+    .dialog-title { flex: 1; min-width: 0; }
+    .dialog-title h2 { overflow-wrap: anywhere; unicode-bidi: isolate; }
+    .dialog-title p { margin-top: 4px; color: var(--on-surface-variant); overflow-wrap: anywhere; }
+    .dialog-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+    .dialog-status .muted { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 500; }
+    .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .dialog-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
     .pref-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-top: 18px;
-      padding: 14px 16px;
-      border-radius: 18px;
-      background: var(--surface-container-low);
+      min-height: 56px;
+      min-width: 0;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--outline-variant);
+      border-radius: 0;
+      background: transparent;
     }
-    .pref-text { min-width: 0; }
-    .pref-text b { display: block; font-size: 14px; font-weight: 600; }
-    .pref-text small { display: block; margin-top: 2px; font-size: 12px; color: var(--on-surface-variant); line-height: 1.5; }
-    .pref-select { flex: none; }
+    .pref-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .pref-text b { display: block; font-size: 14px; line-height: 20px; font-weight: 500; }
+    .pref-text small { display: block; margin-top: 2px; color: var(--on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 400; }
+    .pref-select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
     .pref-select select {
-      height: 32px;
-      padding: 0 8px;
-      border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--outline-variant));
-      border-radius: 10px;
-      background: color-mix(in srgb, var(--primary) 9%, var(--surface-container-lowest));
+      max-width: 100%;
+      min-width: 0;
+      min-height: 48px;
+      padding: 0 16px;
+      border: 1px solid var(--outline);
+      border-radius: 4px;
+      background: var(--surface-container-lowest);
       color: var(--on-surface);
-      font-size: 12px;
-      font-weight: 600;
-      transition: border-color var(--duration) var(--ease), background var(--duration) var(--ease);
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
     }
-    .pref-select select:hover {
-      border-color: color-mix(in srgb, var(--primary) 55%, var(--outline));
-    }
-    .pref-select select:focus-visible {
-      outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
-      outline-offset: 2px;
-    }
-    .pref-select select:disabled { opacity: 0.5; }
+    .pref-select select:disabled { opacity: 0.38; cursor: not-allowed; }
     .settings-dialog {
-      max-height: min(720px, calc(100dvh - 32px));
+      max-height: calc(100dvh - 32px);
       overflow: hidden;
       display: flex;
       flex-direction: column;
     }
-    .settings-dialog .dialog-head {
-      flex: none;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--outline-variant);
-    }
+    .settings-dialog .dialog-head { flex: none; min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--outline-variant); }
     .settings-body {
       flex: 1 1 auto;
       min-height: 0;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
-      scrollbar-width: thin;
-      scrollbar-color: var(--outline) transparent;
-      scrollbar-gutter: stable;
-      padding: 2px;
+      padding: 4px;
     }
-    .settings-body::-webkit-scrollbar { width: 6px; }
-    .settings-body::-webkit-scrollbar-track { background: transparent; }
-    .settings-body::-webkit-scrollbar-thumb {
-      background: color-mix(in srgb, var(--on-surface-variant) 45%, transparent);
-      border-radius: 999px;
-    }
-    .settings-body::-webkit-scrollbar-thumb:hover {
-      background: color-mix(in srgb, var(--on-surface-variant) 70%, transparent);
-    }
-    .settings-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 10px;
-    }
-    .settings-dialog .pref-row + .settings-grid { margin-top: 10px; }
-    .settings-grid .pref-row { margin-top: 0; }
-    @media (max-width: 520px) {
-      .settings-grid { grid-template-columns: minmax(0, 1fr); }
-    }
+    .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; min-width: 0; max-width: 100%; }
+    .settings-grid > * { min-width: 0; }
     .settings-group {
-      margin: 20px 0 8px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+      margin: 20px 0 0;
       color: var(--on-surface-variant);
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 500;
     }
-    .settings-body .settings-group:first-of-type { margin-top: 4px; }
-    .settings-dialog .pref-row { margin-top: 10px; }
-    .settings-dialog .settings-grid .pref-row { margin-top: 0; }
+    .settings-body .settings-group:first-child { margin-top: 0; }
+    .settings-dialog .dialog-foot { flex: none; padding-top: 12px; border-top: 1px solid var(--outline-variant); }
     .switch { position: relative; width: 52px; height: 32px; flex: none; display: block; cursor: pointer; }
-    .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .switch::after { content: ""; position: absolute; inset: -8px; }
+    .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
     .switch-track {
       position: absolute;
       inset: 0;
-      border: 2px solid color-mix(in srgb, var(--primary) 35%, var(--outline));
+      width: 52px;
+      height: 32px;
+      border: 2px solid var(--outline);
       border-radius: 999px;
-      background: color-mix(in srgb, var(--primary) 8%, var(--surface-container-lowest));
+      background: var(--surface-container-highest);
       transition: background var(--duration) var(--ease), border-color var(--duration) var(--ease);
     }
     .switch-thumb {
@@ -795,7 +909,7 @@
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--primary) 55%, var(--outline));
+      background: var(--outline);
       transform: translateY(-50%);
       transition: inset-inline-start 220ms var(--ease), width 220ms var(--ease),
         height 220ms var(--ease), background var(--duration) var(--ease);
@@ -807,23 +921,11 @@
       height: 24px;
       background: var(--on-primary);
     }
-    .switch input:focus-visible + .switch-track {
-      outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent);
-      outline-offset: 2px;
-    }
-    .switch input:disabled + .switch-track { opacity: 0.45; cursor: not-allowed; }
+    .switch input:focus-visible + .switch-track { outline: 3px solid var(--primary); outline-offset: 2px; }
+    .switch input:disabled + .switch-track { opacity: 0.38; cursor: not-allowed; }
     .pair-fields { margin-top: 4px; }
     .pair-fields .hint { margin-top: 8px; }
-    .dialog-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
-
-    footer {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 clamp(16px, 4vw, 40px) 28px;
-      color: var(--on-surface-variant);
-      font-size: 11px;
-      opacity: 0.8;
-    }
+    .shutdown-text { margin-top: 12px; color: var(--on-surface-variant); }
 
     @keyframes row-in {
       from { opacity: 0; transform: translateY(6px); }
@@ -832,26 +934,19 @@
 
     @media (max-width: 900px) {
       .live-grid { grid-template-columns: 1fr; }
-      .status-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
-      .brand p { display: none; }
-      .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .card { border-radius: var(--radius-lg); }
-      .device { gap: 10px; padding: 12px; min-height: 68px; }
-      .device-icon { width: 44px; height: 44px; border-radius: 14px; }
-      .device-main b,
-      .device-main bdi { font-size: 15px; }
-      .device-meta .tag { font-size: 10px; padding: 3px 8px; }
+      .stats > div:nth-child(2) { border-inline-end: 0; }
+      .stats > div:nth-child(-n+2) { border-bottom: 1px solid var(--outline-variant); }
+      .settings-grid { grid-template-columns: minmax(0, 1fr); }
+      .device-meta .tag { font-size: 11px; padding: 2px 8px; }
       .auto-mark { display: none; }
       .state-chip { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; }
-      .devices-head { align-items: flex-start; }
       .manual-body { align-items: stretch; }
       .manual .field { min-width: 100%; }
       .manual .btn { width: 100%; }
-      .dialog { padding: 20px; border-radius: var(--radius-lg); }
-      .dialog-title h2 { font-size: 20px; }
+      .dialog { padding: 24px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -862,9 +957,9 @@
     }
   </style>
 </head>
-<body>
+<body class="type-body-large">
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-logo" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" style="fill:#0B1220"/><g transform="translate(27,27) scale(2.25)"><path d="m4.5,10.9286c-0,2.6778 1.431,5.1566 3.75,6.4955 0.8388,0.4843 1.7491,0.7882 2.6786,0.9222v1.5109H8.7857V22h6.4286v-2.1429h-2.1429v-1.5109c0.9294,-0.134 1.8398,-0.4379 2.6786,-0.9222 2.319,-1.3389 3.75,-3.8178 3.75,-6.4955h-2.1429c0,1.9156 -1.0196,3.6822 -2.6786,4.6401 -1.659,0.9578 -3.6981,0.9578 -5.3571,0C7.6624,14.6108 6.6429,12.8442 6.6429,10.9286Z" style="fill:#22D3EE"/><path d="m12,2c2.1764,0 3.9286,1.7521 3.9286,3.9286v5c0,2.1764 -1.7521,3.9286 -3.9286,3.9286 -2.1764,0 -3.9286,-1.7521 -3.9286,-3.9286V5.9286C8.0714,3.7521 9.8236,2 12,2Z" style="fill:#34D399"/></g><rect x="25.9" y="31.12" width="16.2" height="5.76" rx="2.88" style="fill:#22D3EE"/><rect x="31.12" y="25.9" width="5.76" height="16.2" rx="2.88" style="fill:#22D3EE"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" style="fill:#0B1220"/><g transform="matrix(2.25 0 0 2.25 27 27)"><path d="m4.5,10.9286c-0,2.6778 1.431,5.1566 3.75,6.4955 0.8388,0.4843 1.7491,0.7882 2.6786,0.9222v1.5109H8.7857V22h6.4286v-2.1429h-2.1429v-1.5109c0.9294,-0.134 1.8398,-0.4379 2.6786,-0.9222 2.319,-1.3389 3.75,-3.8178 3.75,-6.4955h-2.1429c0,1.9156 -1.0196,3.6822 -2.6786,4.6401 -1.659,0.9578 -3.6981,0.9578 -5.3571,0C7.6624,14.6108 6.6429,12.8442 6.6429,10.9286Z" style="fill:#22D3EE"/><path d="m12,2c2.1764,0 3.9286,1.7521 3.9286,3.9286v5c0,2.1764 -1.7521,3.9286 -3.9286,3.9286 -2.1764,0 -3.9286,-1.7521 -3.9286,-3.9286V5.9286C8.0714,3.7521 9.8236,2 12,2Z" style="fill:#34D399"/></g><rect x="25.9" y="31.12" width="16.2" height="5.76" rx="2.88" style="fill:#22D3EE"/><rect x="31.12" y="25.9" width="5.76" height="16.2" rx="2.88" style="fill:#22D3EE"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.31 6-6.72h-1.7z"/></symbol>
   <symbol id="i-smartphone" viewBox="0 0 24 24"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8 3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4 2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></symbol>
@@ -895,26 +990,42 @@
     <div class="brand-icon" aria-hidden="true">
       <svg class="icon"><use href="#i-logo"></use></svg>
     </div>
-    <div>
-      <h1 data-i18n="brand">Sawt+</h1>
-      <p data-i18n="tagline">Your phone, a microphone for your computer</p>
-    </div>
+    <h1 class="type-title-large" data-i18n="brand">Sawt+</h1>
   </div>
   <div class="app-actions">
-    <span id="connBadge" class="state-chip" data-state="idle" data-i18n="state_idle">idle</span>
-    <button id="settingsBtn" class="icon-btn" type="button" aria-label="settings">
+    <span id="connBadge" class="state-chip type-label-medium" data-state="idle" data-i18n="state_idle">idle</span>
+    <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
       <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
     </button>
-    <button id="shutdownBtn" class="icon-btn danger" type="button" aria-label="stop">
+    <button id="shutdownBtn" class="icon-btn danger" type="button" aria-label="Stop Sawt+">
       <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
     </button>
   </div>
 </header>
 
 <main class="shell">
-  <div id="banner" class="banner hidden">
-    <span id="bannerText"></span>
-    <button id="bannerClose" type="button" aria-label="close">×</button>
+  <div id="banner" class="banner hidden" role="alert">
+    <span id="bannerText" class="type-body-medium"></span>
+    <button id="bannerClose" class="icon-btn" type="button" aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
+  </div>
+
+  <div id="adbAlert" class="adb-alert hidden" role="alert">
+    <div class="adb-alert-body">
+      <strong id="adbAlertTitle" class="type-title-small" data-i18n="adbTitle">USB/ADB</strong>
+      <p id="adbAlertText" class="type-body-medium"></p>
+      <div id="adbCommandWrap" class="adb-command hidden">
+        <code id="adbCommand" dir="ltr"></code>
+        <button id="adbCopyBtn" class="btn text" type="button">
+          <span data-i18n="copy">Copy</span>
+        </button>
+      </div>
+      <a id="adbDocsLink" class="adb-docs hidden" target="_blank" rel="noopener" data-i18n="adbDocs">USB/ADB requirements</a>
+    </div>
+    <button id="adbAlertClose" class="icon-btn" type="button" aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+    </button>
   </div>
 
   <section class="card devices-card" aria-labelledby="devicesTitle">
@@ -923,12 +1034,9 @@
         <span class="section-icon" aria-hidden="true">
           <svg class="icon"><use href="#i-devices"></use></svg>
         </span>
-        <div>
-          <h2 id="devicesTitle" data-i18n="devices">Devices</h2>
-          <p class="card-sub" data-i18n="devicesSub">Active, available, and saved devices.</p>
-        </div>
+        <h2 id="devicesTitle" class="type-title-medium" data-i18n="devices">Devices</h2>
       </div>
-      <button id="discoverBtn" class="btn tonal small" type="button">
+      <button id="discoverBtn" class="btn tonal" type="button">
         <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
         <span data-i18n="discover">Scan network</span>
       </button>
@@ -940,8 +1048,8 @@
           <span class="group-icon" aria-hidden="true">
             <svg class="icon"><use href="#i-sensors"></use></svg>
           </span>
-          <h3 id="activeHeading" data-i18n="activeDevices">Active devices</h3>
-          <span id="activeCount" class="count">0</span>
+          <h3 id="activeHeading" class="type-title-small" data-i18n="activeDevices">Active devices</h3>
+          <span id="activeCount" class="count mono type-label-small">0</span>
         </div>
         <div id="activeList" class="device-list"></div>
       </section>
@@ -951,8 +1059,8 @@
           <span class="group-icon" aria-hidden="true">
             <svg class="icon"><use href="#i-wifi"></use></svg>
           </span>
-          <h3 id="availableHeading" data-i18n="availableDevices">Available devices</h3>
-          <span id="availableCount" class="count">0</span>
+          <h3 id="availableHeading" class="type-title-small" data-i18n="availableDevices">Available devices</h3>
+          <span id="availableCount" class="count mono type-label-small">0</span>
         </div>
         <div id="availableList" class="device-list"></div>
       </section>
@@ -962,8 +1070,8 @@
           <span class="group-icon" aria-hidden="true">
             <svg class="icon"><use href="#i-bookmark"></use></svg>
           </span>
-          <h3 id="savedHeading" data-i18n="savedDevices">Saved devices</h3>
-          <span id="savedCount" class="count">0</span>
+          <h3 id="savedHeading" class="type-title-small" data-i18n="savedDevices">Saved devices</h3>
+          <span id="savedCount" class="count mono type-label-small">0</span>
         </div>
         <div id="savedList" class="device-list"></div>
       </section>
@@ -973,10 +1081,11 @@
       <summary>
         <svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg>
         <span data-i18n="manualConnect">Manual connect</span>
+        <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
       </summary>
       <div class="manual-body">
         <div class="field">
-          <input id="targetInput" class="mono" type="text" autocapitalize="off" spellcheck="false" placeholder=" " />
+          <input id="targetInput" class="mono" type="text" dir="ltr" autocapitalize="off" spellcheck="false" placeholder=" " />
           <label for="targetInput" data-i18n="targetAddress">Device address (IP:PORT)</label>
         </div>
         <button id="manualConnectBtn" class="btn filled" type="button">
@@ -995,17 +1104,20 @@
           <span class="section-icon" aria-hidden="true">
             <svg class="icon"><use href="#i-volume"></use></svg>
           </span>
-          <div>
-            <h2 data-i18n="audio">Audio</h2>
-            <p class="card-sub" data-i18n="audioSub">Digital level applied on the computer.</p>
-          </div>
+          <h2 class="type-title-medium" data-i18n="audio">Audio</h2>
         </div>
       </div>
       <div class="level-head">
-        <span data-i18n="gain">Input level</span>
-        <output id="gainOut" for="gainRange">1.00x</output>
+        <span class="type-label-large" data-i18n="gain">Input level</span>
       </div>
-      <input id="gainRange" type="range" min="0" max="8" step="0.05" value="1" />
+      <div class="slider" id="gainSlider">
+        <output id="gainOut" class="slider-indicator" for="gainRange">1.00x</output>
+        <div class="slider-track" aria-hidden="true">
+          <div class="slider-active"></div>
+          <div class="slider-thumb"></div>
+        </div>
+        <input id="gainRange" class="m3-slider" type="range" min="0" max="8" step="0.05" value="1" />
+      </div>
       <div class="actions">
         <button id="muteBtn" class="btn outlined" type="button" data-i18n="mute">Mute</button>
       </div>
@@ -1017,10 +1129,7 @@
           <span class="section-icon" aria-hidden="true">
             <svg class="icon"><use href="#i-listen"></use></svg>
           </span>
-          <div>
-            <h2 data-i18n="monitor">Monitor</h2>
-            <p class="card-sub" data-i18n="monitorHint">Play the live audio here. Use headphones to avoid feedback.</p>
-          </div>
+          <h2 class="type-title-medium" data-i18n="monitor">Monitor</h2>
         </div>
       </div>
       <div class="actions">
@@ -1030,62 +1139,54 @@
     </article>
   </section>
 
-  <section class="card">
-    <div class="card-head">
-      <div class="card-heading">
-        <span class="section-icon" aria-hidden="true">
-          <svg class="icon"><use href="#i-status"></use></svg>
-        </span>
-        <h2 data-i18n="statusTitle">Status</h2>
-      </div>
+  <details id="diagnostics" class="card diagnostics">
+    <summary class="diagnostics-summary">
+      <span class="section-icon" aria-hidden="true">
+        <svg class="icon"><use href="#i-status"></use></svg>
+      </span>
+      <span class="diagnostics-title type-title-medium" data-i18n="diagnostics">Diagnostics</span>
+      <span id="diagSummary" class="diagnostics-meta type-body-small" dir="auto">—</span>
+      <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
+    </summary>
+    <div class="diagnostics-body">
+      <section class="diag-section" aria-labelledby="statusTitle">
+        <h2 id="statusTitle" class="type-title-small" data-i18n="statusTitle">Status</h2>
+        <div class="status-grid">
+          <div class="kv">
+            <div><span data-i18n="device">Device</span><strong id="deviceText" dir="auto">—</strong></div>
+            <div><span data-i18n="address">Address</span><strong id="addressText" class="mono">—</strong></div>
+            <div><span data-i18n="transport">Transport</span><strong id="transportText">—</strong></div>
+            <div><span data-i18n="audioFormat">Audio</span><strong id="formatText" dir="ltr">—</strong></div>
+            <div><span data-i18n="uptime">Uptime</span><strong id="uptimeText" class="mono" dir="ltr">—</strong></div>
+          </div>
+          <div class="stats">
+            <div><b id="clientsText" class="mono" dir="ltr">0</b><span data-i18n="clients">clients</span></div>
+            <div><b id="framesText" class="mono" dir="ltr">0</b><span data-i18n="frames">frames</span></div>
+            <div><b id="droppedText" class="mono" dir="ltr">0</b><span data-i18n="dropped">dropped</span></div>
+            <div><b id="rttText" class="mono" dir="ltr">0</b><span data-i18n="rtt">rtt ms</span></div>
+          </div>
+        </div>
+      </section>
+      <section class="diag-section log-section" aria-labelledby="logsTitle">
+        <div class="diag-head">
+          <h2 id="logsTitle" class="type-title-small" data-i18n="logs">Log</h2>
+          <button id="clearLogs" class="btn text" type="button" data-i18n="clear">Clear</button>
+        </div>
+        <pre id="logList" class="logs" dir="ltr"></pre>
+      </section>
     </div>
-    <div class="status-grid">
-      <div class="kv">
-        <div><span data-i18n="device">Device</span><strong id="deviceText" dir="auto">—</strong></div>
-        <div><span data-i18n="address">Address</span><strong id="addressText" class="mono">—</strong></div>
-        <div><span data-i18n="transport">Transport</span><strong id="transportText">—</strong></div>
-        <div><span data-i18n="audioFormat">Audio</span><strong id="formatText">—</strong></div>
-        <div><span data-i18n="uptime">Uptime</span><strong id="uptimeText">—</strong></div>
-      </div>
-      <div class="stats">
-        <div><b id="clientsText">0</b><span data-i18n="clients">clients</span></div>
-        <div><b id="framesText">0</b><span data-i18n="frames">frames</span></div>
-        <div><b id="droppedText">0</b><span data-i18n="dropped">dropped</span></div>
-        <div><b id="rttText">0</b><span data-i18n="rtt">rtt ms</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="card">
-    <div class="card-head">
-      <div class="card-heading">
-        <span class="section-icon" aria-hidden="true">
-          <svg class="icon"><use href="#i-log"></use></svg>
-        </span>
-        <h2 data-i18n="logs">Log</h2>
-      </div>
-      <button id="clearLogs" class="btn text small" type="button" data-i18n="clear">Clear</button>
-    </div>
-    <pre id="logList" class="logs"></pre>
-  </section>
+  </details>
 </main>
 
-<footer data-i18n="footer">Sawt+ · local control panel · ws://127.0.0.1</footer>
-<div id="toast" class="toast hidden" role="status"></div>
+<div id="toast" class="toast hidden type-body-medium" role="status"></div>
 
 <div id="deviceDialog" class="dialog-scrim hidden" aria-hidden="true">
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
     <header class="dialog-head">
-      <span id="dialogIcon" class="dialog-icon" aria-hidden="true">
-        <svg class="icon"><use href="#i-devices"></use></svg>
-      </span>
       <div class="dialog-title">
-        <h2 id="dialogTitle" dir="auto">—</h2>
-        <p id="dialogAddress" class="mono">—</p>
+        <h2 id="dialogTitle" class="type-title-large" dir="auto">—</h2>
+        <p id="dialogAddress" class="mono type-body-small">—</p>
       </div>
-      <button id="dialogClose" class="icon-btn" type="button" aria-label="close">
-        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
-      </button>
     </header>
 
     <div class="dialog-status">
@@ -1114,7 +1215,7 @@
 
     <div id="pairFields" class="pair-fields" hidden>
       <div class="field">
-        <input id="dialogPairCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder=" " />
+        <input id="dialogPairCode" class="mono" type="text" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder=" " />
         <label for="dialogPairCode" data-i18n="pairCode">6-digit code</label>
       </div>
       <p class="hint" data-i18n="pairCodeHint">Enter the 6-digit code shown in the Android app.</p>
@@ -1129,19 +1230,13 @@
 <div id="settingsDialog" class="dialog-scrim hidden" aria-hidden="true">
   <div class="dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <header class="dialog-head">
-      <span class="dialog-icon" aria-hidden="true">
-        <svg class="icon"><use href="#i-settings"></use></svg>
-      </span>
       <div class="dialog-title">
-        <h2 id="settingsTitle" data-i18n="settings">Settings</h2>
+        <h2 id="settingsTitle" class="type-title-large" data-i18n="settings">Settings</h2>
       </div>
-      <button id="settingsDialogClose" class="icon-btn" type="button" aria-label="close">
-        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
-      </button>
     </header>
 
     <div class="settings-body">
-      <h3 class="settings-group" data-i18n="appearanceGroup">Appearance &amp; language</h3>
+      <h3 class="settings-group type-title-small" data-i18n="appearanceGroup">Appearance &amp; language</h3>
       <div class="settings-grid">
         <div class="pref-row">
           <div class="pref-text">
@@ -1167,7 +1262,7 @@
         </div>
       </div>
 
-      <h3 class="settings-group" data-i18n="computerGroup">Computer</h3>
+      <h3 class="settings-group type-title-small" data-i18n="computerGroup">Computer</h3>
       <div class="pref-row">
         <div class="pref-text">
           <b data-i18n="autostart">Start with the computer</b>
@@ -1179,7 +1274,7 @@
         </label>
       </div>
 
-      <h3 class="settings-group" data-i18n="connectionGroup">Auto-connection</h3>
+      <h3 class="settings-group type-title-small" data-i18n="connectionGroup">Auto-connection</h3>
       <div id="autoConnectRow" class="pref-row">
         <div class="pref-text">
           <b data-i18n="autoConnect">Auto-connect</b>
@@ -1216,24 +1311,21 @@
         </div>
       </div>
     </div>
+    <div class="dialog-foot">
+      <button id="settingsClose" class="btn text" type="button" data-i18n="close">Close</button>
+    </div>
   </div>
 </div>
 
 <div id="shutdownDialog" class="dialog-scrim hidden" aria-hidden="true">
   <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="shutdownDialogTitle" aria-describedby="shutdownDialogText">
     <header class="dialog-head">
-      <span class="dialog-icon" aria-hidden="true">
-        <svg class="icon"><use href="#i-power"></use></svg>
-      </span>
       <div class="dialog-title">
-        <h2 id="shutdownDialogTitle" data-i18n="shutdownTitle">Stop Sawt+ on this computer?</h2>
+        <h2 id="shutdownDialogTitle" class="type-title-large" data-i18n="shutdownTitle">Stop Sawt+ on this computer?</h2>
       </div>
-      <button id="shutdownDialogClose" class="icon-btn" type="button" aria-label="close">
-        <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
-      </button>
     </header>
-    <p id="shutdownDialogText" class="shutdown-text" data-i18n="shutdownText">The computer daemon will stop and this page will disconnect. Recording on the phone keeps running until you stop it in the app or from its notification.</p>
-    <div class="dialog-actions">
+    <p id="shutdownDialogText" class="shutdown-text type-body-medium" data-i18n="shutdownText">The computer daemon will stop and this page will disconnect. Recording on the phone keeps running until you stop it in the app or from its notification.</p>
+    <div class="dialog-foot">
       <button id="shutdownCancel" class="btn text" type="button" data-i18n="shutdownCancel">Cancel</button>
       <button id="shutdownConfirm" class="btn danger" type="button">
         <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
@@ -1248,8 +1340,6 @@ const I18N = {
   ar: {
     brand: "صوت+",
     pageTitle: "صوت+ — هاتفك لاقط صوت لحاسوبك",
-    footer: "صوت+ · لوحة تحكم محلية · ws://127.0.0.1",
-    tagline: "هاتفك لاقط صوت لحاسوبك",
     statusTitle: "الحالة",
     device: "الجهاز",
     address: "العنوان",
@@ -1261,7 +1351,6 @@ const I18N = {
     dropped: "مفقود",
     rtt: "استجابة ms",
     connection: "الاتصال",
-    connectionSub: "اختر جهازاً قريباً ثم اقترن مرة واحدة.",
     target: "الهدف",
     targetAddress: "عنوان الجهاز أو اسمه (IP:PORT)",
     connect: "اتصال",
@@ -1272,16 +1361,13 @@ const I18N = {
     pairConnect: "اقترن واتصل",
     pairHint: "الرمز يظهر في تطبيق الأندرويد. اختر جهازاً من القائمة لملء العنوان، ويُحفظ الاقتران بعد المرة الأولى.",
     audio: "الصوت",
-    audioSub: "مستوى رقمي يُطبَّق على الحاسوب.",
     gain: "مستوى الصوت",
     mute: "كتم",
     unmute: "إلغاء الكتم",
     monitor: "الاستماع",
-    monitorHint: "شغّل الصوت مباشرة هنا. استخدم سماعات لتجنب الصدى.",
     listen: "استماع",
     stopListening: "إيقاف الاستماع",
     devices: "الأجهزة",
-    devicesSub: "الأجهزة النشطة والمتوفرة والمحفوظة.",
     discover: "بحث في الشبكة",
     searching: "جارٍ البحث…",
     activeDevices: "الأجهزة النشطة",
@@ -1327,12 +1413,13 @@ const I18N = {
     autostartFailed: "تعذّر تحديث التشغيل مع الحاسوب",
     connectionGroup: "الاتصال التلقائي",
     manualConnect: "اتصال يدوي",
-    manualHint: "استخدمه إذا لم يظهر الجهاز في القائمة؛ يمكنك كتابة الاسم الظاهر فيها.",
+    manualHint: "استخدمه إذا لم يظهر الجهاز في القائمة.",
     nearby: "قريب",
     connectAction: "اتصال",
     noDevices: "لا توجد أجهزة بعد. شغّل التطبيق على الجوال واضغط «بحث في الشبكة».",
     logs: "السجل",
     clear: "مسح",
+    diagnostics: "التشخيص",
     state_idle: "خامل",
     state_discovering: "يبحث",
     state_pairing: "بانتظار الاقتران",
@@ -1357,8 +1444,8 @@ const I18N = {
     muted: "تم الكتم",
     unmuted: "تم إلغاء الكتم",
     gainSet: "تم ضبط مستوى الصوت",
-    daemonOffline: "انقطع الاتصال بالخادم. أعد تشغيله بالأمر: sawt daemon",
-    authRequired: "الواجهة تحتاج مفتاح الوصول. افتحها بالأمر: sawt web",
+    daemonOffline: "انقطع الاتصال بالخادم. أعد تشغيله بالأمر: \u2066sawt daemon\u2069",
+    authRequired: "الواجهة تحتاج مفتاح الوصول. افتحها بالأمر: \u2066sawt web\u2069",
     monitorOn: "الاستماع مفعّل",
     monitorOff: "الاستماع متوقف",
     monitorUnsupported: "المتصفح لا يدعم تشغيل الصوت",
@@ -1368,6 +1455,12 @@ const I18N = {
     deviceNotFound: "لا يوجد جهاز بهذا الاسم. اختره من القائمة أو أدخل IP:PORT.",
     needCode: "أدخل رمز الاقتران",
     copy: "نسخ",
+    copied: "تم النسخ",
+    copyFailed: "تعذّر النسخ؛ انسخ الأمر يدويًا",
+    adbTitle: "USB/ADB",
+    adbMissing: "أداة ADB غير متوفرة على هذا الحاسوب.",
+    adbUnauthorized: "الهاتف غير مصرّح له عبر USB. افتح شاشة الهاتف واقبل تصحيح USB.",
+    adbDocs: "متطلبات USB/ADB",
     close: "إغلاق",
     shutdown: "إيقاف «صوت+» على هذا الحاسوب",
     shutdownTitle: "إيقاف «صوت+» على هذا الحاسوب؟",
@@ -1376,15 +1469,13 @@ const I18N = {
     shutdownCancel: "إلغاء",
     shutdownDone: "أُغلق الخادم، يمكنك إغلاق التبويب.",
     shutdownFailed: "تعذّر إيقاف الخادم",
-    cableMissing: "لم أجد VB-CABLE على هذا الحاسوب. ثبّته من www.vb-cable.com ثم أعد تشغيل الحاسوب، أو شغّل sawt doctor للفحص.",
+    cableMissing: "لم أجد VB-CABLE على هذا الحاسوب. ثبّته من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، أو شغّل \u2066sawt doctor\u2069 للفحص.",
     lightMode: "الوضع الفاتح",
     darkMode: "الوضع الداكن"
   },
   en: {
     brand: "Sawt+",
     pageTitle: "Sawt+ — Your phone, a microphone for your computer",
-    footer: "Sawt+ · local control panel · ws://127.0.0.1",
-    tagline: "Your phone, a microphone for your computer",
     statusTitle: "Status",
     device: "Device",
     address: "Address",
@@ -1396,7 +1487,6 @@ const I18N = {
     dropped: "dropped",
     rtt: "rtt ms",
     connection: "Connection",
-    connectionSub: "Pick a nearby device, then pair once.",
     target: "Target",
     targetAddress: "Device address or name (IP:PORT)",
     connect: "Connect",
@@ -1409,16 +1499,13 @@ const I18N = {
     pairNow: "Pair",
     pairCodeHint: "Enter the 6-digit code shown in the Android app.",
     audio: "Audio",
-    audioSub: "Digital level applied on the computer.",
     gain: "Input level",
     mute: "Mute",
     unmute: "Unmute",
     monitor: "Monitor",
-    monitorHint: "Play the live audio here. Use headphones to avoid feedback.",
     listen: "Listen",
     stopListening: "Stop listening",
     devices: "Devices",
-    devicesSub: "Active, available, and saved devices.",
     discover: "Scan network",
     searching: "Searching…",
     activeDevices: "Active devices",
@@ -1462,12 +1549,13 @@ const I18N = {
     autostartFailed: "Could not update autostart",
     connectionGroup: "Auto-connection",
     manualConnect: "Manual connect",
-    manualHint: "Use this if the device does not appear in the list; you can type the name shown there.",
+    manualHint: "Use this if the device does not appear in the list.",
     nearby: "nearby",
     connectAction: "Connect",
     noDevices: "No devices yet. Start the phone app and tap “Scan network”.",
     logs: "Log",
     clear: "Clear",
+    diagnostics: "Diagnostics",
     state_idle: "idle",
     state_discovering: "discovering",
     state_pairing: "pairing required",
@@ -1492,8 +1580,8 @@ const I18N = {
     muted: "Muted",
     unmuted: "Unmuted",
     gainSet: "Input level updated",
-    daemonOffline: "Lost contact with the daemon. Restart it with: sawt daemon",
-    authRequired: "This page needs the local access token. Open it with: sawt web",
+    daemonOffline: "Lost contact with this daemon. Restart it with: \u2066sawt daemon\u2069",
+    authRequired: "This page needs the local access token. Open it with: \u2066sawt web\u2069",
     monitorOn: "Monitor on",
     monitorOff: "Monitor off",
     monitorUnsupported: "This browser cannot play audio",
@@ -1503,6 +1591,12 @@ const I18N = {
     deviceNotFound: "No device with that name. Pick it from the list or enter IP:PORT.",
     needCode: "Enter the pairing code",
     copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Could not copy; copy the command manually",
+    adbTitle: "USB/ADB",
+    adbMissing: "ADB is not available on this computer.",
+    adbUnauthorized: "The phone is not authorized over USB. Unlock it and accept USB debugging.",
+    adbDocs: "USB/ADB requirements",
     close: "Close",
     shutdown: "Stop “Sawt+” on this computer",
     shutdownTitle: "Stop “Sawt+” on this computer?",
@@ -1511,7 +1605,7 @@ const I18N = {
     shutdownCancel: "Cancel",
     shutdownDone: "The daemon is closed. You can close this tab.",
     shutdownFailed: "Could not stop the daemon",
-    cableMissing: "VB-CABLE was not found on this computer. Install it from www.vb-cable.com and reboot, or run sawt doctor.",
+    cableMissing: "VB-CABLE was not found on this computer. Install it from \u2066www.vb-cable.com\u2069 and reboot, or run \u2066sawt doctor\u2069.",
     lightMode: "Light mode",
     darkMode: "Dark mode"
   }
@@ -1551,7 +1645,12 @@ const ui = {
   activityKey: "",
   pollTimer: null,
   events: null,
-  shuttingDown: false
+  shuttingDown: false,
+  discoverError: "",
+  adbAttempted: false,
+  adbAlertDismissed: false,
+  adbAlertKey: "",
+  adbCommand: ""
 };
 /** Guards the await between the click and the WebSocket being stored. */
 let monitorStarting = false;
@@ -1567,6 +1666,12 @@ function applyLanguage() {
   const shutdownBtn = $("shutdownBtn");
   shutdownBtn.setAttribute("aria-label", t("shutdown"));
   shutdownBtn.title = t("shutdown");
+  const bannerClose = $("bannerClose");
+  if (bannerClose) bannerClose.setAttribute("aria-label", t("close"));
+  const adbAlertClose = $("adbAlertClose");
+  if (adbAlertClose) adbAlertClose.setAttribute("aria-label", t("close"));
+  const gainRange = $("gainRange");
+  if (gainRange) gainRange.setAttribute("aria-label", t("gain"));
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);
   });
@@ -1577,12 +1682,13 @@ function applyLanguage() {
   renderSettings();
   renderLogs();
   renderMonitor();
+  renderAdbAlert();
 }
 
 function toast(message, kind) {
   const el = $("toast");
   el.textContent = message;
-  el.className = "toast" + (kind === "error" ? " error" : "");
+  el.className = "toast type-body-medium" + (kind === "error" ? " error" : "");
   clearTimeout(ui.toastTimer);
   ui.toastTimer = setTimeout(() => el.classList.add("hidden"), 3600);
 }
@@ -1595,6 +1701,27 @@ function showBanner(message) {
   }
   $("bannerText").textContent = message;
   el.classList.remove("hidden");
+}
+
+function formatCount(value) {
+  const n = Number(value || 0);
+  if (!Number.isFinite(n)) return "0";
+  const base = String(Math.trunc(Math.abs(n)));
+  const grouped = base.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return n < 0 ? "-" + grouped : grouped;
+}
+
+function formatLogTime(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
+}
+
+function isAdbErrorText(text) {
+  const s = String(text || "");
+  return /adb\s*(not found|missing|unavailable|not installed)/i.test(s) ||
+    /(not found|missing|unavailable).*adb/i.test(s) ||
+    /adb.*unauthorized/i.test(s) ||
+    /unauthorized.*adb/i.test(s);
 }
 
 async function api(path, method = "GET", body) {
@@ -1756,16 +1883,14 @@ function setNodeText(node, text) {
 }
 
 /**
- * Renders one device group by reusing its rows. The old version rebuilt the
- * whole list on every poll (every 2 s, plus each state/uptime tick), which
- * restarted the row-in animation and made the page look like it was
- * flickering. Rows are keyed by kind + id/address now: an unchanged row is
- * never touched, and only a genuinely new row animates in.
+ * Renders one device group by reusing its rows. Rebuilding every poll caused
+ * the row-in animation to restart and made the page flicker. Rows are keyed by
+ * kind + id/address: unchanged rows are untouched, new rows animate in.
  */
 function renderGroup(key, devices, emptyText, total) {
   const list = $(key + "List");
   const count = $(key + "Count");
-  if (count) count.textContent = total == null ? devices.length : total;
+  if (count) count.textContent = formatCount(total == null ? devices.length : total);
 
   if (!devices.length) {
     const text = emptyText === undefined ? t(key + "Empty") : emptyText;
@@ -1848,8 +1973,6 @@ function deviceRow(dev) {
 function updateDeviceRow(row, dev) {
   row._dev = dev;
   const state = dev.kind === "active" ? (dev.state || (ui.status && ui.status.state) || "") : "";
-  // The kind never changes for a keyed row, so the class list stays as built;
-  // rewriting className here would also cancel an in-flight entry animation.
   if (state) row.dataset.state = state;
   else delete row.dataset.state;
 
@@ -1871,9 +1994,6 @@ function updateDeviceRow(row, dev) {
     tag.className = "tag adb";
     setNodeText(tag, t("transport_adb"));
   } else if (dev.kind === "active") {
-    // The header chip already says "streaming"; repeating the state here was
-    // the duplicate pill. The row names the transport instead, while its
-    // colour still follows the real state (green, amber, red).
     tag.className = "tag";
     setNodeText(tag, t("transport_wifi"));
   } else if (dev.kind === "saved") {
@@ -1882,6 +2002,156 @@ function updateDeviceRow(row, dev) {
   } else {
     tag.className = "tag available";
     setNodeText(tag, t("notPaired"));
+  }
+}
+
+function updateGainSlider() {
+  const input = $("gainRange");
+  if (!input) return;
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 8);
+  const value = Number(input.value || 0);
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  const slider = $("gainSlider");
+  if (slider) slider.style.setProperty("--pct", String(Math.max(0, Math.min(100, pct))));
+  const out = $("gainOut");
+  if (out) out.textContent = value.toFixed(2) + "x";
+}
+
+function setSliderDragged(dragged) {
+  const slider = $("gainSlider");
+  if (!slider) return;
+  if (dragged) slider.dataset.dragged = "true";
+  else delete slider.dataset.dragged;
+}
+
+function adbInfo() {
+  const st = ui.status || {};
+  const adb = (st.adb && typeof st.adb === "object") ? st.adb : {};
+  const texts = [st.error, adb.error, adb.state, adb.status, ui.discoverError]
+    .filter((v) => v != null && v !== "")
+    .map(String);
+  const joined = texts.join(" ").toLowerCase();
+  const missing = !!(st.adb_missing ||
+    adb.missing === true ||
+    adb.available === false ||
+    /(adb\s*(not found|missing|unavailable|not installed))/.test(joined) ||
+    /(adb\s*(missing|unavailable))/.test(joined) ||
+    adb.state === "missing");
+  const unauthorized = !!(st.adb_unauthorized ||
+    adb.unauthorized === true ||
+    adb.authorized === false ||
+    /unauthorized/.test(joined) ||
+    adb.state === "unauthorized");
+  if (!missing && !unauthorized) return null;
+
+  const commandValue = (v) => {
+    if (typeof v === "string") return v.trim();
+    if (Array.isArray(v)) {
+      return v.map((item) => {
+        if (typeof item === "string") return item.trim();
+        if (item && typeof item === "object") {
+          return String(item.command || item.install_command || item.cmd || "").trim();
+        }
+        return "";
+      }).filter(Boolean).join("\n");
+    }
+    if (v && typeof v === "object") {
+      return String(v.command || v.install_command || v.cmd || "").trim();
+    }
+    return "";
+  };
+  const command = commandValue(adb.install_command) ||
+    commandValue(st.adb_install_command) ||
+    commandValue(adb.command) ||
+    commandValue(adb.install_commands) ||
+    commandValue(st.adb_install_commands) ||
+    commandValue(adb.alternatives);
+  const docsRaw = String(adb.docs_url || adb.url || st.adb_docs_url || st.adb_url || "");
+  const docs = (/^https?:\/\//i.test(docsRaw) || docsRaw.startsWith("/")) ? docsRaw : "";
+  const kind = unauthorized && !missing ? "unauthorized" : (missing ? "missing" : "unauthorized");
+  const key = kind + "|" + command + "|" + docs;
+  return { kind, unauthorized: kind === "unauthorized", command, docs, key };
+}
+
+function adbContext() {
+  const cfgTransport = ui.config && ui.config.Daemon && String(ui.config.Daemon.AutoTransport || "").toLowerCase();
+  if (cfgTransport === "usb") return true;
+  if (ui.adbAttempted) return true;
+  if (ui.dialog && ui.dialog.transport === "adb") return true;
+  const statusTransport = ui.status && String(ui.status.transport || "").toLowerCase();
+  if (statusTransport === "adb" && ui.status && ui.status.error) return true;
+  return false;
+}
+
+function renderAdbAlert() {
+  const elAlert = $("adbAlert");
+  if (!elAlert) return;
+  const info = adbContext() ? adbInfo() : null;
+  if (!info) {
+    elAlert.classList.add("hidden");
+    ui.adbAlertKey = "";
+    return;
+  }
+  if (info.key !== ui.adbAlertKey) {
+    ui.adbAlertKey = info.key;
+    ui.adbAlertDismissed = false;
+  }
+  if (ui.adbAlertDismissed) {
+    elAlert.classList.add("hidden");
+    return;
+  }
+  elAlert.dataset.kind = info.kind;
+  $("adbAlertTitle").textContent = t("adbTitle");
+  $("adbAlertText").textContent = info.unauthorized ? t("adbUnauthorized") : t("adbMissing");
+  const cmdWrap = $("adbCommandWrap");
+  const cmdEl = $("adbCommand");
+  if (info.command) {
+    ui.adbCommand = info.command;
+    cmdEl.textContent = info.command;
+    cmdWrap.classList.remove("hidden");
+  } else {
+    ui.adbCommand = "";
+    cmdEl.textContent = "";
+    cmdWrap.classList.add("hidden");
+  }
+  const docs = $("adbDocsLink");
+  if (info.docs) {
+    docs.href = info.docs;
+    docs.classList.remove("hidden");
+  } else {
+    docs.removeAttribute("href");
+    docs.classList.add("hidden");
+  }
+  elAlert.classList.remove("hidden");
+}
+
+async function copyText(text) {
+  if (!text) return;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      toast(t("copied"));
+      return;
+    }
+    throw new Error("clipboard unavailable");
+  } catch (_) {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.append(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      if (ok) {
+        toast(t("copied"));
+        return;
+      }
+    } catch (_) {}
+    toast(t("copyFailed"), "error");
   }
 }
 
@@ -1896,20 +2166,23 @@ function renderStatus(st) {
   $("transportText").textContent = transportLabel(st.transport);
   const channels = st.channels === 1 ? t("mono") : (st.channels || 0) + " ch";
   $("formatText").textContent = st.rate
-    ? (st.rate / 1000) + " kHz · " + channels + " · " + st.frame_ms + " ms"
+    ? "\u2066" + (st.rate / 1000) + " kHz\u2069 · " + channels + " · \u2066" + st.frame_ms + " ms\u2069"
     : t("none");
   $("uptimeText").textContent = formatUptime(st.since);
   ui.lastUptime = Date.now();
 
-  $("clientsText").textContent = st.clients || 0;
-  $("framesText").textContent = Number(st.frames || 0).toLocaleString(lang);
-  $("droppedText").textContent = Number(st.dropped || 0).toLocaleString(lang);
-  $("rttText").textContent = st.rtt_ms || 0;
+  $("clientsText").textContent = formatCount(st.clients || 0);
+  $("framesText").textContent = formatCount(st.frames || 0);
+  $("droppedText").textContent = formatCount(st.dropped || 0);
+  $("rttText").textContent = formatCount(st.rtt_ms || 0);
+
+  const summaryParts = [stateLabel(st.state), st.device || t("none"), transportLabel(st.transport)];
+  $("diagSummary").textContent = summaryParts.join(" · ");
 
   if (document.activeElement !== $("gainRange")) {
     $("gainRange").value = st.gain != null ? st.gain : 1;
   }
-  $("gainOut").textContent = Number($("gainRange").value).toFixed(2) + "x";
+  updateGainSlider();
   $("muteBtn").textContent = st.mute ? t("unmute") : t("mute");
   $("muteBtn").classList.toggle("filled", !!st.mute);
   $("muteBtn").classList.toggle("outlined", !st.mute);
@@ -1925,10 +2198,13 @@ function renderStatus(st) {
     const err = String(st.error);
     const cableMissing = err.includes("VB-CABLE not found") ||
       err.includes("no audio playback devices found");
-    showBanner(cableMissing ? t("cableMissing") : err);
+    if (isAdbErrorText(err) || (adbContext() && /unauthorized/i.test(err))) showBanner("");
+    else showBanner(cableMissing ? t("cableMissing") : err);
+  } else if (!badge.classList.contains("offline")) {
+    showBanner("");
   }
-  else if (!badge.classList.contains("offline")) showBanner("");
 
+  renderAdbAlert();
   updateUptime();
 }
 
@@ -1952,15 +2228,13 @@ function renderDevices() {
   const groups = groupDevices();
   renderGroup("active", groups.active);
   renderGroup("available", groups.available);
-  // A saved device that is currently streaming moves to Active, so the saved
-  // list can be empty while saved pairings exist. The counter still shows the
-  // number of saved pairings, and the hint says where the row went.
   const savedEmpty = groups.saved.length
     ? null
     : (ui.saved.length ? t("savedActiveHint") : t("savedEmpty"));
   renderGroup("saved", groups.saved, savedEmpty, ui.saved.length);
 
   if (ui.dialog) renderDialog();
+  renderAdbAlert();
 }
 
 function resolveDialogDevice() {
@@ -1978,12 +2252,14 @@ function openDeviceDialog(dev) {
     transport: dev.transport || "wifi",
     snapshot: dev
   };
+  if (ui.dialog.transport === "adb") ui.adbAttempted = true;
   $("dialogPairCode").value = "";
   renderDialog();
   $("deviceDialog").classList.remove("hidden");
   $("deviceDialog").setAttribute("aria-hidden", "false");
   document.body.classList.add("dialog-open");
-  requestAnimationFrame(() => $("dialogClose").focus());
+  renderAdbAlert();
+  requestAnimationFrame(() => $("dialogDismiss").focus());
 }
 
 function closeDeviceDialog() {
@@ -2006,13 +2282,13 @@ function openSettingsDialog() {
   renderSettings();
   loadAutostart();
   if (!ui.config) loadConfig();
-  requestAnimationFrame(() => $("settingsDialogClose").focus());
+  requestAnimationFrame(() => $("settingsClose").focus());
 }
 
 function closeSettingsDialog() {
   $("settingsDialog").classList.add("hidden");
   $("settingsDialog").setAttribute("aria-hidden", "true");
-  document.body.classList.remove("dialog-open");
+  if (!ui.dialog) document.body.classList.remove("dialog-open");
   if (ui.settingsLastFocus && ui.settingsLastFocus.focus) ui.settingsLastFocus.focus();
   ui.settingsLastFocus = null;
 }
@@ -2036,8 +2312,7 @@ function closeShutdownDialog() {
 
 /**
  * Stops the daemon on this computer only. The phone service is untouched: it
- * keeps recording and waiting until the user stops it in the app. The local
- * page intentionally goes quiet instead of reporting the daemon as offline.
+ * keeps recording and waiting until the user stops it in the app.
  */
 async function confirmShutdown() {
   if (ui.shuttingDown) return;
@@ -2087,11 +2362,6 @@ function renderDialog() {
   }
   $("dialogTitle").textContent = dev.name || dev.address || t("none");
   $("dialogAddress").textContent = dev.address || t("none");
-
-  const iconName = dev.transport === "adb"
-    ? "usb"
-    : dev.kind === "active" ? "sensors" : dev.kind === "saved" ? "bookmark" : "wifi";
-  $("dialogIcon").replaceChildren(icon(iconName, "icon"));
 
   const state = $("dialogState");
   const stateName = dev.kind === "active"
@@ -2149,6 +2419,7 @@ function renderSettings() {
   } else {
     at.disabled = true;
   }
+  renderAdbAlert();
 }
 
 function renderLogs() {
@@ -2161,7 +2432,7 @@ function renderLogs() {
     const time = document.createElement("span");
     time.className = "t";
     const date = entry.time ? new Date(entry.time) : new Date();
-    time.textContent = date.toLocaleTimeString(lang === "ar" ? "ar-EG" : "en-GB", { hour12: false }) + " ";
+    time.textContent = formatLogTime(date) + " ";
     const level = document.createElement("span");
     level.className = "l";
     level.textContent = String(entry.level || "info").toUpperCase();
@@ -2217,9 +2488,11 @@ async function connectTo(target) {
     toast(t("needTarget"), "error");
     return false;
   }
+  if (/^adb\b/i.test(value)) ui.adbAttempted = true;
   try {
     await api("/api/connect", "POST", { target: value });
     toast(t("connecting"));
+    renderAdbAlert();
     return true;
   } catch (err) {
     toast(err.message, "error");
@@ -2231,7 +2504,6 @@ async function disconnectDevice() {
   try {
     await api("/api/disconnect", "POST", {});
     toast(t("disconnected"));
-    // Fire and forget: close the dialog at once and let the list settle.
     refreshAfterDisconnect();
     return true;
   } catch (err) {
@@ -2240,13 +2512,9 @@ async function disconnectDevice() {
   }
 }
 
-// A disconnected device stayed hidden from "Available devices" until the user
-// pressed "Search network": the list only reflects the last discovery, and the
-// active device is filtered out of it. Refresh the status and the saved list,
 /**
  * Populates "Available devices" without the button state or toast. Used when
- * the page opens and after a disconnect. It runs while streaming too; the
- * daemon's Discover keeps the state untouched in that case.
+ * the page opens and after a disconnect.
  */
 async function quietDiscover(timeout = "2s") {
   if (ui.shuttingDown) return;
@@ -2256,15 +2524,12 @@ async function quietDiscover(timeout = "2s") {
       ui.discovered = data.devices;
       renderDevices();
     }
+    ui.discoverError = data && data.error ? String(data.error) : "";
+    renderAdbAlert();
   } catch (_) {}
 }
 
-// After a disconnect, wait for the active window to clear, reload the saved
-// pairings, then rediscover quietly so the device returns on its own.
 async function refreshAfterDisconnect() {
-  // A device counts as active until its last frame is 3 s old. Poll the flag
-  // away (the daemon clears it on disconnect) before regrouping, otherwise
-  // the row is re-rendered as "active" and nothing seems to happen.
   for (let i = 0; i < 8; i++) {
     let st;
     try { st = await api("/api/status"); } catch (_) { break; }
@@ -2330,6 +2595,7 @@ async function setAutoTransport(next) {
     toast(t("autoTransportSet"));
     renderDevices();
     renderSettings();
+    renderAdbAlert();
   } catch (err) {
     renderSettings();
     toast(t("autoTransportFailed") + ": " + err.message, "error");
@@ -2383,6 +2649,7 @@ async function loadAutostart() {
 async function dialogConnect() {
   const dev = resolveDialogDevice();
   if (!dev) return;
+  if (dev.transport === "adb") ui.adbAttempted = true;
   if (await connectTo(dev.address)) closeDeviceDialog();
 }
 
@@ -2448,13 +2715,9 @@ async function manualConnect() {
     toast(t("needTarget"), "error");
     return;
   }
-  // A device name keeps its human spelling ("Sawt+", "RMX3710"). Sending it to
-  // the daemon turns it into a DNS lookup that always fails; resolve it
-  // against the devices we have seen and connect to the address behind it.
+  if (/^adb\b/i.test(raw)) ui.adbAttempted = true;
   let known = findKnownDevice(raw);
   if (!known && !looksLikeAddress(raw)) {
-    // A device paired from the CLI after the page loaded would be missing from
-    // ui.saved. Refresh once before calling the name unknown.
     await loadSaved();
     known = findKnownDevice(raw);
   }
@@ -2497,14 +2760,18 @@ async function doDiscover() {
   try {
     const data = await api("/api/devices?timeout=3s");
     ui.discovered = data.devices || [];
+    ui.discoverError = data.error ? String(data.error) : "";
+    if (ui.discoverError && isAdbErrorText(ui.discoverError)) ui.adbAttempted = true;
     renderDevices();
     if (data.error) toast(data.error, "error");
     else toast(ui.discovered.length + " " + t("found"));
   } catch (err) {
+    ui.adbAttempted = true;
     toast(t("discoverFailed") + ": " + err.message, "error");
   } finally {
     button.disabled = false;
     label.textContent = t("discover");
+    renderAdbAlert();
   }
 }
 
@@ -2513,9 +2780,6 @@ async function toggleMonitor() {
     stopMonitor();
     return;
   }
-  // Two quick clicks used to pass this check while resume() was pending and
-  // leave two contexts/WebSockets alive (doubled audio). The flag closes that
-  // window.
   if (monitorStarting) return;
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) {
@@ -2524,9 +2788,6 @@ async function toggleMonitor() {
   }
   monitorStarting = true;
   let ctx = null;
-  // The old code awaited resume() without catching it: a blocked AudioContext
-  // left the button unchanged and said nothing. Only report "on" after the
-  // context actually started, and show the failure explicitly.
   try {
     ctx = new Ctx({ sampleRate: 48000 });
     await ctx.resume();
@@ -2622,8 +2883,6 @@ function connectEvents() {
     stopPolling();
   };
   source.onerror = () => {
-    // An intentional shutdown closes the stream: stay quiet instead of
-    // showing "daemon offline" and polling a server that is gone.
     if (ui.shuttingDown) return;
     $("connBadge").classList.add("offline");
     showBanner(t("daemonOffline"));
@@ -2642,6 +2901,11 @@ function connectEvents() {
 }
 
 $("bannerClose").addEventListener("click", () => showBanner(""));
+$("adbAlertClose").addEventListener("click", () => {
+  ui.adbAlertDismissed = true;
+  renderAdbAlert();
+});
+$("adbCopyBtn").addEventListener("click", () => copyText(ui.adbCommand));
 $("muteBtn").addEventListener("click", doMute);
 $("discoverBtn").addEventListener("click", doDiscover);
 $("monitorBtn").addEventListener("click", toggleMonitor);
@@ -2656,14 +2920,19 @@ $("clearLogs").addEventListener("click", () => {
   ui.logs = [];
   renderLogs();
 });
-$("gainRange").addEventListener("input", () => {
-  $("gainOut").textContent = Number($("gainRange").value).toFixed(2) + "x";
-});
+$("gainRange").addEventListener("input", updateGainSlider);
 $("gainRange").addEventListener("change", () => {
+  updateGainSlider();
   doGain(Number($("gainRange").value));
 });
+$("gainRange").addEventListener("pointerdown", (event) => {
+  if (event.button !== undefined && event.button !== 0) return;
+  setSliderDragged(true);
+});
+$("gainRange").addEventListener("lostpointercapture", () => setSliderDragged(false));
+window.addEventListener("pointerup", () => setSliderDragged(false));
+window.addEventListener("pointercancel", () => setSliderDragged(false));
 
-$("dialogClose").addEventListener("click", closeDeviceDialog);
 $("dialogDismiss").addEventListener("click", closeDeviceDialog);
 $("deviceDialog").addEventListener("click", (event) => {
   if (event.target === $("deviceDialog")) closeDeviceDialog();
@@ -2673,7 +2942,7 @@ $("dialogDisconnectBtn").addEventListener("click", dialogDisconnect);
 $("dialogPairBtn").addEventListener("click", dialogPair);
 $("dialogUnpairBtn").addEventListener("click", dialogUnpair);
 $("settingsBtn").addEventListener("click", openSettingsDialog);
-$("settingsDialogClose").addEventListener("click", closeSettingsDialog);
+$("settingsClose").addEventListener("click", closeSettingsDialog);
 $("settingsDialog").addEventListener("click", (event) => {
   if (event.target === $("settingsDialog")) closeSettingsDialog();
 });
@@ -2708,7 +2977,6 @@ $("dialogPairCode").addEventListener("keydown", (event) => {
 
 $("shutdownBtn").addEventListener("click", openShutdownDialog);
 $("shutdownCancel").addEventListener("click", closeShutdownDialog);
-$("shutdownDialogClose").addEventListener("click", closeShutdownDialog);
 $("shutdownConfirm").addEventListener("click", confirmShutdown);
 $("shutdownDialog").addEventListener("click", (event) => {
   if (event.target === $("shutdownDialog") && !ui.shuttingDown) closeShutdownDialog();
@@ -2743,12 +3011,11 @@ window.addEventListener("focus", refreshDiscovered);
 
 applyLanguage();
 renderMonitor();
+updateGainSlider();
 connectEvents();
 loadSaved();
 loadLogs();
 loadConfig();
-// Show nearby Wi-Fi devices and the USB/ADB cable without waiting for the
-// user to press “Scan network”.
 quietDiscover();
 api("/api/status").then(renderStatus).catch((err) => {
   if (ui.shuttingDown) return;

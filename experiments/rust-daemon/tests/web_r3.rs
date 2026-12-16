@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 105922);
+    assert_eq!(INDEX_HTML.len(), 115049);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "b8a8350412822b59d890f14b839c8f312b6c4f4c691949ee6304a89f864e9df8"
+        "94fcd00ff85292ad59cac7667c379be2e3e11c6c8f767d9073c55d4db59ca9af"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -322,6 +322,317 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
 }
 
 #[test]
+fn material3_web_contract_is_strict_and_complete() {
+    let html = std::str::from_utf8(INDEX_HTML).unwrap();
+
+    fn rule<'a>(html: &'a str, selector: &str) -> &'a str {
+        let needle = format!("\n    {selector} {{");
+        let start = html
+            .find(&needle)
+            .unwrap_or_else(|| panic!("missing CSS rule {selector}"))
+            + needle.len();
+        let end = html[start..].find('}').expect("rule end") + start;
+        &html[start..end]
+    }
+
+    // 1. Complete semantic roles in both themes; no invented success/warning.
+    let dark = rule(html, ":root");
+    let light = rule(html, ":root[data-theme=\"light\"]");
+    for role in [
+        "primary",
+        "on-primary",
+        "primary-container",
+        "on-primary-container",
+        "secondary",
+        "on-secondary",
+        "secondary-container",
+        "on-secondary-container",
+        "tertiary",
+        "on-tertiary",
+        "tertiary-container",
+        "on-tertiary-container",
+        "error",
+        "on-error",
+        "error-container",
+        "on-error-container",
+        "surface",
+        "surface-dim",
+        "surface-bright",
+        "surface-container-lowest",
+        "surface-container-low",
+        "surface-container",
+        "surface-container-high",
+        "surface-container-highest",
+        "on-surface",
+        "on-surface-variant",
+        "outline",
+        "outline-variant",
+        "inverse-surface",
+        "inverse-on-surface",
+        "inverse-primary",
+        "scrim",
+        "shadow",
+    ] {
+        let decl = format!("--{role}:");
+        assert!(dark.contains(&decl), "dark theme missing {decl}");
+        assert!(light.contains(&decl), "light theme missing {decl}");
+    }
+    assert!(!html.contains("--ok"));
+    assert!(!html.contains("--warn"));
+    assert!(html.contains("#34d399"));
+    // State-to-role mapping and visibly distinct tertiary containers.
+    assert!(html
+        .contains(".state-chip[data-state=\"streaming\"] { background: var(--primary-container);"));
+    assert!(html.contains(
+        ".state-chip[data-state=\"connecting\"],\n    .state-chip[data-state=\"discovering\"] { background: var(--secondary-container);"
+    ));
+    assert!(html
+        .contains(".state-chip[data-state=\"pairing\"] { background: var(--tertiary-container);"));
+    assert!(
+        html.contains(".state-chip[data-state=\"error\"] { background: var(--error-container);")
+    );
+
+    // 2. Exact M3 type scale declared and used.
+    for (name, size, line, weight) in [
+        ("title-large", "22px", "28px", "400"),
+        ("title-medium", "16px", "24px", "500"),
+        ("title-small", "14px", "20px", "500"),
+        ("body-large", "16px", "24px", "400"),
+        ("body-medium", "14px", "20px", "400"),
+        ("body-small", "12px", "16px", "400"),
+        ("label-large", "14px", "20px", "500"),
+        ("label-medium", "12px", "16px", "500"),
+        ("label-small", "11px", "16px", "500"),
+    ] {
+        assert!(dark.contains(&format!("--type-{name}-size: {size};")));
+        assert!(dark.contains(&format!("--type-{name}-line: {line};")));
+        assert!(dark.contains(&format!("--type-{name}-weight: {weight};")));
+        let block = rule(html, &format!(".type-{name}"));
+        assert!(
+            block.contains(&format!("font-size: {size};")),
+            "{name} size"
+        );
+        assert!(
+            block.contains(&format!("line-height: {line};")),
+            "{name} line"
+        );
+        assert!(
+            block.contains(&format!("font-weight: {weight};")),
+            "{name} weight"
+        );
+        assert!(
+            html.matches(&format!("type-{name}")).count() >= 2,
+            "{name} used"
+        );
+    }
+
+    // 3. Shape, hierarchy, flat lists and dialogs.
+    let card = rule(html, ".card");
+    assert!(card.contains("border-radius: 12px;"));
+    assert!(card.contains("padding: 16px;"));
+    assert!(card.contains("background: var(--surface-container-low);"));
+    assert!(!card.contains("28px"));
+    let dialog = rule(html, ".dialog");
+    assert!(dialog.contains("border-radius: 28px;"));
+    assert!(dialog.contains("padding: 24px;"));
+    assert!(dialog.contains("background: var(--surface-container-high);"));
+    assert!(dialog.contains("box-shadow: var(--shadow-3);"));
+    assert!(dialog.contains("min-width: 280px;"));
+    assert!(dialog.contains("max-width: 560px;"));
+    let btn = rule(html, ".btn");
+    assert!(btn.contains("border-radius: 999px;"));
+    let device = rule(html, ".device");
+    assert!(device.contains("border-bottom: 1px solid var(--outline-variant);"));
+    assert!(!device.contains("border-radius: 4px"));
+    let pref = rule(html, ".pref-row");
+    assert!(pref.contains("border-bottom: 1px solid var(--outline-variant);"));
+    assert!(pref.contains("background: transparent;"));
+    let appbar = rule(html, ".app-bar");
+    assert!(appbar.contains("background: var(--surface);"));
+    assert!(!appbar.contains("transparent"));
+    assert!(!appbar.contains("color-mix"));
+    assert!(!html.contains("backdrop-filter"));
+    assert!(!html.contains("blur("));
+
+    // 4. Buttons, touch targets, state layers, focus, disabled, no scale.
+    assert!(btn.contains("min-height: 40px;"));
+    assert!(btn.contains("padding: 0 16px;"));
+    assert!(rule(html, ".btn::after").contains("inset: -4px;"));
+    let icon_btn = rule(html, ".icon-btn");
+    assert!(icon_btn.contains("width: 48px;"));
+    assert!(icon_btn.contains("height: 48px;"));
+    assert!(device.contains("min-height: 56px;"));
+    assert!(pref.contains("min-height: 56px;"));
+    let summary = rule(html, "details.manual summary, .diagnostics-summary");
+    assert!(summary.contains("min-height: 48px;"));
+    assert!(dark.contains("--state-hover: 0.08;"));
+    assert!(dark.contains("--state-focus: 0.10;"));
+    assert!(dark.contains("--state-pressed: 0.10;"));
+    assert!(dark.contains("--state-dragged: 0.16;"));
+    assert!(html.contains("opacity: var(--state-hover)"));
+    assert!(html.contains("opacity: var(--state-focus)"));
+    assert!(html.contains("opacity: var(--state-pressed)"));
+    assert!(html.contains("opacity: var(--state-dragged)"));
+    assert!(html.contains("data-dragged=\"true\""));
+    assert!(html.contains("outline: 3px solid var(--primary)"));
+    assert!(html.contains("opacity: 0.38") && html.contains("cursor: not-allowed"));
+    assert!(!html.contains("scale("));
+
+    // 5. Slider, switch, outlined field, shadows, dialog actions.
+    assert!(rule(html, ".slider-track").contains("background: var(--outline-variant);"));
+    assert!(rule(html, ".slider-active").contains("background: var(--primary);"));
+    assert!(rule(html, ".slider-thumb").contains("width: 20px;"));
+    let ind = rule(html, ".slider-indicator");
+    assert!(ind.contains("top: -34px;"));
+    assert!(!ind.contains("inset-inline-start"));
+    assert!(
+        rule(html, "html[dir=\"ltr\"] .slider-indicator").contains("left: calc(var(--pct) * 1%);")
+    );
+    assert!(rule(html, "html[dir=\"ltr\"] .slider-indicator").contains("translateX(-50%)"));
+    assert!(
+        rule(html, "html[dir=\"rtl\"] .slider-indicator").contains("right: calc(var(--pct) * 1%);")
+    );
+    assert!(rule(html, "html[dir=\"rtl\"] .slider-indicator").contains("translateX(50%)"));
+    assert!(rule(html, "html[dir=\"ltr\"] .slider-thumb").contains("left: calc(var(--pct) * 1%);"));
+    assert!(rule(html, "html[dir=\"rtl\"] .slider-thumb").contains("right: calc(var(--pct) * 1%);"));
+    assert!(rule(html, ".m3-slider").contains("direction: inherit;"));
+    assert!(html.contains("--pct: 12.5;"));
+    assert!(html.contains("function updateGainSlider()"));
+    assert!(html.contains("setProperty(\"--pct\""));
+    assert!(html.contains("addEventListener(\"input\", updateGainSlider)"));
+    assert!(html.contains("id=\"gainSlider\""));
+    assert!(html.contains("id=\"gainRange\""));
+    assert!(html.contains("id=\"gainOut\""));
+    assert!(rule(html, ".slider-thumb::after").contains("opacity: 0;"));
+    assert!(rule(html, ".slider:hover .slider-thumb::after").contains("var(--state-hover)"));
+    assert!(rule(
+        html,
+        ".slider:has(.m3-slider:focus-visible) .slider-thumb::after"
+    )
+    .contains("var(--state-focus)"));
+    assert!(rule(html, ".slider:active .slider-thumb::after").contains("var(--state-pressed)"));
+    assert!(
+        rule(html, ".slider[data-dragged=\"true\"] .slider-thumb::after")
+            .contains("var(--state-dragged)")
+    );
+    assert!(html.contains("function setSliderDragged(dragged)"));
+    assert!(html.contains("slider.dataset.dragged = \"true\";"));
+    assert!(html.contains("delete slider.dataset.dragged;"));
+    assert!(html.contains("addEventListener(\"pointerdown\""));
+    assert!(html.contains("addEventListener(\"lostpointercapture\""));
+    assert!(html.contains("window.addEventListener(\"pointerup\""));
+    assert!(html.contains("window.addEventListener(\"pointercancel\""));
+    let sw = rule(html, ".switch");
+    assert!(sw.contains("width: 52px;") && sw.contains("height: 32px;"));
+    let swt = rule(html, ".switch-track");
+    assert!(swt.contains("width: 52px;") && swt.contains("height: 32px;"));
+    assert!(swt.contains("border: 2px solid var(--outline);"));
+    let swth = rule(html, ".switch-thumb");
+    assert!(swth.contains("width: 16px;") && swth.contains("height: 16px;"));
+    let sw_checked = rule(html, ".switch input:checked + .switch-track .switch-thumb");
+    assert!(sw_checked.contains("width: 24px;") && sw_checked.contains("height: 24px;"));
+    let field = rule(html, ".field input");
+    assert!(field.contains("height: 56px;"));
+    assert!(field.contains("padding: 16px;"));
+    assert!(html.contains(".field input:focus + label"));
+    assert!(html.contains(".field input:not(:placeholder-shown) + label"));
+    assert!(html.contains("id=\"targetInput\""));
+    assert!(html.contains("id=\"dialogPairCode\""));
+    for i in 0..=5 {
+        let decl = format!("--shadow-{i}:");
+        assert!(dark.contains(&decl), "dark missing {decl}");
+        assert!(light.contains(&decl), "light missing {decl}");
+    }
+    let dialog = rule(html, ".dialog");
+    assert!(dialog.contains("box-shadow: var(--shadow-3);"));
+    assert!(dialog.contains("overflow-x: hidden;"));
+    assert!(rule(html, ".dialog-scrim").contains("var(--scrim)"));
+    assert!(rule(html, "body").contains("overflow-x: hidden;"));
+    assert!(rule(html, ".settings-body").contains("overflow-x: hidden;"));
+    assert!(rule(html, ".settings-body").contains("overflow-y: auto;"));
+    assert!(rule(html, ".diagnostics-body").contains("overflow-x: hidden;"));
+    assert!(rule(html, ".logs").contains("overflow-x: hidden;"));
+    assert!(rule(html, ".logs").contains("overflow-y: auto;"));
+    assert!(rule(html, ".settings-grid").contains("max-width: 100%;"));
+    assert!(rule(html, ".pref-row").contains("min-width: 0;"));
+    assert!(rule(html, ".pref-select").contains("min-width: 0;"));
+    assert!(!html.contains("dialog-icon"));
+    assert!(!html.contains("dialogIcon"));
+    assert!(!html.contains("dialogClose"));
+    assert!(!html.contains("settingsDialogClose"));
+    assert!(!html.contains("shutdownDialogClose"));
+    for id in [
+        "id=\"dialogDismiss\"",
+        "id=\"settingsClose\"",
+        "id=\"shutdownCancel\"",
+        "id=\"shutdownConfirm\"",
+    ] {
+        assert!(html.contains(id), "missing footer action {id}");
+    }
+
+    // 6. No AI extras; collapsed diagnostics; ADB prerequisite alert.
+    assert!(!html.contains("<footer"));
+    assert!(!html.contains("tagline"));
+    assert!(!html.contains("card-sub"));
+    assert!(!html.contains("devicesSub"));
+    assert!(!html.contains("audioSub"));
+    assert!(!html.contains("monitorHint"));
+    let diag_pos = html
+        .find("<details id=\"diagnostics\"")
+        .expect("diagnostics");
+    let diag_tag_end = html[diag_pos..].find('>').unwrap() + diag_pos;
+    assert!(!html[diag_pos..diag_tag_end].contains(" open"));
+    let status_pos = html.find("id=\"statusTitle\"").expect("status title");
+    let logs_pos = html.find("id=\"logList\"").expect("log list");
+    assert!(diag_pos < status_pos && status_pos < logs_pos);
+    for needle in [
+        "id=\"adbAlert\"",
+        "id=\"adbCommand\"",
+        "id=\"adbCopyBtn\"",
+        "navigator.clipboard",
+        "adb_missing",
+        "adb_unauthorized",
+        "install_command",
+        "install_commands",
+        "alternatives",
+        "docs_url",
+        "adb_docs_url",
+        "AutoTransport",
+        "function adbContext",
+    ] {
+        assert!(html.contains(needle), "ADB alert contract missing {needle}");
+    }
+    assert!(!html.to_lowercase().contains("sudo"));
+
+    // 7. i18n, bidi, ASCII digits, accessibility and title/brand contract.
+    assert!(!html.chars().any(|c| {
+        ('\u{0660}'..='\u{0669}').contains(&c) || ('\u{06F0}'..='\u{06F9}').contains(&c)
+    }));
+    assert!(!html.contains("ميكروفون"));
+    assert!(html.contains("<title>صوت+ — هاتفك لاقط صوت لحاسوبك</title>"));
+    assert!(html.contains("brand: \"صوت+\""));
+    assert!(html.contains("document.documentElement.dir = lang === \"ar\" ? \"rtl\" : \"ltr\""));
+    assert!(html.contains("direction: ltr;"));
+    assert!(html.contains("unicode-bidi: isolate;"));
+    for cmd in ["sawt web", "sawt daemon", "sawt doctor"] {
+        assert!(
+            html.contains(&format!(r"\u2066{cmd}\u2069")),
+            "command not isolated: {cmd}"
+        );
+    }
+    assert!(!html.contains("toLocaleString(lang)"));
+    assert!(!html.contains("ar-EG"));
+    assert!(!html.contains("toLocaleTimeString"));
+    assert!(html.contains("function formatLogTime"));
+    assert_eq!(html.matches("aria-modal=\"true\"").count(), 3);
+    assert!(html.contains("role=\"alertdialog\""));
+    assert!(html.contains("event.key !== \"Escape\""));
+    assert!(html.contains("event.target === $(\"deviceDialog\")"));
+    assert!(html.contains("event.target === $(\"settingsDialog\")"));
+    assert!(html.contains("event.target === $(\"shutdownDialog\")"));
+}
+
+#[test]
 fn static_serving_matches_go_headers_types_head_and_spa() {
     let _g = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let env = EnvGuard::new("web-static");
@@ -332,7 +643,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("105922"));
+        assert_eq!(r.header("content-length"), Some("115049"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -351,7 +662,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("105922"));
+    assert_eq!(r.header("content-length"), Some("115049"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 

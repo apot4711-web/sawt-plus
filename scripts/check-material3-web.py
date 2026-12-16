@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""Offline static checker for the embedded Material Design 3 web UI.
+
+Scans internal/web/dist/index.html and prints a checklist line-by-line
+(item / expected / found / CSS line). Exits nonzero on any violation.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+INDEX = ROOT / "internal/web/dist/index.html"
+
+REQUIRED_ROLES = [
+    "primary", "on-primary", "primary-container", "on-primary-container",
+    "secondary", "on-secondary", "secondary-container", "on-secondary-container",
+    "tertiary", "on-tertiary", "tertiary-container", "on-tertiary-container",
+    "error", "on-error", "error-container", "on-error-container",
+    "surface", "surface-dim", "surface-bright",
+    "surface-container-lowest", "surface-container-low", "surface-container",
+    "surface-container-high", "surface-container-highest",
+    "on-surface", "on-surface-variant", "outline", "outline-variant",
+    "inverse-surface", "inverse-on-surface", "inverse-primary", "scrim", "shadow",
+]
+
+TYPE_SCALE = {
+    "title-large": ("22px", "28px", "400"),
+    "title-medium": ("16px", "24px", "500"),
+    "title-small": ("14px", "20px", "500"),
+    "body-large": ("16px", "24px", "400"),
+    "body-medium": ("14px", "20px", "400"),
+    "body-small": ("12px", "16px", "400"),
+    "label-large": ("14px", "20px", "500"),
+    "label-medium": ("12px", "16px", "500"),
+    "label-small": ("11px", "16px", "500"),
+}
+
+failures = 0
+checks = 0
+
+
+def line_of(text: str, needle: str, start: int = 0) -> int:
+    pos = text.find(needle, start)
+    if pos < 0:
+        return 0
+    return text.count("\n", 0, pos) + 1
+
+
+def check(item: str, expected: str, found: str, ok: bool, line: int = 0) -> bool:
+    global failures, checks
+    checks += 1
+    status = "PASS" if ok else "FAIL"
+    if not ok:
+        failures += 1
+    line_s = str(line) if line else "-"
+    print(f"{status} | {item} | expected={expected} | found={found} | css_line={line_s}")
+    return ok
+
+
+def block(css: str, selector: str) -> str:
+    pat = re.compile(r"(?:^|\n)\s*" + re.escape(selector) + r"\s*\{([^}]*)\}")
+    m = pat.search(css)
+    return m.group(1) if m else ""
+
+
+def has_decl(block_text: str, prop: str, value_rx: str) -> bool:
+    return re.search(rf"(?:^|[;\s]){re.escape(prop)}\s*:\s*[^;]*{value_rx}", block_text, re.S) is not None
+
+
+def px_value(block_text: str, prop: str) -> list[float]:
+    vals = []
+    for m in re.finditer(rf"(?:^|[;\s]){re.escape(prop)}\s*:\s*([^;]+)", block_text):
+        for n in re.findall(r"([0-9]+(?:\.[0-9]+)?)px", m.group(1)):
+            vals.append(float(n))
+    return vals
+
+
+def main() -> int:
+    if not INDEX.exists():
+        print(f"FAIL | index exists | expected={INDEX} | found=missing | css_line=-")
+        return 1
+    html = INDEX.read_text(encoding="utf-8")
+    style_m = re.search(r"<style>(.*?)</style>", html, re.S)
+    if not style_m:
+        print("FAIL | style block | expected=inline <style> | found=missing | css_line=-")
+        return 1
+    css = style_m.group(1)
+    css_offset = html.count("\n", 0, style_m.start(1))
+    body = html[style_m.end():]
+
+    def css_line(needle: str) -> int:
+        p = css.find(needle)
+        if p < 0:
+            return line_of(html, needle)
+        return css_offset + css.count("\n", 0, p) + 1
+
+    # 1. Complete semantic color roles in both themes, no --ok/--warn.
+    dark_m = re.search(r":root\s*\{([^}]*)\}", css)
+    light_m = re.search(r':root\[data-theme="light"\]\s*\{([^}]*)\}', css)
+    dark = dark_m.group(1) if dark_m else ""
+    light = light_m.group(1) if light_m else ""
+    dark_missing = [r for r in REQUIRED_ROLES if f"--{r}:" not in dark]
+    check("color roles dark", f"{len(REQUIRED_ROLES)} roles", f"missing={dark_missing}", not dark_missing, css_line(":root {"))
+    light_missing = [r for r in REQUIRED_ROLES if f"--{r}:" not in light]
+    check("color roles light", f"{len(REQUIRED_ROLES)} roles", f"missing={light_missing}", not light_missing, css_line(':root[data-theme="light"]'))
+    bad_roles = re.findall(r"--(?:ok|warn)(?:-container)?\b", html)
+    check("no invented --ok/--warn", "0 occurrences", f"found={bad_roles}", not bad_roles, css_line("--ok") or css_line("--warn"))
+    # Tertiary must be distinct from primary/secondary in both themes.
+    def val(b: str, role: str) -> str:
+        m = re.search(rf"--{re.escape(role)}\s*:\s*([^;]+);", b)
+        return m.group(1).strip().lower() if m else ""
+    distinct = (
+        val(dark, "tertiary") not in (val(dark, "primary"), val(dark, "secondary"))
+        and val(light, "tertiary") not in (val(light, "primary"), val(light, "secondary"))
+        and val(dark, "tertiary-container") not in (val(dark, "primary-container"), val(dark, "secondary-container"))
+        and val(light, "tertiary-container") not in (val(light, "primary-container"), val(light, "secondary-container"))
+    )
+    check("tertiary distinct role/containers", "different from primary/secondary", f"dark={val(dark,'tertiary')} light={val(light,'tertiary')}", distinct, css_line("--tertiary:"))
+
+    # 2. M3 type scale exact (declared tokens + classes + used in page).
+    for name, (size, lh, weight) in TYPE_SCALE.items():
+        tokens_ok = all([
+            f"--type-{name}-size: {size}" in dark,
+            f"--type-{name}-line: {lh}" in dark,
+            f"--type-{name}-weight: {weight}" in dark,
+        ])
+        b = block(css, f".type-{name}")
+        cls_ok = (
+            has_decl(b, "font-size", re.escape(size))
+            and has_decl(b, "line-height", re.escape(lh))
+            and has_decl(b, "font-weight", re.escape(weight))
+        )
+        used = f"type-{name}" in body
+        check(
+            f"type {name}",
+            f"{size}/{lh} w{weight} declared+used",
+            f"tokens={tokens_ok} class={cls_ok} used={used}",
+            tokens_ok and cls_ok and used,
+            css_line(f".type-{name}"),
+        )
+
+    # 3. Shape / surfaces / flat lists.
+    card = block(css, ".card")
+    card_ok = (
+        has_decl(card, "border-radius", r"12px")
+        and has_decl(card, "padding", r"\b16px\b")
+        and has_decl(card, "background", r"var\(--surface-container-low\)")
+        and "28px" not in card
+    )
+    check("card shape", "radius 12px padding 16px surface-container-low", f"block={'yes' if card else 'no'}", card_ok, css_line(".card {"))
+    dialog = block(css, ".dialog")
+    d_radius = px_value(dialog, "border-radius")
+    d_padding = px_value(dialog, "padding")
+    widths = [float(x) for x in re.findall(r"([0-9]+(?:\.[0-9]+)?)px", dialog)]
+    dialog_ok = (
+        28.0 in d_radius
+        and 24.0 in d_padding
+        and has_decl(dialog, "background", r"var\(--surface-container-high\)")
+        and has_decl(dialog, "box-shadow", r"var\(--shadow-3\)")
+        and "min-width: 280px" in dialog
+        and "max-width: 560px" in dialog
+        and "560px" in dialog
+        and all(280 <= w <= 560 for w in [x for x in widths if x in (280, 560)] or [280, 560])
+    )
+    check("dialog shape", "radius 28px padding 24px width 280..560 surface-container-high shadow-3", f"radius={d_radius} padding={d_padding}", dialog_ok, css_line(".dialog {"))
+    btn_block = block(css, ".btn")
+    pill_ok = any(v >= 20 for v in px_value(btn_block, "border-radius"))
+    check("buttons pill shape", "border-radius >=20px/999px", f"radius={px_value(btn_block, 'border-radius')}", pill_ok, css_line(".btn {"))
+    device = block(css, ".device")
+    pref = block(css, ".pref-row")
+    dg = block(css, ".device-group")
+    flat_ok = (
+        has_decl(device, "border-bottom", r"1px solid var\(--outline-variant\)")
+        and "border-radius" not in device.replace("border-radius: 0;", "").replace("border-radius: 0", "")
+        and has_decl(pref, "border-bottom", r"1px solid var\(--outline-variant\)")
+        and "border-radius" not in pref.replace("border-radius: 0;", "").replace("border-radius: 0", "")
+        and "border-radius" not in dg
+        and "background" not in dg
+    )
+    check("flat lists/settings rows", "1px outline-variant separators, no nested card boxes", f"device={'yes' if device else 'no'} pref={'yes' if pref else 'no'}", flat_ok, css_line(".pref-row {"))
+    appbar = block(css, ".app-bar")
+    appbar_ok = has_decl(appbar, "background", r"var\(--surface\)") and "transparent" not in appbar and "color-mix" not in appbar and "backdrop" not in appbar
+    check("top bar solid surface", "background var(--surface), no glass", f"block={'yes' if appbar else 'no'}", appbar_ok, css_line(".app-bar {"))
+    check("no backdrop-filter/blur", "0 occurrences", f"count={len(re.findall(r'backdrop-filter|blur\(', html))}", not re.search(r"backdrop-filter|blur\(", html), css_line("backdrop-filter") or css_line("blur("))
+
+    # 4. Buttons, touch targets, state layers, focus, disabled, no scale.
+    b_height = px_value(btn_block, "min-height")
+    btn_ok = (
+        bool(b_height) and min(b_height) >= 40
+        and has_decl(btn_block, "padding", r"0\s+16px")
+        and has_decl(btn_block, "border-radius", r"999px")
+    )
+    check("button metrics", "min-height>=40px, padding 0 16px", f"min-height={b_height} padding16={has_decl(btn_block, 'padding', r'0 16px')}", btn_ok, css_line(".btn {"))
+    touch_after = block(css, ".btn::after")
+    touch_ok = "inset: -4px" in touch_after or ("inset" in touch_after and "-4px" in touch_after)
+    check("button touch target", "effective >=48px (40 + 4px pseudo inset)", f"after={'yes' if touch_after else 'no'}", touch_ok, css_line(".btn::after {"))
+    icon_btn = block(css, ".icon-btn")
+    icon_ok = 48 in px_value(icon_btn, "width") and 48 in px_value(icon_btn, "height")
+    check("icon button touch target", "48x48", f"width={px_value(icon_btn, 'width')} height={px_value(icon_btn, 'height')}", icon_ok, css_line(".icon-btn {"))
+    row_ok = (
+        bool(px_value(device, "min-height")) and min(px_value(device, "min-height")) >= 48
+        and bool(px_value(pref, "min-height")) and min(px_value(pref, "min-height")) >= 48
+        and bool(px_value(block(css, ".m3-slider"), "height")) and min(px_value(block(css, ".m3-slider"), "height")) >= 48
+    )
+    check("rows/touch targets", "device/pref rows >=48px, slider input height 48px", f"device={px_value(device, 'min-height')} pref={px_value(pref, 'min-height')}", row_ok, css_line(".device {"))
+    # Summary min-height 48px is in the shared summary rule.
+    sum_rule = ""
+    for m in re.finditer(r"([^{}]+)\{([^}]*)\}", css):
+        if "details.manual summary" in m.group(1) and ".diagnostics-summary" in m.group(1):
+            sum_rule = m.group(2)
+            break
+    sum_ok = bool(px_value(sum_rule, "min-height")) and min(px_value(sum_rule, "min-height")) >= 48
+    check("summary touch target", ">=48px", f"min-height={px_value(sum_rule, 'min-height')}", sum_ok, css_line("details.manual summary"))
+    state_ok = all([
+        re.search(r"--state-hover\s*:\s*0\.08\s*;", dark) is not None,
+        re.search(r"--state-focus\s*:\s*0\.10\s*;", dark) is not None,
+        re.search(r"--state-pressed\s*:\s*0\.10\s*;", dark) is not None,
+        re.search(r"--state-dragged\s*:\s*0\.16\s*;", dark) is not None,
+        "opacity: var(--state-hover)" in css,
+        "opacity: var(--state-focus)" in css,
+        "opacity: var(--state-pressed)" in css,
+        "opacity: var(--state-dragged)" in css,
+        'data-dragged="true"' in css,
+    ])
+    check("state layers", "hover 0.08, focus 0.10, pressed 0.10, dragged 0.16 via overlays", "tokens+usage" if state_ok else "missing", state_ok, css_line("--state-hover"))
+    focus_lines = re.findall(r"outline\s*:\s*([0-9.]+)px\s+solid\s+var\(--primary\)", css)
+    focus_ok = any(float(v) >= 2 for v in focus_lines)
+    check("focus-visible ring", ">=2px outline", f"outlines={focus_lines}", focus_ok, css_line(":focus-visible"))
+    disabled_ok = "opacity: 0.38" in css and "cursor: not-allowed" in css
+    check("disabled styles", "opacity 0.38 + not-allowed", f"ok={disabled_ok}", disabled_ok, css_line("opacity: 0.38"))
+    scale_occurrences = re.findall(r"scale\(", html)
+    check("no scale effects", "0 scale() occurrences", f"count={len(scale_occurrences)}", not scale_occurrences, css_line("scale("))
+
+    # 5. Slider, switch, outlined field, shadows, dialog actions/no top X.
+    slider_needed = [".slider-track", ".slider-active", ".slider-thumb", ".slider-indicator"]
+    slider_css_ok = all(block(css, s) for s in slider_needed)
+    ind_base = block(css, ".slider-indicator")
+    ind_ltr = block(css, 'html[dir="ltr"] .slider-indicator')
+    ind_rtl = block(css, 'html[dir="rtl"] .slider-indicator')
+    thumb_ltr = block(css, 'html[dir="ltr"] .slider-thumb')
+    thumb_rtl = block(css, 'html[dir="rtl"] .slider-thumb')
+    slider_physical = (
+        "inset-inline-start" not in ind_base
+        and has_decl(ind_ltr, "left", r"calc\(var\(--pct\) \* 1%\)")
+        and has_decl(ind_ltr, "transform", r"translateX\(-50%\)")
+        and has_decl(ind_rtl, "right", r"calc\(var\(--pct\) \* 1%\)")
+        and has_decl(ind_rtl, "transform", r"translateX\(50%\)")
+        and has_decl(thumb_ltr, "left", r"calc\(var\(--pct\) \* 1%\)")
+        and has_decl(thumb_ltr, "transform", r"translate\(-50%, -50%\)")
+        and has_decl(thumb_rtl, "right", r"calc\(var\(--pct\) \* 1%\)")
+        and has_decl(thumb_rtl, "transform", r"translate\(50%, -50%\)")
+        and has_decl(block(css, ".m3-slider"), "direction", r"inherit")
+    )
+    slider_ok = (
+        slider_css_ok
+        and slider_physical
+        and has_decl(block(css, ".slider-track"), "background", r"var\(--outline-variant\)")
+        and has_decl(block(css, ".slider-active"), "background", r"var\(--primary\)")
+        and "--pct" in css
+        and 'id="gainRange"' in body
+        and 'id="gainOut"' in body
+        and 'id="gainSlider"' in body
+        and "function updateGainSlider" in body
+        and "setProperty(\"--pct\"" in body
+        and 'addEventListener("input", updateGainSlider)' in body
+        and "updateGainSlider();" in body
+    )
+    check("M3 slider", "track active/inactive + thumb + indicator bubble, physical LTR/RTL alignment, JS follows value", f"selectors={slider_css_ok} physical={slider_physical}", slider_ok, css_line(".slider {"))
+    dragged_ok = (
+        ".slider-thumb::after" in css
+        and "var(--state-dragged)" in block(css, '.slider[data-dragged="true"] .slider-thumb::after')
+        and "var(--state-hover)" in block(css, ".slider:hover .slider-thumb::after")
+        and "var(--state-focus)" in block(css, ".slider:has(.m3-slider:focus-visible) .slider-thumb::after")
+        and "var(--state-pressed)" in block(css, ".slider:active .slider-thumb::after")
+        and "function setSliderDragged" in body
+        and 'slider.dataset.dragged = "true"' in body
+        and "delete slider.dataset.dragged" in body
+        and 'addEventListener("pointerdown"' in body
+        and 'addEventListener("lostpointercapture"' in body
+        and 'window.addEventListener("pointerup"' in body
+        and 'window.addEventListener("pointercancel"' in body
+    )
+    check("dragged state layer wired", "slider pointerdown/up/cancel toggles data-dragged 0.16 + thumb overlay; hover/focus/pressed kept", f"css_overlay={('slider-thumb::after' in css)} js_wired={('function setSliderDragged' in body)}", dragged_ok, css_line(".slider-thumb::after"))
+    sw = block(css, ".switch")
+    swt = block(css, ".switch-track")
+    swth = block(css, ".switch-thumb")
+    sw_checked = ""
+    m = re.search(r"\.switch input:checked \+ \.switch-track \.switch-thumb\s*\{([^}]*)\}", css, re.S)
+    if m:
+        sw_checked = m.group(1)
+    switch_ok = (
+        has_decl(sw, "width", r"52px") and has_decl(sw, "height", r"32px")
+        and has_decl(swt, "width", r"52px") and has_decl(swt, "height", r"32px")
+        and has_decl(swt, "border", r"2px solid")
+        and has_decl(swth, "width", r"16px") and has_decl(swth, "height", r"16px")
+        and has_decl(sw_checked, "width", r"24px") and has_decl(sw_checked, "height", r"24px")
+        and ".switch::after" in css
+    )
+    check("M3 switch", "52x32 track, 16px unchecked / 24px checked thumb, 2px border", f"track=52x32 thumb=16/24", switch_ok, css_line(".switch-track {"))
+    field_in = block(css, ".field input")
+    field_ok = (
+        has_decl(field_in, "height", r"56px")
+        and has_decl(field_in, "padding", r"\b16px\b")
+        and ".field input:focus + label" in css
+        and ".field input:not(:placeholder-shown) + label" in css
+        and 'id="targetInput"' in body
+        and 'id="dialogPairCode"' in body
+    )
+    check("M3 outlined field", "height 56px, padding 16px, floating label (manual + pair code)", f"height={px_value(field_in, 'height')}", field_ok, css_line(".field input {"))
+    shadows_ok = all(f"--shadow-{i}:" in dark and f"--shadow-{i}:" in light for i in range(6))
+    check("elevation levels 0..5", "--shadow-0..--shadow-5 in both themes", f"dark/light={shadows_ok}", shadows_ok, css_line("--shadow-0"))
+    check("dialog elevation 3", "box-shadow var(--shadow-3)", f"ok={has_decl(dialog, 'box-shadow', r'var\(--shadow-3\)')}", has_decl(dialog, "box-shadow", r"var\(--shadow-3\)"), css_line(".dialog {"))
+    no_top_x = not re.search(r"dialog-icon|dialogIcon|dialogClose|settingsDialogClose|shutdownDialogClose", html)
+    footer_actions = all(x in body for x in ['id="dialogDismiss"', 'id="settingsClose"', 'id="shutdownCancel"', 'id="shutdownConfirm"'])
+    check("dialog no icon tile/top X; footer actions", "no 56px icon tile or X; footer Close/Cancel/Confirm", f"no_top_x={no_top_x} footer={footer_actions}", no_top_x and footer_actions, css_line(".dialog-foot {"))
+    check("dialog scrim no blur", "solid scrim token/opacity", f"scrim_bg={'var(--scrim)' in block(css, '.dialog-scrim')}", "var(--scrim)" in block(css, ".dialog-scrim") and not re.search(r"backdrop-filter|blur\(", css), css_line(".dialog-scrim {"))
+    settings_body = block(css, ".settings-body")
+    diag_body = block(css, ".diagnostics-body")
+    logs_block = block(css, ".logs")
+    overflow_ok = (
+        has_decl(settings_body, "overflow-x", r"hidden")
+        and has_decl(settings_body, "overflow-y", r"auto")
+        and has_decl(diag_body, "overflow-x", r"hidden")
+        and "min-width: 0" in settings_body
+        and "min-width: 0" in diag_body
+        and has_decl(logs_block, "overflow-x", r"hidden")
+        and has_decl(logs_block, "overflow-y", r"auto")
+        and "max-width: 100%" in block(css, ".settings-grid")
+        and "min-width: 0" in block(css, ".pref-row")
+        and "min-width: 0" in block(css, ".pref-select")
+        and has_decl(block(css, ".dialog"), "overflow-x", r"hidden")
+        and has_decl(block(css, "body"), "overflow-x", r"hidden")
+    )
+    check("no horizontal scroll guards", "overflow-x hidden on body/dialog/settings-body/diagnostics-body/logs + min-width 0 children", f"settings={has_decl(settings_body, 'overflow-x', r'hidden')} diagnostics={has_decl(diag_body, 'overflow-x', r'hidden')} logs={has_decl(logs_block, 'overflow-x', r'hidden')}", overflow_ok, css_line(".settings-body {"))
+
+    # 6. No AI extras, collapsed diagnostics, ADB alert.
+    extras_absent = not re.search(r"<footer\b|tagline|card-sub|devicesSub|audioSub|monitorHint", html)
+    check("no slogan/card subtitles/footer", "0 occurrences", f"ok={extras_absent}", extras_absent, css_line("tagline") or css_line("devicesSub") or 0)
+    diag_m = re.search(r'<details[^>]*id="diagnostics"[^>]*>', body)
+    diag_ok = bool(diag_m) and " open" not in diag_m.group(0)
+    pos_diag = body.find('id="diagnostics"')
+    pos_status = body.find('id="statusTitle"')
+    pos_logs = body.find('id="logList"')
+    diag_ok = diag_ok and 0 <= pos_diag < pos_status < pos_logs
+    check("collapsed diagnostics with status/logs", "<details id=diagnostics> without open; status+logs inside", f"present={bool(diag_m)} ordered={0 <= pos_diag < pos_status < pos_logs}", diag_ok, line_of(html, 'id="diagnostics"'))
+    adb_keys = all(k in body for k in [
+        'id="adbAlert"', 'id="adbCommand"', 'id="adbCopyBtn"', "navigator.clipboard",
+        "adb_missing", "adb_unauthorized", "install_command", "install_commands",
+        "alternatives", "docs_url", "adb_docs_url", "AutoTransport", "function adbContext",
+    ])
+    adb_no_sudo = "sudo" not in html.lower()
+    check("ADB prerequisite alert + copyable command", "gated by USB context, flexible status keys, clipboard copy, no sudo", f"keys={adb_keys} no_sudo={adb_no_sudo}", adb_keys and adb_no_sudo, line_of(html, 'id="adbAlert"'))
+
+    # 7. i18n, bidi, digits, accessibility, self-contained/CSP.
+    digits = re.findall(r"[\u0660-\u0669\u06F0-\u06F9]", html)
+    check("ASCII digits only", "0 Arabic-Indic/Persian digits", f"count={len(digits)}", not digits, line_of(html, "formatCount"))
+    check("no Arabic 'ميكروفون'", "0 occurrences", f"count={html.count('ميكروفون')}", "ميكروفون" not in html, 0)
+    header_ok = html.startswith('<!doctype html>\n<html lang="ar" dir="rtl">')
+    check("RTL root + doctype", "doctype + html lang=ar dir=rtl", f"ok={header_ok}", header_ok, 2)
+    brand_ok = 'brand: "صوت+"' in html and "هاتفك لاقط صوت لحاسوبك" in html and "<title>صوت+ — هاتفك لاقط صوت لحاسوبك</title>" in html
+    check("brand/title contract", "brand صوت+ + title phrase", f"ok={brand_ok}", brand_ok, line_of(html, "<title>"))
+    bidi_ok = 'document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"' in body and ".mono" in css and "direction: ltr" in css
+    check("RTL/LTR switching + mono isolate", "dir rtl/ltr + .mono LTR isolate", f"switch={bidi_ok}", bidi_ok, css_line(".mono {"))
+    cmd_ok = all((f"\\u2066{cmd}\\u2069" in html or f"\u2066{cmd}\u2069" in html) for cmd in ["sawt web", "sawt daemon", "sawt doctor"])
+    check("commands isolated LTR", "sawt web/daemon/doctor wrapped in U+2066..U+2069", f"ok={cmd_ok}", cmd_ok, line_of(html, "sawt web"))
+    locale_ok = "toLocaleString(lang)" not in html and "ar-EG" not in html and "toLocaleTimeString" not in html and "formatLogTime" in body
+    check("ASCII runtime formatting", "no locale ar-EG/toLocaleString(lang); manual ASCII formatters", f"ok={locale_ok}", locale_ok, line_of(html, "function formatLogTime"))
+    aria_count = body.count('aria-modal="true"')
+    a11y_ok = aria_count >= 3 and 'role="alertdialog"' in body and "event.key !== \"Escape\"" in body and "event.target === $(\"deviceDialog\")" in body and "event.target === $(\"settingsDialog\")" in body and "event.target === $(\"shutdownDialog\")" in body
+    check("dialog accessibility", "3 aria-modal dialogs, Escape, scrim click, focus return", f"aria_modal={aria_count}", a11y_ok, line_of(html, 'aria-modal="true"'))
+    self_contained = not re.search(r"<script[^>]+src=|<link[^>]+stylesheet|@import|url\(\s*['\"]?https?:", html, re.I) and "onclick=" not in html
+    check("self-contained/CSP compatible", "inline CSS/JS, no external fonts/scripts/images, no inline handlers", f"ok={self_contained}", self_contained, line_of(html, "<style>"))
+
+    print(f"\nSummary: {checks - failures}/{checks} checks passed, {failures} failed.")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
