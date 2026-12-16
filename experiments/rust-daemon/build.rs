@@ -4,6 +4,8 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=src/mbedtls_shim.c");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../../../internal/web/dist/index.html");
+    println!("cargo:rerun-if-changed=../../../internal/web/dist/favicon.svg");
 
     let out_dir = env::var("OUT_DIR").expect("OUT_DIR");
     let obj = format!("{out_dir}/mbedtls_shim.o");

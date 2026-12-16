@@ -23,6 +23,12 @@ use std::time::{Duration, Instant};
 pub const AUTH_COOKIE: &str = "sawt_api";
 pub const AUTH_PREFIX: &str = "Bearer ";
 pub const MAX_REQUEST_BODY: usize = 1 << 20; // 1 MiB
+/// Exact Go-embedded browser UI bytes (built from internal/web/dist).
+pub static INDEX_HTML: &[u8] = include_bytes!("../../../internal/web/dist/index.html");
+pub static FAVICON_SVG: &[u8] = include_bytes!("../../../internal/web/dist/favicon.svg");
+const STATIC_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline'; \
+style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; \
+connect-src 'self' ws:";
 const MAX_HEADER_BYTES: usize = 64 * 1024;
 const WS_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
@@ -946,28 +952,38 @@ fn route(inner: Arc<Inner>, req: &Request, path: &str, stream: &TcpStream) -> Re
                 J::Obj(vec![("ok".to_string(), J::Bool(true))]).compact(),
             )
         }
-        _ if path == "/" || path == "/index.html" => {
-            if !matches!(req.method.as_str(), "GET" | "HEAD") {
-                return Response::new(405);
-            }
-            let html = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Sawt+</title></head><body><h1>Sawt+ daemon</h1><p>The browser interface is not embedded in R2 yet. The local API is available under <code>/api/</code>.</p></body></html>\n";
-            Response::new(200)
-                .with_header("X-Content-Type-Options", "nosniff")
-                .with_header("Referrer-Policy", "no-referrer")
-                .with_header(
-                    "Content-Security-Policy",
-                    "default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-elem 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' ws:",
-                )
-                .with_header("Content-Type", "text/html; charset=utf-8")
-                .body(html.as_bytes().to_vec())
-        }
-        _ => {
-            let mut resp = text_error(404, "404 page not found");
-            // Go http.NotFound has exactly one newline in the body.
-            resp.body = b"404 page not found\n".to_vec();
-            resp
-        }
+        _ => static_response(path),
     }
+}
+
+/// Mirrors Go `handleStatic`: security headers + exact embedded bytes,
+/// `index.html`/`favicon.svg` services, and SPA fallback to `index.html`.
+fn static_response(path: &str) -> Response {
+    let mut resp = Response::new(200)
+        .with_header("X-Content-Type-Options", "nosniff")
+        .with_header("Referrer-Policy", "no-referrer")
+        .with_header("Content-Security-Policy", STATIC_CSP);
+    // Go ServeFileFS rejects `..` path elements before serving.
+    if path.split(['/', '\\']).any(|segment| segment == "..") {
+        return Response::new(400)
+            .with_header("X-Content-Type-Options", "nosniff")
+            .with_header("Referrer-Policy", "no-referrer")
+            .with_header("Content-Security-Policy", STATIC_CSP)
+            .with_header("Content-Type", "text/plain; charset=utf-8")
+            .body(b"invalid URL path\n".to_vec());
+    }
+    let name = path.strip_prefix('/').unwrap_or(path);
+    if name == "favicon.svg" {
+        return resp
+            .with_header("Content-Type", "image/svg+xml")
+            .with_header("Accept-Ranges", "bytes")
+            .body(FAVICON_SVG.to_vec());
+    }
+    resp = resp
+        .with_header("Content-Type", "text/html; charset=utf-8")
+        .with_header("Accept-Ranges", "bytes")
+        .body(INDEX_HTML.to_vec());
+    resp
 }
 
 fn write_chunk(stream: &mut TcpStream, data: &[u8]) -> io::Result<()> {

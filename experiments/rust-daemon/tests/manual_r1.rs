@@ -557,10 +557,11 @@ fn manual_idle_binary_30s_rss_cpu() {
     let status = child.wait().unwrap();
     let rss_f: Vec<f64> = rss.iter().map(|&v| v as f64).collect();
     let rss_mean = rss_f.iter().sum::<f64>() / rss_f.len() as f64;
+    let rss_min = rss_f.iter().copied().fold(f64::INFINITY, f64::min);
     let rss_max = rss_f.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     let (cpu_min, cpu_max) = stats_min_max(&cpu);
     println!(
-        "MANUAL_IDLE_30S source={source_name} rss_mean_kb={rss_mean:.0} rss_max_kb={rss_max:.0} cpu_mean_pct={mean_cpu:.2} cpu_min_pct={cpu_min:.2} cpu_max_pct={cpu_max:.2} samples={} exit={:?}",
+        "MANUAL_IDLE_30S source={source_name} rss_mean_kb={rss_mean:.0} rss_min_kb={rss_min:.0} rss_max_kb={rss_max:.0} cpu_mean_pct={mean_cpu:.2} cpu_min_pct={cpu_min:.2} cpu_max_pct={cpu_max:.2} samples={} exit={:?}",
         rss.len(),
         status.code()
     );

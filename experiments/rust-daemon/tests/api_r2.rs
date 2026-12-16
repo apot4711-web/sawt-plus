@@ -345,11 +345,13 @@ fn api_auth_token_exchange_origin_content_type_and_cap() {
     );
     assert_eq!(r.status, 200);
 
-    // Unknown path 404; root placeholder 200 with security headers.
+    // SPA fallback and root serve the embedded UI with security headers.
     let r = http_request(port, "GET", "/nope", &[], None);
-    assert_eq!(r.status, 404);
+    assert_eq!(r.status, 200);
+    assert_eq!(r.body, sawt_rust::api::INDEX_HTML);
     let r = http_request(port, "GET", "/", &[], None);
     assert_eq!(r.status, 200);
+    assert_eq!(r.body, sawt_rust::api::INDEX_HTML);
     assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
     assert!(r.header("content-security-policy").is_some());
 
