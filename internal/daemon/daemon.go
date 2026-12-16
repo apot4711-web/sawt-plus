@@ -1334,13 +1334,41 @@ func (d *Daemon) Pair(ctx context.Context, target, code string) (config.DeviceEn
 	}
 }
 
+const (
+	// ADB reconnect backoff is capped at 2 s (and reset after a session that
+	// actually streamed) so starting the phone service after an EOF is picked
+	// up promptly instead of waiting behind a 16 s delay.
+	adbReconnectBaseBackoff = time.Second
+	adbReconnectMaxBackoff  = 2 * time.Second
+	adbReconnectResetAfter  = 5 * time.Second
+)
+
+func nextADBBackoff(current time.Duration) time.Duration {
+	next := current * 2
+	if next > adbReconnectMaxBackoff {
+		next = adbReconnectMaxBackoff
+	}
+	return next
+}
+
+// adbRetryDelay returns the delay before the next ADB attempt and the
+// following backoff value. A session that actually streamed resets the delay;
+// rapid EOFs stay capped at adbReconnectMaxBackoff.
+func adbRetryDelay(current, attemptElapsed time.Duration) (delay, next time.Duration) {
+	if attemptElapsed >= adbReconnectResetAfter {
+		current = adbReconnectBaseBackoff
+	}
+	return current, nextADBBackoff(current)
+}
+
 func (d *Daemon) adbLoop(ctx context.Context, target string) {
 	serial := strings.TrimPrefix(target, "adb:")
-	backoff := time.Second
+	backoff := adbReconnectBaseBackoff
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		started := time.Now()
 		err := d.streamADB(ctx, serial)
 		if ctx.Err() != nil {
 			return
@@ -1352,14 +1380,13 @@ func (d *Daemon) adbLoop(ctx context.Context, target string) {
 		if !d.Config().Daemon.Reconnect {
 			return
 		}
+		delay, next := adbRetryDelay(backoff, time.Since(started))
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(backoff):
+		case <-time.After(delay):
 		}
-		if backoff < 10*time.Second {
-			backoff *= 2
-		}
+		backoff = next
 	}
 }
 

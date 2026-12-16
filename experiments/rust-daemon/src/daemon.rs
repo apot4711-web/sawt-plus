@@ -40,6 +40,12 @@ const PAIR_MAX_BACKOFF: Duration = Duration::from_secs(60);
 const PAIR_MAX_FAILS: usize = 8;
 const PAIR_LOCKOUT: Duration = Duration::from_secs(5 * 60);
 const ADB_HOTPLUG_INTERVAL: Duration = Duration::from_secs(3);
+const ADB_HOTPLUG_INITIAL_DELAY: Duration = Duration::from_millis(150);
+const ADB_HOTPLUG_POLL_SLICE: Duration = Duration::from_millis(100);
+const ADB_HOTPLUG_TAKEOVER_INTERVAL: Duration = Duration::from_secs(1);
+const ADB_RECONNECT_BASE_BACKOFF: Duration = Duration::from_secs(1);
+const ADB_RECONNECT_MAX_BACKOFF: Duration = Duration::from_secs(2);
+const ADB_RECONNECT_RESET_AFTER: Duration = Duration::from_secs(5);
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
 
 fn clamp_retry_after(d: Duration) -> Duration {
@@ -1994,58 +2000,153 @@ impl Daemon {
         }
     }
 
-    fn adb_hotplug_loop(&self, cancel: Cancel) {
-        let mut seen: HashMap<String, bool> = HashMap::new();
-        loop {
-            if cancel.wait_timeout(ADB_HOTPLUG_INTERVAL) {
-                return;
-            }
-            self.reap_finished_threads();
-            let present = self.adb_hotplug_serials(&cancel);
-            let mut fresh = Vec::new();
-            for serial in &present {
-                if !seen.contains_key(serial) {
-                    fresh.push(serial.clone());
-                }
-            }
-            seen = present.iter().map(|s| (s.clone(), true)).collect();
-            let cfg = self.config();
-            if !cfg.daemon.auto_connect {
-                continue;
-            }
-            if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_WIFI {
-                continue;
-            }
-            if !fresh.is_empty() {
-                self.inner.user_disconnected.store(false, Ordering::SeqCst);
-            }
-            if self.status().state == State::Idle {
-                for serial in &fresh {
-                    if let Some(target) = self.hotplug_target(serial) {
-                        self.log(
-                            "info",
-                            format!("USB device {serial} attached; auto-connecting"),
-                        );
-                        if let Err(e) = self.start_stream(&target) {
-                            self.log("warn", format!("adb hotplug auto-connect: {e}"));
-                        }
-                        break;
-                    }
-                }
-            }
-            if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB && !present.is_empty() {
-                self.take_over_usb(&present[0]);
+    fn fresh_hotplug_serials(seen: &mut HashMap<String, bool>, present: &[String]) -> Vec<String> {
+        let mut fresh = Vec::new();
+        for serial in present {
+            if !seen.contains_key(serial) {
+                fresh.push(serial.clone());
             }
         }
+        seen.clear();
+        for serial in present {
+            seen.insert(serial.clone(), true);
+        }
+        fresh
     }
 
-    fn adb_loop(&self, cancel: Cancel, target: &str) {
-        let serial = target.strip_prefix("adb:").unwrap_or(target).to_string();
-        let mut backoff = Duration::from_secs(1);
+    fn adb_hotplug_scan(&self, cancel: &Cancel, seen: &mut HashMap<String, bool>) -> Vec<String> {
+        self.reap_finished_threads();
+        let present = self.adb_hotplug_serials(cancel);
+        let fresh = Self::fresh_hotplug_serials(seen, &present);
+        let cfg = self.config();
+        if !cfg.daemon.auto_connect {
+            return present;
+        }
+        if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_WIFI {
+            return present;
+        }
+        if !fresh.is_empty() {
+            self.inner.user_disconnected.store(false, Ordering::SeqCst);
+        }
+        if self.status().state == State::Idle {
+            for serial in &fresh {
+                if let Some(target) = self.hotplug_target(serial) {
+                    self.log(
+                        "info",
+                        format!("USB device {serial} attached; auto-connecting"),
+                    );
+                    if let Err(e) = self.start_stream(&target) {
+                        self.log("warn", format!("adb hotplug auto-connect: {e}"));
+                    }
+                    break;
+                }
+            }
+        }
+        if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB && !present.is_empty() {
+            self.take_over_usb(&present[0]);
+        }
+        present
+    }
+
+    fn adb_hotplug_loop(&self, cancel: Cancel) {
+        let mut seen: HashMap<String, bool> = HashMap::new();
+        let mut tracker = adb::TrackDevices::spawn().ok();
+        // Let explicit startup auto-connect/stream selection settle first
+        // (the old watcher waited a full 3 s poll before its first scan).
+        if cancel.wait_timeout(ADB_HOTPLUG_INITIAL_DELAY) {
+            return;
+        }
+        let mut present = self.adb_hotplug_scan(&cancel, &mut seen);
+        let mut next_fallback = Instant::now() + ADB_HOTPLUG_INTERVAL;
+        let mut next_takeover = Instant::now() + ADB_HOTPLUG_TAKEOVER_INTERVAL;
         loop {
             if cancel.is_cancelled() {
                 return;
             }
+            let mut trigger_scan = false;
+            let mut tracker_dead = false;
+            if let Some(t) = tracker.as_ref() {
+                match t.try_recv() {
+                    Ok(_) => trigger_scan = true,
+                    Err(TryRecvError::Disconnected) => tracker_dead = true,
+                    Err(TryRecvError::Empty) => {}
+                }
+                if !tracker_dead && !trigger_scan {
+                    let wait = next_takeover
+                        .saturating_duration_since(Instant::now())
+                        .min(ADB_HOTPLUG_POLL_SLICE);
+                    match t.recv_timeout(wait) {
+                        Ok(_) => trigger_scan = true,
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Disconnected) => tracker_dead = true,
+                    }
+                }
+                if !tracker_dead {
+                    // Coalesce a burst of device-list updates into one scan.
+                    while t.try_recv().is_ok() {
+                        trigger_scan = true;
+                    }
+                }
+            } else {
+                let remaining = next_fallback
+                    .saturating_duration_since(Instant::now())
+                    .min(ADB_HOTPLUG_POLL_SLICE);
+                if cancel.wait_timeout(remaining) {
+                    return;
+                }
+                if Instant::now() >= next_fallback {
+                    trigger_scan = true;
+                    next_fallback = Instant::now() + ADB_HOTPLUG_INTERVAL;
+                }
+            }
+            if tracker_dead {
+                tracker = None;
+                next_fallback = Instant::now() + ADB_HOTPLUG_INTERVAL;
+            }
+            if cancel.is_cancelled() {
+                return;
+            }
+            if trigger_scan {
+                present = self.adb_hotplug_scan(&cancel, &mut seen);
+            }
+            // While the event-driven tracker is alive we do not spawn periodic
+            // `adb devices` polls, but USB takeover still needs to react when
+            // an already-plugged cable should replace a failed Wi-Fi stream.
+            if Instant::now() >= next_takeover {
+                next_takeover = Instant::now() + ADB_HOTPLUG_TAKEOVER_INTERVAL;
+                let cfg = self.config();
+                if cfg.daemon.auto_connect
+                    && cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB
+                    && !present.is_empty()
+                {
+                    self.take_over_usb(&present[0]);
+                }
+            }
+        }
+    }
+
+    /// Returns `(delay_to_sleep, next_backoff)` for an ADB retry attempt. A
+    /// session that actually streamed resets the delay; rapid EOFs (app
+    /// service not listening) stay capped at 2 s so starting the phone service
+    /// is picked up promptly without busy-looping.
+    fn adb_retry_delays(current: Duration, attempt_elapsed: Duration) -> (Duration, Duration) {
+        let delay = if attempt_elapsed >= ADB_RECONNECT_RESET_AFTER {
+            ADB_RECONNECT_BASE_BACKOFF
+        } else {
+            current
+        };
+        let next = delay.saturating_mul(2).min(ADB_RECONNECT_MAX_BACKOFF);
+        (delay, next)
+    }
+
+    fn adb_loop(&self, cancel: Cancel, target: &str) {
+        let serial = target.strip_prefix("adb:").unwrap_or(target).to_string();
+        let mut backoff = ADB_RECONNECT_BASE_BACKOFF;
+        loop {
+            if cancel.is_cancelled() {
+                return;
+            }
+            let started = Instant::now();
             let res = self.stream_adb(&cancel, &serial);
             if cancel.is_cancelled() {
                 return;
@@ -2064,12 +2165,12 @@ impl Daemon {
             {
                 return;
             }
-            if cancel.sleep(backoff) {
+            let elapsed = started.elapsed();
+            let (delay, next) = Self::adb_retry_delays(backoff, elapsed);
+            if cancel.sleep(delay) {
                 return;
             }
-            if backoff < Duration::from_secs(10) {
-                backoff *= 2;
-            }
+            backoff = next;
         }
     }
 
@@ -3132,5 +3233,35 @@ mod tests {
         );
         d.shutdown();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn adb_retry_backoff_is_capped_at_two_seconds_and_resets() {
+        let base = Duration::from_secs(1);
+        let max = Duration::from_secs(2);
+        // Rapid failures: 1 -> 2 -> 2 -> 2 (never 4/8/16 like the old bug).
+        let (d1, n1) = Daemon::adb_retry_delays(base, Duration::from_millis(100));
+        assert_eq!((d1, n1), (base, max));
+        let (d2, n2) = Daemon::adb_retry_delays(max, Duration::from_millis(100));
+        assert_eq!((d2, n2), (max, max));
+        let (d3, n3) = Daemon::adb_retry_delays(max, Duration::from_secs(1));
+        assert_eq!((d3, n3), (max, max));
+        // A session that actually streamed resets the delay to 1 s.
+        let (d4, n4) = Daemon::adb_retry_delays(max, ADB_RECONNECT_RESET_AFTER);
+        assert_eq!((d4, n4), (base, max));
+    }
+
+    #[test]
+    fn fresh_hotplug_serials_tracks_appearance_and_removal() {
+        let mut seen = HashMap::new();
+        let present = vec!["A".to_string(), "B".to_string()];
+        assert_eq!(Daemon::fresh_hotplug_serials(&mut seen, &present), present);
+        assert!(Daemon::fresh_hotplug_serials(&mut seen, &present).is_empty());
+        let next = vec!["B".to_string(), "C".to_string()];
+        assert_eq!(
+            Daemon::fresh_hotplug_serials(&mut seen, &next),
+            vec!["C".to_string()]
+        );
+        assert!(seen.contains_key("B") && seen.contains_key("C") && !seen.contains_key("A"));
     }
 }

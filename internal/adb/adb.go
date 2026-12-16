@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,16 @@ import (
 	"sync"
 	"time"
 )
+
+// runMu serializes short adb subprocess calls from this process. Discovery,
+// the hotplug watcher and auto-connect can otherwise race adb clients at
+// startup; concurrent clients can start/restart the local adb server and
+// trigger repeated phone authorization prompts. Long-lived processes
+// (wait-for-device and the persistent track-devices watcher) only hold the
+// lock around spawning, never across their lifetime. Always invoke `adb`
+// through PATH (never a second bundled platform-tools copy): mixing adb client
+// versions can restart the server and trigger repeated authorization prompts.
+var runMu sync.Mutex
 
 type Device struct {
 	Serial    string
@@ -45,25 +56,7 @@ func (m *Manager) args(extra ...string) []string {
 }
 
 func (m *Manager) run(ctx context.Context, extra ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "adb", m.args(extra...)...)
-	hideWindow(cmd)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = strings.TrimSpace(stdout.String())
-		}
-		if msg == "" {
-			msg = err.Error()
-		}
-		return "", fmt.Errorf("adb %s: %s", strings.Join(extra, " "), msg)
-	}
-	return strings.TrimSpace(stdout.String()), nil
+	return m.runLong(ctx, 30*time.Second, extra...)
 }
 
 func (m *Manager) runLong(ctx context.Context, timeout time.Duration, extra ...string) (string, error) {
@@ -74,7 +67,9 @@ func (m *Manager) runLong(ctx context.Context, timeout time.Duration, extra ...s
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
+	runMu.Lock()
 	err := cmd.Run()
+	runMu.Unlock()
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
@@ -125,19 +120,40 @@ func (m *Manager) Devices(ctx context.Context) ([]Device, error) {
 	return devices, nil
 }
 
+// Wait blocks until the target device is available. It is a long-lived adb
+// client: the serialization lock is only held while spawning it so a wait for
+// a missing/old serial cannot stall hotplug or discovery scans.
 func (m *Manager) Wait(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	_, err := m.runLong(ctx, 2*time.Minute, "wait-for-device")
-	return err
+	cmd := exec.CommandContext(ctx, "adb", m.args("wait-for-device")...)
+	hideWindow(cmd)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	runMu.Lock()
+	err := cmd.Start()
+	runMu.Unlock()
+	if err == nil {
+		err = cmd.Wait()
+	}
+	if err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return fmt.Errorf("adb wait-for-device: %s", msg)
+	}
+	return nil
 }
 
 func (m *Manager) Grant(ctx context.Context, pkg string) error {
 	perms := []string{"android.permission.RECORD_AUDIO", "android.permission.POST_NOTIFICATIONS"}
+	// One `dumpsys package` call covers both permissions; the previous
+	// per-permission loop paid two shell round-trips on every reconnect.
+	out, _ := m.run(ctx, "shell", "dumpsys", "package", pkg)
 	var missing []string
 	for _, p := range perms {
-		out, err := m.run(ctx, "shell", "dumpsys", "package", pkg)
-		if err == nil && strings.Contains(out, p+": granted=true") {
+		if strings.Contains(out, p+": granted=true") {
 			continue
 		}
 		if _, err := m.run(ctx, "shell", "pm", "grant", pkg, p); err != nil {
@@ -171,6 +187,8 @@ func RestartServer(ctx context.Context) error {
 	if _, err := exec.LookPath("adb"); err != nil {
 		return errors.New("adb not found")
 	}
+	runMu.Lock()
+	defer runMu.Unlock()
 	// Recovery needs a little room even when the caller passed a short scan
 	// deadline; it is still bounded so a hung adb cannot stall shutdown.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -332,9 +350,122 @@ func Install(ctx context.Context, apk string, serial string) error {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "adb", args...)
 	hideWindow(cmd)
+	runMu.Lock()
 	out, err := cmd.CombinedOutput()
+	runMu.Unlock()
 	if err != nil {
 		return fmt.Errorf("adb install: %s", strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+// TrackedDevice is one record from `adb track-devices`.
+type TrackedDevice struct {
+	Serial string
+	State  string
+}
+
+// ParseTrackPayload parses one track-devices payload: newline-separated
+// `SERIAL<TAB>STATE` records.
+func ParseTrackPayload(payload []byte) []TrackedDevice {
+	var devices []TrackedDevice
+	for _, raw := range strings.Split(string(payload), "\n") {
+		line := strings.TrimSpace(strings.TrimSuffix(raw, "\r"))
+		if line == "" {
+			continue
+		}
+		serial, state, ok := strings.Cut(line, "\t")
+		if !ok {
+			fields := strings.Fields(line)
+			if len(fields) == 0 {
+				continue
+			}
+			serial = fields[0]
+			if len(fields) > 1 {
+				state = fields[1]
+			}
+		}
+		serial = strings.TrimSpace(serial)
+		if serial == "" {
+			continue
+		}
+		devices = append(devices, TrackedDevice{Serial: serial, State: strings.TrimSpace(state)})
+	}
+	return devices
+}
+
+// DeviceTracker is a persistent `adb track-devices` watcher. The stream is
+// length-prefixed (4 ASCII hex digits followed by that many payload bytes) and
+// emits a frame whenever the device list changes. The child is killed and
+// reaped by Close or when the parent context is cancelled.
+type DeviceTracker struct {
+	events chan []TrackedDevice
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// StartDeviceTracker launches `adb track-devices`. The serialization lock is
+// only held around spawning the process, not for its lifetime.
+func StartDeviceTracker(ctx context.Context) (*DeviceTracker, error) {
+	childCtx, cancel := context.WithCancel(ctx)
+	cmd := exec.CommandContext(childCtx, "adb", "track-devices")
+	hideWindow(cmd)
+	setParentDeathSignal(cmd)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("adb track-devices: %w", err)
+	}
+	cmd.Stderr = io.Discard
+	runMu.Lock()
+	err = cmd.Start()
+	runMu.Unlock()
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("adb track-devices: %w", err)
+	}
+	t := &DeviceTracker{
+		events: make(chan []TrackedDevice, 4),
+		cancel: cancel,
+		done:   make(chan struct{}),
+	}
+	go func() {
+		defer close(t.done)
+		defer close(t.events)
+		defer func() { _ = cmd.Wait() }()
+		for {
+			var lenBuf [4]byte
+			if _, err := io.ReadFull(stdout, lenBuf[:]); err != nil {
+				return
+			}
+			n, err := strconv.ParseUint(string(lenBuf[:]), 16, 32)
+			if err != nil || n > 1<<20 {
+				return
+			}
+			payload := make([]byte, n)
+			if _, err := io.ReadFull(stdout, payload); err != nil {
+				return
+			}
+			devices := ParseTrackPayload(payload)
+			select {
+			case t.events <- devices:
+			case <-childCtx.Done():
+				return
+			}
+		}
+	}()
+	return t, nil
+}
+
+// Events returns the channel of parsed device-list updates. It is closed when
+// the tracker process exits.
+func (t *DeviceTracker) Events() <-chan []TrackedDevice { return t.events }
+
+// Close cancels and reaps the tracker process. Safe to call more than once.
+func (t *DeviceTracker) Close() {
+	if t == nil {
+		return
+	}
+	t.cancel()
+	<-t.done
 }

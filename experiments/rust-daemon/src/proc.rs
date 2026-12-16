@@ -50,12 +50,39 @@ pub fn run_command(
     timeout: Duration,
     cancel: Option<&Cancel>,
 ) -> std::io::Result<CommandOutput> {
+    run_command_inner(program, args, timeout, cancel, || ())
+}
+
+/// Like `run_command`, but `acquire` is called (and its guard dropped) around
+/// only the spawn itself. Long-lived commands such as `adb wait-for-device`
+/// use this to serialize process startup without blocking short callers for
+/// the command's whole lifetime.
+pub fn run_command_with_spawn_guard<T>(
+    program: &str,
+    args: &[String],
+    timeout: Duration,
+    cancel: Option<&Cancel>,
+    acquire: impl FnOnce() -> T,
+) -> std::io::Result<CommandOutput> {
+    run_command_inner(program, args, timeout, cancel, acquire)
+}
+
+fn run_command_inner<T>(
+    program: &str,
+    args: &[String],
+    timeout: Duration,
+    cancel: Option<&Cancel>,
+    acquire: impl FnOnce() -> T,
+) -> std::io::Result<CommandOutput> {
     let mut cmd = Command::new(program);
     cmd.args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = cmd.spawn()?;
+    let mut child = {
+        let _guard = acquire();
+        cmd.spawn()?
+    };
     let stdout_handle = child.stdout.take().map(read_all);
     let stderr_handle = child.stderr.take().map(read_all);
     let deadline = Instant::now() + timeout;

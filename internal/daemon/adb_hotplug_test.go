@@ -1,7 +1,14 @@
 package daemon
 
 import (
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/apot4711-web/sawt-plus/internal/config"
 )
@@ -138,4 +145,269 @@ func TestADBHotplugSerialsNoADB(t *testing.T) {
 	if got := d.adbHotplugSerials(t.Context()); len(got) != 0 {
 		t.Fatalf("adbHotplugSerials without adb = %v, want empty", got)
 	}
+}
+
+func TestADBRetryBackoffCapAndReset(t *testing.T) {
+	base := time.Second
+	max := 2 * time.Second
+	if d, next := adbRetryDelay(base, 100*time.Millisecond); d != base || next != max {
+		t.Fatalf("first retry = (%v, %v), want (%v, %v)", d, next, base, max)
+	}
+	if d, next := adbRetryDelay(max, 100*time.Millisecond); d != max || next != max {
+		t.Fatalf("capped retry = (%v, %v), want (%v, %v)", d, next, max, max)
+	}
+	if d, next := adbRetryDelay(max, adbReconnectResetAfter); d != base || next != max {
+		t.Fatalf("reset retry = (%v, %v), want (%v, %v)", d, next, base, max)
+	}
+}
+
+func TestFreshHotplugSerials(t *testing.T) {
+	seen := make(map[string]bool)
+	first := freshHotplugSerials(seen, []string{"A", "B"})
+	if len(first) != 2 {
+		t.Fatalf("first = %v", first)
+	}
+	if got := freshHotplugSerials(seen, []string{"A", "B"}); len(got) != 0 {
+		t.Fatalf("repeat = %v", got)
+	}
+	next := freshHotplugSerials(seen, []string{"B", "C"})
+	if len(next) != 1 || next[0] != "C" {
+		t.Fatalf("next = %v, want [C]", next)
+	}
+	if seen["A"] || !seen["B"] || !seen["C"] {
+		t.Fatalf("seen = %v", seen)
+	}
+}
+
+func writeDaemonADBScript(t *testing.T, body string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("fake adb test uses a POSIX shell script")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "adb"), []byte(body), 0o755); err != nil {
+		t.Fatalf("write fake adb: %v", err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+"/usr/bin:/bin")
+}
+
+func startADBFrameServer(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func(c net.Conn) {
+				defer c.Close()
+				_, _ = c.Write(make([]byte, 1920))
+			}(conn)
+		}
+	}()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+func adbHotplugFakeConfig(source string) *config.Config {
+	cfg := config.Default()
+	cfg.Audio.SourceName = source
+	cfg.Daemon.AutoConnect = true
+	cfg.Daemon.AutoTransport = config.AutoTransportUSB
+	cfg.Daemon.LaunchApp = true
+	cfg.Daemon.Reconnect = false
+	cfg.Devices = []config.DeviceEntry{{
+		ID: "paired", Name: "Phone", Address: "192.168.1.5:8765", Token: "tok",
+	}}
+	return cfg
+}
+
+func countLogSubstring(path, needle string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	count := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.Contains(line, needle) {
+			count++
+		}
+	}
+	return count
+}
+
+func waitFor(t *testing.T, timeout time.Duration, cond func() bool) bool {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if cond() {
+			return true
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	return cond()
+}
+
+func waitPIDGone(t *testing.T, path string) bool {
+	t.Helper()
+	var pid int
+	if !waitFor(t, 2*time.Second, func() bool {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return false
+		}
+		_, err = fmt.Sscanf(string(b), "%d", &pid)
+		return err == nil && pid > 0
+	}) {
+		return false
+	}
+	if runtime.GOOS != "linux" {
+		return true
+	}
+	return waitFor(t, 2*time.Second, func() bool {
+		_, err := os.Stat(fmt.Sprintf("/proc/%d", pid))
+		return os.IsNotExist(err)
+	})
+}
+
+const daemonTrackFakeADB = `#!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_ADB_LOG"
+case " $* " in
+  *" track-devices "*)
+    if [ "$FAKE_ADB_TRACK_MODE" = "exit" ]; then exit 0; fi
+    echo $$ > "$FAKE_ADB_TRACK_PID"
+    reported=""
+    while :; do
+      cur=""
+      [ -f "$FAKE_ADB_STATE" ] && cur=$(cat "$FAKE_ADB_STATE")
+      if [ "$cur" != "$reported" ]; then
+        reported="$cur"
+        if [ -z "$cur" ]; then
+          printf '0000'
+        else
+          len=$(( ${#cur} + 8 ))
+          printf '%04x%s\tdevice\n' "$len" "$cur"
+        fi
+      fi
+      sleep 0.02
+    done
+    ;;
+  *" forward tcp:0 "*) printf '%s\n' "$FAKE_ADB_PORT" ;;
+  *" shell pidof "*) echo 1234 ;;
+  *" shell dumpsys package "*)
+    echo "android.permission.RECORD_AUDIO: granted=true"
+    echo "android.permission.POST_NOTIFICATIONS: granted=true"
+    ;;
+  *" devices -l "*)
+    printf 'List of devices attached\n'
+    if [ -f "$FAKE_ADB_STATE" ]; then
+      while IFS= read -r serial; do
+        [ -n "$serial" ] && printf '%s\tdevice product:x model:FakeModel device:y transport_id:1\n' "$serial"
+      done < "$FAKE_ADB_STATE"
+    fi
+    ;;
+  *) exit 0 ;;
+esac
+`
+
+func TestADBHotplugEventDrivenConnectAndCleanup(t *testing.T) {
+	writeDaemonADBScript(t, daemonTrackFakeADB)
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	logPath := filepath.Join(dir, "adb.log")
+	statePath := filepath.Join(dir, "state")
+	pidPath := filepath.Join(dir, "track.pid")
+	port := startADBFrameServer(t)
+	t.Setenv("FAKE_ADB_LOG", logPath)
+	t.Setenv("FAKE_ADB_STATE", statePath)
+	t.Setenv("FAKE_ADB_TRACK_PID", pidPath)
+	t.Setenv("FAKE_ADB_TRACK_MODE", "loop")
+	t.Setenv("FAKE_ADB_PORT", fmt.Sprintf("%d", port))
+
+	d := New(adbHotplugFakeConfig("sawt-go-test-event"))
+	d.mu.Lock()
+	d.source = &fakeSource{}
+	d.mu.Unlock()
+	defer d.Shutdown()
+	if !waitFor(t, 2*time.Second, func() bool { _, err := os.Stat(pidPath); return err == nil }) {
+		t.Fatal("track-devices child did not start")
+	}
+	if !waitFor(t, 2*time.Second, func() bool { return countLogSubstring(logPath, "devices -l") >= 1 }) {
+		t.Fatal("initial hotplug scan did not run")
+	}
+	tPlug := time.Now()
+	if err := os.WriteFile(statePath, []byte("SER_GO_EVENT\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !waitFor(t, 3*time.Second, func() bool { return d.Status().Frames >= 1 }) {
+		t.Fatalf("event-driven hotplug did not connect: logs=%v", d.logsForTest())
+	}
+	if elapsed := time.Since(tPlug); elapsed >= 1500*time.Millisecond {
+		t.Fatalf("event-driven connect took %v, expected well under 3 s poll", elapsed)
+	}
+	after := countLogSubstring(logPath, "devices -l")
+	time.Sleep(3200 * time.Millisecond)
+	if got := countLogSubstring(logPath, "devices -l"); got != after {
+		t.Fatalf("hotplug polled adb devices while tracker active: %d -> %d", after, got)
+	}
+	d.Shutdown()
+	if !waitPIDGone(t, pidPath) {
+		t.Fatal("track-devices child survived Shutdown")
+	}
+}
+
+func TestADBHotplugFallsBackToPollingWhenTrackerExits(t *testing.T) {
+	writeDaemonADBScript(t, daemonTrackFakeADB)
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	logPath := filepath.Join(dir, "adb.log")
+	statePath := filepath.Join(dir, "state")
+	pidPath := filepath.Join(dir, "track.pid")
+	port := startADBFrameServer(t)
+	t.Setenv("FAKE_ADB_LOG", logPath)
+	t.Setenv("FAKE_ADB_STATE", statePath)
+	t.Setenv("FAKE_ADB_TRACK_PID", pidPath)
+	t.Setenv("FAKE_ADB_TRACK_MODE", "exit")
+	t.Setenv("FAKE_ADB_PORT", fmt.Sprintf("%d", port))
+
+	d := New(adbHotplugFakeConfig("sawt-go-test-fallback"))
+	d.mu.Lock()
+	d.source = &fakeSource{}
+	d.mu.Unlock()
+	defer d.Shutdown()
+	if !waitFor(t, 2*time.Second, func() bool { return countLogSubstring(logPath, "track-devices") >= 1 }) {
+		t.Fatal("track-devices was not attempted")
+	}
+	if !waitFor(t, 2*time.Second, func() bool { return countLogSubstring(logPath, "devices -l") >= 1 }) {
+		t.Fatal("initial hotplug scan did not run")
+	}
+	time.Sleep(50 * time.Millisecond)
+	tPlug := time.Now()
+	if err := os.WriteFile(statePath, []byte("SER_GO_FALLBACK\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !waitFor(t, 5*time.Second, func() bool { return d.Status().Frames >= 1 }) {
+		t.Fatalf("fallback polling did not connect: logs=%v", d.logsForTest())
+	}
+	elapsed := time.Since(tPlug)
+	if elapsed <= 2*time.Second || elapsed >= 4500*time.Millisecond {
+		t.Fatalf("fallback poll delay = %v, want ~3 s poll", elapsed)
+	}
+	if got := countLogSubstring(logPath, "track-devices"); got != 1 {
+		t.Fatalf("track-devices attempts = %d, want 1", got)
+	}
+	_ = pidPath
+}
+
+func (d *Daemon) logsForTest() []string {
+	logs := d.Logs()
+	out := make([]string, 0, len(logs))
+	for _, l := range logs {
+		out = append(out, l.Message)
+	}
+	return out
 }
