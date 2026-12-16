@@ -2126,7 +2126,10 @@ impl Daemon {
             self.log("info", "Sawt+ app is already running; not relaunching it");
         }
         let port = m.forward("localabstract:sawt-plus")?;
-        let res = self.stream_adb_conn(cancel, &m, &serial, port, &token, &device_name);
+        let res = match self.ensure_source() {
+            Ok(_) => self.stream_adb_conn(cancel, &m, &serial, port, &token, &device_name),
+            Err(err) => Err(err),
+        };
         m.remove_forward(port);
         res
     }
