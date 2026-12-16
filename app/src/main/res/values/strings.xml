@@ -2,9 +2,8 @@
     <string name="app_name">Sawt+</string>
     <string name="app_subtitle">Your phone, a microphone for your computer</string>
 
-    <string name="status_ready_wifi">● Ready over Wi‑Fi</string>
-    <string name="status_adb">● ADB connected</string>
-    <string name="status_running">● Service running</string>
+    <string name="status_connected">● Connected now</string>
+    <string name="status_ready">● Ready</string>
     <string name="status_stopped">○ Stopped</string>
 
     <string name="pairing_label">PAIRING CODE</string>
@@ -16,17 +15,14 @@
     <string name="code_copied">Pairing code copied</string>
     <string name="address_label">Wi‑Fi address</string>
     <string name="address_copied">Address copied</string>
-    <string name="pairing_valid">%1$s · %2$s</string>
+    <string name="pairing_unavailable_stopped">Start the service to get a pairing code.</string>
+    <string name="pairing_unavailable_adb">No pairing code is needed for USB/ADB.</string>
+    <string name="pairing_unavailable_wifi">The pairing code appears when Wi‑Fi is available.</string>
 
     <string name="minutes_zero">Less than a minute left</string>
     <plurals name="minutes_left">
         <item quantity="one">%1$s minute left</item>
         <item quantity="other">%1$s minutes left</item>
-    </plurals>
-    <string name="clients_none">No clients connected</string>
-    <plurals name="clients_connected">
-        <item quantity="one">%1$s client connected</item>
-        <item quantity="other">%1$s clients connected</item>
     </plurals>
 
     <string name="source_info">Source: %1$s · frames: %2$s · dropped: %3$s</string>
@@ -45,6 +41,9 @@
     <string name="wifi_off_confirm">Turn off Wi‑Fi</string>
 
     <string name="input_level">Input level</string>
+    <string name="gain_scale_min" formatted="false">&#x2066;0%&#x2069;</string>
+    <string name="gain_scale_normal" formatted="false">&#x2066;100%&#x2069; · Normal</string>
+    <string name="gain_scale_max" formatted="false">&#x2066;800%&#x2069;</string>
     <string name="mute_title">Mute microphone</string>
     <string name="mute_subtitle">Send silence while keeping the connection</string>
 
@@ -102,15 +101,10 @@
     <string name="notification_starting">Starting up…</string>
     <string name="notification_waiting">Waiting for ADB or Wi‑Fi connection…</string>
     <string name="notification_forwarding">Streaming to %s</string>
-    <string name="notification_wifi_status">Wi‑Fi %1$s · %2$s</string>
+    <string name="notification_wifi_status">Wi‑Fi %1$s</string>
     <string name="action_stop">Stop</string>
     <string name="channel_name">Sawt+</string>
     <string name="channel_description">Android microphone streaming</string>
-
-    <plurals name="notification_clients">
-        <item quantity="one">%1$s client</item>
-        <item quantity="other">%1$s clients</item>
-    </plurals>
 
     <plurals name="unpair_all_message">
         <item quantity="one">This will disconnect %1$s paired device. It will need to pair again with a new code.</item>

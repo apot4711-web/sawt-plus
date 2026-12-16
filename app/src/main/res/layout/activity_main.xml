@@ -61,44 +61,73 @@
                             android:textAppearance="?attr/textAppearanceBodyMedium"
                             android:textColor="?attr/colorPrimary" />
 
-                        <TextView
-                            android:id="@+id/pairingLabel"
+                        <LinearLayout
+                            android:id="@+id/pairingSection"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:letterSpacing="0.08"
-                            android:paddingTop="16dp"
-                            android:text="@string/pairing_label"
-                            android:textAppearance="?attr/textAppearanceLabelMedium"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:id="@+id/pairingLabel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:letterSpacing="0.08"
+                                android:paddingTop="16dp"
+                                android:text="@string/pairing_label"
+                                android:textAlignment="viewStart"
+                                android:textAppearance="?attr/textAppearanceLabelMedium"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingTop="4dp">
+
+                                <TextView
+                                    android:id="@+id/codeView"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:fontFamily="monospace"
+                                    android:letterSpacing="0.18"
+                                    android:maxLines="1"
+                                    android:text="@string/pairing_empty"
+                                    android:textAlignment="viewStart"
+                                    android:textAppearance="?attr/textAppearanceDisplaySmall" />
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/newCodeButton"
+                                    style="@style/Widget.Material3.Button.TextButton"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="8dp"
+                                    android:minHeight="48dp"
+                                    android:text="@string/action_new_code"
+                                    android:textAllCaps="false" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/pairingExpiryView"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:paddingTop="4dp"
+                                android:textAlignment="viewStart"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+                        </LinearLayout>
 
                         <TextView
-                            android:id="@+id/codeView"
+                            android:id="@+id/pairingUnavailableView"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:fontFamily="monospace"
-                            android:letterSpacing="0.18"
-                            android:paddingTop="4dp"
-                            android:text="@string/pairing_empty"
-                            android:textAppearance="?attr/textAppearanceDisplaySmall" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/newCodeButton"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="end"
-                            android:layout_marginTop="4dp"
-                            android:minHeight="0dp"
-                            android:text="@string/action_new_code"
-                            android:textAllCaps="false" />
-
-                        <TextView
-                            android:id="@+id/clientsView"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingTop="4dp"
+                            android:paddingTop="12dp"
+                            android:textAlignment="viewStart"
                             android:textAppearance="?attr/textAppearanceBodySmall"
-                            android:textColor="?attr/colorOnSurfaceVariant" />
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/errorView"
@@ -125,9 +154,13 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/startButton"
                             style="@style/Widget.Material3.Button"
-                            android:layout_width="match_parent"
-                            android:layout_height="40dp"
-                            android:minHeight="40dp"
+                            android:layout_width="wrap_content"
+                            android:layout_height="56dp"
+                            android:layout_gravity="center_horizontal"
+                            android:minWidth="200dp"
+                            android:minHeight="56dp"
+                            android:paddingStart="32dp"
+                            android:paddingEnd="32dp"
                             android:text="@string/action_start"
                             android:textAllCaps="false" />
 
@@ -200,9 +233,45 @@
                             android:layout_marginTop="4dp"
                             android:contentDescription="@string/input_level"
                             android:stepSize="0.05"
-                            android:value="1"
+                            android:value="2"
                             android:valueFrom="0"
-                            android:valueTo="8" />
+                            android:valueTo="4"
+                            app:tickVisible="false" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="start"
+                                android:text="@string/gain_scale_min"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="center"
+                                android:text="@string/gain_scale_normal"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:gravity="end"
+                                android:text="@string/gain_scale_max"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+                        </LinearLayout>
 
                         <LinearLayout
                             android:layout_width="match_parent"

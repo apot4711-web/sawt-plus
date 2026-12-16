@@ -342,14 +342,9 @@ public class RecordService extends Service {
         }
         StringBuilder sb = new StringBuilder();
         if (ServiceState.wifiEnabled) {
-            int clients = ServiceState.clients;
-            String countText = getResources().getQuantityString(
-                    R.plurals.notification_clients, clients,
-                    ltr(String.format(Locale.US, "%d", clients)));
             String address = ltr(ServiceState.address + ":"
                     + String.format(Locale.US, "%d", ServiceState.port));
-            sb.append(getString(R.string.notification_wifi_status,
-                    address, countText));
+            sb.append(getString(R.string.notification_wifi_status, address));
         }
         if (ServiceState.transport != null && ServiceState.transport.contains("ADB")) {
             if (sb.length() > 0) {

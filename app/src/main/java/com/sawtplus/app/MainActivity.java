@@ -51,13 +51,15 @@ public class MainActivity extends AppCompatActivity {
 
     private TextView statusView;
     private TextView addressView;
+    private View pairingSection;
     private TextView codeView;
+    private TextView pairingExpiryView;
+    private TextView pairingUnavailableView;
     /** Theme row inside the open settings sheet, refreshed on selection. */
     private TextView themeValueView;
     /** Diagnostics views inside the settings sheet; null while it is closed. */
     private TextView sourceView;
     private TextView certFingerprintValueView;
-    private TextView clientsView;
     private TextView errorView;
     private MaterialButton startButton;
     private MaterialButton newCodeButton;
@@ -81,6 +83,15 @@ public class MainActivity extends AppCompatActivity {
 
     /** How often the screen re-reads ServiceState while it is visible. */
     private static final long POLL_INTERVAL_MS = 500;
+    /**
+     * The slider shows 0..100% on its first half (0..1 gain) and
+     * 100%..800% on its second half (1..8 gain), so the normal 100% level
+     * sits at the centre of the track in both LTR and RTL layouts.
+     */
+    private static final float GAIN_MAX = 8f;
+    private static final float SLIDER_MID = 2f;
+    private static final float SLIDER_MAX = 4f;
+    private static final float SLIDER_STEP = 0.05f;
     /**
      * Minimum gap between two writes of the frame-counter line. uiautomator's
      * dump waits for one full second without accessibility events, and every
@@ -207,8 +218,10 @@ public class MainActivity extends AppCompatActivity {
     private void bindViews() {
         statusView = findViewById(R.id.statusView);
         addressView = findViewById(R.id.addressView);
+        pairingSection = findViewById(R.id.pairingSection);
         codeView = findViewById(R.id.codeView);
-        clientsView = findViewById(R.id.clientsView);
+        pairingExpiryView = findViewById(R.id.pairingExpiryView);
+        pairingUnavailableView = findViewById(R.id.pairingUnavailableView);
         errorView = findViewById(R.id.errorView);
         startButton = findViewById(R.id.startButton);
         newCodeButton = findViewById(R.id.newCodeButton);
@@ -417,15 +430,16 @@ public class MainActivity extends AppCompatActivity {
                     R.string.code_refreshed, Snackbar.LENGTH_SHORT).show();
         });
 
-        gainSlider.setValue(clampGain(tokens.gain()));
-        updateGainLabel(gainSlider.getValue());
+        gainSlider.setValue(gainToSlider(tokens.gain()));
+        updateGainLabel(tokens.gain());
         gainSlider.addOnChangeListener((slider, value, fromUser) -> {
-            updateGainLabel(value);
+            float gain = sliderToGain(value);
+            updateGainLabel(gain);
             if (!fromUser) {
                 return;
             }
-            tokens.setGain(value);
-            ServiceState.gain = value;
+            tokens.setGain(gain);
+            ServiceState.gain = gain;
         });
     }
 
@@ -465,7 +479,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static float clampGain(float gain) {
-        return Math.max(0f, Math.min(8f, gain));
+        return Math.max(0f, Math.min(GAIN_MAX, gain));
+    }
+
+    /** Maps the stored 0..8 gain onto the centre-normalised 0..4 UI slider. */
+    private static float gainToSlider(float gain) {
+        float clamped = clampGain(gain);
+        float position = clamped <= 1f
+                ? clamped * SLIDER_MID
+                : SLIDER_MID + (clamped - 1f) * ((SLIDER_MAX - SLIDER_MID) / (GAIN_MAX - 1f));
+        return Math.round(position / SLIDER_STEP) * SLIDER_STEP;
+    }
+
+    /** Maps a 0..4 UI slider position back to the stored 0..8 gain. */
+    private static float sliderToGain(float position) {
+        float clamped = Math.max(0f, Math.min(SLIDER_MAX, position));
+        if (clamped <= SLIDER_MID) {
+            return clamped / SLIDER_MID;
+        }
+        return 1f + (clamped - SLIDER_MID) * ((GAIN_MAX - 1f) / (SLIDER_MAX - SLIDER_MID));
     }
 
     /** LTR isolate so numbers, codes, addresses and percent keep their order in RTL. */
@@ -475,10 +507,17 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateGainLabel(float gain) {
         int percent = Math.round(gain * 100f);
-        String text = ltr(String.format(Locale.US, "%d%%", percent));
+        String percentText = String.format(Locale.US, "%d%%", percent);
+        String text = ltr(percentText);
         if (!text.contentEquals(gainValueView.getText())) {
             gainValueView.setText(text);
-            gainSlider.setContentDescription(getString(R.string.input_level) + " " + text);
+        }
+        String description = getString(R.string.input_level) + " " + percentText;
+        if (!description.contentEquals(gainSlider.getContentDescription())) {
+            gainSlider.setContentDescription(description);
+        }
+        if (!percentText.contentEquals(ViewCompat.getStateDescription(gainSlider))) {
+            ViewCompat.setStateDescription(gainSlider, percentText);
         }
     }
 
@@ -832,15 +871,6 @@ public class MainActivity extends AppCompatActivity {
         return ltr(String.format(Locale.US, "%d", count));
     }
 
-    /** Human wording for the connected-client count, with ASCII digits. */
-    private String clientsText(int count) {
-        if (count <= 0) {
-            return getString(R.string.clients_none);
-        }
-        return getResources().getQuantityString(
-                R.plurals.clients_connected, count, formatCount(count));
-    }
-
     /** Human wording for the remaining pairing time, with ASCII digits. */
     private String minutesText(int minutes) {
         if (minutes <= 0) {
@@ -911,15 +941,12 @@ public class MainActivity extends AppCompatActivity {
         int idleColor = MaterialColors.getColor(statusView,
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
 
-        if (running) {
-            if (wifi && !address.isEmpty()) {
-                setTextIfChanged(statusView, getText(R.string.status_ready_wifi));
-            } else if (ServiceState.transport != null && ServiceState.transport.contains("ADB")) {
-                setTextIfChanged(statusView, getText(R.string.status_adb));
-            } else {
-                setTextIfChanged(statusView, getText(R.string.status_running));
-            }
+        if (running && ServiceState.clients > 0) {
+            setTextIfChanged(statusView, getText(R.string.status_connected));
             setColorIfChanged(statusView, onlineColor);
+        } else if (running) {
+            setTextIfChanged(statusView, getText(R.string.status_ready));
+            setColorIfChanged(statusView, idleColor);
         } else {
             setTextIfChanged(statusView, getText(R.string.status_stopped));
             setColorIfChanged(statusView, idleColor);
@@ -937,7 +964,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         String code = ServiceState.pairingCode;
-        if (wifi && code != null && !code.isEmpty()) {
+        boolean showCode = running && wifi && code != null && !code.isEmpty();
+        if (showCode) {
             // Left-to-right isolate: without it the Arabic (RTL) paragraph
             // reorders the two number runs and "123 456" is shown as
             // "456 123", which no longer matches what copying yields.
@@ -947,11 +975,29 @@ public class MainActivity extends AppCompatActivity {
             setTextIfChanged(codeView, pretty);
             long left = ServiceState.pairingExpiresAt - System.currentTimeMillis();
             int minutes = (int) Math.max(0, left / 60000);
-            setTextIfChanged(clientsView, getString(R.string.pairing_valid,
-                    minutesText(minutes), clientsText(ServiceState.clients)));
+            setTextIfChanged(pairingExpiryView, minutesText(minutes));
+            if (pairingSection.getVisibility() != View.VISIBLE) {
+                pairingSection.setVisibility(View.VISIBLE);
+            }
+            if (pairingUnavailableView.getVisibility() != View.GONE) {
+                pairingUnavailableView.setVisibility(View.GONE);
+            }
         } else {
-            setTextIfChanged(codeView, getText(R.string.pairing_empty));
-            setTextIfChanged(clientsView, clientsText(ServiceState.clients));
+            if (pairingSection.getVisibility() != View.GONE) {
+                pairingSection.setVisibility(View.GONE);
+            }
+            int message;
+            if (!running) {
+                message = R.string.pairing_unavailable_stopped;
+            } else if (!wifiPref) {
+                message = R.string.pairing_unavailable_adb;
+            } else {
+                message = R.string.pairing_unavailable_wifi;
+            }
+            setTextIfChanged(pairingUnavailableView, getText(message));
+            if (pairingUnavailableView.getVisibility() != View.VISIBLE) {
+                pairingUnavailableView.setVisibility(View.VISIBLE);
+            }
         }
 
         renderStats(false);
@@ -984,10 +1030,11 @@ public class MainActivity extends AppCompatActivity {
         if (muteSwitch.isChecked() != tokens.muted()) {
             muteSwitch.setChecked(tokens.muted());
         }
-        if (Math.abs(gainSlider.getValue() - tokens.gain()) > 0.001f) {
-            gainSlider.setValue(clampGain(tokens.gain()));
+        float sliderValue = gainToSlider(tokens.gain());
+        if (Math.abs(gainSlider.getValue() - sliderValue) > 0.001f) {
+            gainSlider.setValue(sliderValue);
         }
-        updateGainLabel(gainSlider.getValue());
+        updateGainLabel(tokens.gain());
         syncingUi = false;
     }
 

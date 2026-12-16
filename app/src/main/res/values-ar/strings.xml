@@ -2,9 +2,8 @@
     <string name="app_name">صوت+</string>
     <string name="app_subtitle">هاتفك لاقط صوت لحاسوبك</string>
 
-    <string name="status_ready_wifi">● جاهز عبر Wi‑Fi</string>
-    <string name="status_adb">● متصل عبر ADB</string>
-    <string name="status_running">● الخدمة تعمل</string>
+    <string name="status_connected">● متصل الآن</string>
+    <string name="status_ready">● جاهز</string>
     <string name="status_stopped">○ متوقفة</string>
 
     <string name="pairing_label">رمز الاقتران</string>
@@ -16,7 +15,9 @@
     <string name="code_copied">تم نسخ رمز الاقتران</string>
     <string name="address_label">عنوان Wi‑Fi</string>
     <string name="address_copied">تم نسخ العنوان</string>
-    <string name="pairing_valid">%1$s · %2$s</string>
+    <string name="pairing_unavailable_stopped">شغّل الخدمة للحصول على رمز اقتران.</string>
+    <string name="pairing_unavailable_adb">لا حاجة إلى رمز اقتران عبر USB/ADB.</string>
+    <string name="pairing_unavailable_wifi">يظهر رمز الاقتران عند توفر Wi‑Fi.</string>
 
     <string name="minutes_zero">متبقٍ أقل من دقيقة</string>
     <plurals name="minutes_left">
@@ -26,15 +27,6 @@
         <item quantity="few">متبقٍ %1$s دقائق</item>
         <item quantity="many">متبقٍ %1$s دقيقة</item>
         <item quantity="other">متبقٍ %1$s دقيقة</item>
-    </plurals>
-    <string name="clients_none">لا عملاء متصلون</string>
-    <plurals name="clients_connected">
-        <item quantity="zero">لا عملاء متصلون</item>
-        <item quantity="one">متصل واحد</item>
-        <item quantity="two">متصلان</item>
-        <item quantity="few">%1$s عملاء متصلون</item>
-        <item quantity="many">%1$s عميلاً متصلاً</item>
-        <item quantity="other">%1$s عميل متصل</item>
     </plurals>
 
     <string name="source_info">المصدر: %1$s · إطارات: %2$s · مسقطة: %3$s</string>
@@ -53,6 +45,9 @@
     <string name="wifi_off_confirm">إيقاف Wi‑Fi</string>
 
     <string name="input_level">مستوى الصوت</string>
+    <string name="gain_scale_min" formatted="false">&#x2066;0%&#x2069;</string>
+    <string name="gain_scale_normal" formatted="false">&#x2066;100%&#x2069; · عادي</string>
+    <string name="gain_scale_max" formatted="false">&#x2066;800%&#x2069;</string>
     <string name="mute_title">كتم لاقط الصوت</string>
     <string name="mute_subtitle">إرسال صمت مع إبقاء الاتصال</string>
 
@@ -110,19 +105,10 @@
     <string name="notification_starting">جارٍ التشغيل…</string>
     <string name="notification_waiting">بانتظار اتصال ADB أو Wi‑Fi…</string>
     <string name="notification_forwarding">بث إلى %s</string>
-    <string name="notification_wifi_status">Wi‑Fi %1$s · %2$s</string>
+    <string name="notification_wifi_status">Wi‑Fi %1$s</string>
     <string name="action_stop">إيقاف</string>
     <string name="channel_name">صوت+</string>
     <string name="channel_description">بثّ لاقط صوت أندرويد</string>
-
-    <plurals name="notification_clients">
-        <item quantity="zero">لا عملاء</item>
-        <item quantity="one">عميل واحد</item>
-        <item quantity="two">عميلان</item>
-        <item quantity="few">%1$s عملاء</item>
-        <item quantity="many">%1$s عميلاً</item>
-        <item quantity="other">%1$s عميل</item>
-    </plurals>
 
     <plurals name="unpair_all_message">
         <item quantity="zero">لا توجد أجهزة مقترنة</item>
