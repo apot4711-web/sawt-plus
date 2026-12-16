@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -330,22 +331,31 @@ public class RecordService extends Service {
         }
     }
 
+    /** LTR isolate so addresses, ports and counts keep order in RTL. */
+    private static String ltr(String value) {
+        return "\u2066" + value + "\u2069";
+    }
+
     private String notificationText() {
         if (!ServiceState.wifiEnabled && ServiceState.clients == 0) {
             return getString(R.string.notification_waiting);
         }
         StringBuilder sb = new StringBuilder();
         if (ServiceState.wifiEnabled) {
-            String count = getResources().getQuantityString(
-                    R.plurals.notification_clients, ServiceState.clients, ServiceState.clients);
+            int clients = ServiceState.clients;
+            String countText = getResources().getQuantityString(
+                    R.plurals.notification_clients, clients,
+                    ltr(String.format(Locale.US, "%d", clients)));
+            String address = ltr(ServiceState.address + ":"
+                    + String.format(Locale.US, "%d", ServiceState.port));
             sb.append(getString(R.string.notification_wifi_status,
-                    ServiceState.address, ServiceState.port, count));
+                    address, countText));
         }
         if (ServiceState.transport != null && ServiceState.transport.contains("ADB")) {
             if (sb.length() > 0) {
                 sb.append(" · ");
             }
-            sb.append("ADB");
+            sb.append(ltr("ADB"));
         }
         return sb.length() == 0 ? getString(R.string.notification_waiting) : sb.toString();
     }

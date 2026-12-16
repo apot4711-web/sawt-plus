@@ -23,6 +23,7 @@ final class TokenStore {
     private static final String KEY_MUTED = "muted";
     private static final String KEY_GAIN = "gain";
     private static final String KEY_THEME = "theme";
+    private static final String KEY_DYNAMIC_COLORS = "dynamic_colors";
     private static final String KEY_LANGUAGE = "language";
     private static final String KEY_BATTERY_ACK = "battery_ack";
     private static final String KEY_USER_STOPPED = "user_stopped";
@@ -33,14 +34,47 @@ final class TokenStore {
     static final String THEME_SYSTEM = "system";
     static final String THEME_LIGHT = "light";
     static final String THEME_DARK = "dark";
-    /** Follows the device night mode and uses the device's own (Material You) palette. */
-    static final String THEME_DYNAMIC = "dynamic";
 
     private final SharedPreferences prefs;
     private final SecureRandom random = new SecureRandom();
 
     TokenStore(Context context) {
         prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        migrateTheme();
+    }
+
+    /**
+     * The old "dynamic" theme mixed a mode (system) with device colors, and
+     * "mono" was removed earlier. Split the stored value into a plain
+     * system/light/dark mode plus an independent dynamic-colors flag, and
+     * persist the result so the migration runs once.
+     */
+    private void migrateTheme() {
+        if (!prefs.contains(KEY_THEME)) {
+            return;
+        }
+        String stored = prefs.getString(KEY_THEME, THEME_DARK);
+        if ("dynamic".equals(stored)) {
+            prefs.edit()
+                    .putString(KEY_THEME, THEME_SYSTEM)
+                    .putBoolean(KEY_DYNAMIC_COLORS, true)
+                    .apply();
+        } else if ("mono".equals(stored)) {
+            prefs.edit()
+                    .putString(KEY_THEME, THEME_DARK)
+                    .putBoolean(KEY_DYNAMIC_COLORS, false)
+                    .apply();
+        } else if (!THEME_SYSTEM.equals(stored)
+                && !THEME_LIGHT.equals(stored)
+                && !THEME_DARK.equals(stored)) {
+            prefs.edit()
+                    .putString(KEY_THEME, THEME_DARK)
+                    .putBoolean(KEY_DYNAMIC_COLORS, false)
+                    .apply();
+        } else if (!prefs.contains(KEY_DYNAMIC_COLORS)) {
+            // Old installs stored only the mode: keep it, device colors off.
+            prefs.edit().putBoolean(KEY_DYNAMIC_COLORS, false).apply();
+        }
     }
 
     boolean transportWifi() {
@@ -74,18 +108,32 @@ final class TokenStore {
         prefs.edit().putFloat(KEY_GAIN, Math.max(0f, Math.min(8f, gain))).apply();
     }
 
-    String theme() {
+    /** Theme mode: system, light or dark. Dynamic colors are stored separately. */
+    String themeMode() {
         // Dark is the app's primary look: a fresh install starts dark.
         String stored = prefs.getString(KEY_THEME, THEME_DARK);
-        // The monochrome theme was removed; fall back for old installs.
-        if ("mono".equals(stored)) {
-            return THEME_DARK;
+        if (THEME_SYSTEM.equals(stored) || THEME_LIGHT.equals(stored)
+                || THEME_DARK.equals(stored)) {
+            return stored;
         }
-        return stored;
+        return THEME_DARK;
     }
 
-    void setTheme(String theme) {
-        prefs.edit().putString(KEY_THEME, theme).apply();
+    void setThemeMode(String mode) {
+        if (!THEME_SYSTEM.equals(mode) && !THEME_LIGHT.equals(mode)
+                && !THEME_DARK.equals(mode)) {
+            mode = THEME_DARK;
+        }
+        prefs.edit().putString(KEY_THEME, mode).apply();
+    }
+
+    /** Device (Material You) colors, independent of the system/light/dark mode. */
+    boolean dynamicColors() {
+        return prefs.getBoolean(KEY_DYNAMIC_COLORS, false);
+    }
+
+    void setDynamicColors(boolean enabled) {
+        prefs.edit().putBoolean(KEY_DYNAMIC_COLORS, enabled).apply();
     }
 
     String language() {
