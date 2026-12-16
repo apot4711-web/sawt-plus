@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 119540);
+    assert_eq!(INDEX_HTML.len(), 136739);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "813337d6e3f4f540d9a8c2cea126196a0b9dc885a281c3b165e887f3b59a4a22"
+        "c265ce0fae9a7bff40a9044b8986832e065f8dcfe65adaf01521bb0911bbfafe"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -662,7 +662,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("119540"));
+        assert_eq!(r.header("content-length"), Some("136739"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -681,7 +681,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("119540"));
+    assert_eq!(r.header("content-length"), Some("136739"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 

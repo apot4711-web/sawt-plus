@@ -60,8 +60,8 @@ Windows sources and the real user daemon/source/phone were not touched.
   disconnect/pair/unpair/gain/mute/autostart/shutdown, token stripping and no
   token in logs/errors.
 - **Web UI** (`src/api.rs` embedding `internal/web/dist`): current strict
-  Material 3 `index.html` (119,540 B, sha256
-  `813337d6e3f4f540d9a8c2cea126196a0b9dc885a281c3b165e887f3b59a4a22`) and
+  Material 3 `index.html` (136,739 B, sha256
+  `c265ce0fae9a7bff40a9044b8986832e065f8dcfe65adaf01521bb0911bbfafe`) and
   `favicon.svg` (947 B, sha256 `333bac…9340`), RTL Arabic branding, USB/ADB
   alert with `/api/host` refresh, closing-page note, CSP/security headers, SPA
   fallback, `HEAD` and static routing parity.

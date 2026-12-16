@@ -105,8 +105,8 @@
       --on-primary-container: #043b2b;
       --secondary: #00677a;
       --on-secondary: #ffffff;
-      --secondary-container: #b3ebf5;
-      --on-secondary-container: #00363f;
+      --secondary-container: #d9e8ec;
+      --on-secondary-container: #17343b;
       --tertiary: #6d4d9c;
       --on-tertiary: #ffffff;
       --tertiary-container: #ebdcff;
@@ -447,14 +447,15 @@
     }
 
     .device-groups { display: flex; flex-direction: column; }
-    .device-group { min-width: 0; padding: 12px 0; border-top: 1px solid var(--outline-variant); }
+    .device-group { min-width: 0; padding: 8px 0; border-top: 1px solid var(--outline-variant); }
     .device-group:first-child { border-top: 0; padding-top: 0; }
+    .device-group:last-child { padding-bottom: 0; }
     .group-head {
       display: flex;
       align-items: center;
       gap: 8px;
-      min-height: 32px;
-      margin-bottom: 4px;
+      min-height: 28px;
+      margin-bottom: 0;
     }
     .group-icon { display: grid; place-items: center; color: var(--on-surface-variant); }
     .group-icon .icon { width: 18px; height: 18px; }
@@ -556,7 +557,7 @@
     }
     .chevron { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on-surface-variant); }
     .chevron .icon, .summary-chevron { width: 20px; height: 20px; }
-    .group-empty { padding: 12px 0; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; font-weight: 400; }
+    .group-empty { padding: 2px 0 4px; color: var(--on-surface-variant); font-size: 14px; line-height: 20px; font-weight: 400; }
 
     details.manual { margin-top: 8px; border-top: 1px solid var(--outline-variant); }
     details.manual summary, .diagnostics-summary {
@@ -593,6 +594,18 @@
       transform: translateY(-50%);
       border-radius: 8px;
       background: var(--outline-variant);
+      overflow: hidden;
+    }
+    .slider-track::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to right,
+        transparent 0 10px,
+        var(--surface-container-low) 10px 14px
+      );
+      pointer-events: none;
     }
     .slider-active {
       position: absolute;
@@ -601,22 +614,47 @@
       width: calc(var(--pct) * 1%);
       border-radius: 8px;
       background: var(--primary);
+      z-index: 1;
+    }
+    .slider-active::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to right,
+        transparent 0 10px,
+        var(--surface-container-low) 10px 14px
+      );
+      pointer-events: none;
     }
     .slider-thumb {
       position: absolute;
       top: 50%;
       width: 20px;
-      height: 20px;
-      border-radius: 50%;
+      height: 40px;
+      border-radius: 8px;
       background: var(--primary);
       color: var(--primary);
-      z-index: 1;
+      box-shadow: var(--shadow-1);
+      z-index: 2;
+    }
+    .slider-thumb::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2px;
+      height: 16px;
+      border-radius: 1px;
+      background: var(--on-primary);
+      opacity: 0.65;
+      transform: translate(-50%, -50%);
     }
     .slider-thumb::after {
       content: "";
       position: absolute;
-      inset: -10px;
-      border-radius: 50%;
+      inset: -8px;
+      border-radius: 12px;
       background: currentColor;
       opacity: 0;
       pointer-events: none;
@@ -734,28 +772,24 @@
       text-align: end;
     }
     .stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 0;
-      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 20px;
+      margin-top: 8px;
       min-width: 0;
       max-width: 100%;
-      border-top: 1px solid var(--outline-variant);
-      border-bottom: 1px solid var(--outline-variant);
     }
     .stats > div {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      padding: 10px 8px;
-      border-inline-end: 1px solid var(--outline-variant);
+      flex-direction: row;
+      align-items: baseline;
+      gap: 6px;
+      padding: 4px 0;
       min-width: 0;
-      overflow: hidden;
+      overflow: visible;
     }
-    .stats > div:last-child { border-inline-end: 0; }
     .stats b { font-size: 16px; line-height: 24px; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
-    .stats span { color: var(--on-surface-variant); font-size: 11px; line-height: 16px; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+    .stats span { color: var(--on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 500; max-width: 100%; overflow-wrap: anywhere; }
     .logs {
       margin: 8px 0 0;
       padding: 0;
@@ -768,8 +802,8 @@
       border: 0;
       background: transparent;
       color: var(--on-surface-variant);
-      direction: ltr;
-      text-align: left;
+      direction: inherit;
+      text-align: start;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       font-family: var(--font-mono);
@@ -780,6 +814,8 @@
     .log-line { display: block; padding: 4px 0; border-bottom: 1px solid var(--outline-variant); }
     .log-line .t { color: var(--on-surface-variant); opacity: 0.75; }
     .log-line .l { display: inline-block; min-width: 46px; font-weight: 500; }
+    .log-line .t, .log-line .l { direction: ltr; unicode-bidi: isolate; }
+    .log-line .m { unicode-bidi: isolate; }
     .log-line.info .l { color: var(--primary); }
     .log-line.warn .l { color: var(--secondary); }
     .log-line.error .l { color: var(--error); }
@@ -847,28 +883,76 @@
     .pref-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
     .pref-text b { display: block; font-size: 14px; line-height: 20px; font-weight: 500; }
     .pref-text small { display: block; margin-top: 2px; color: var(--on-surface-variant); font-size: 12px; line-height: 16px; font-weight: 400; }
-    .pref-select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-    .pref-select select {
-      max-width: 100%;
+    .pref-select { position: relative; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+    .m3-select {
+      display: block;
+      height: 56px;
       min-width: 0;
-      min-height: 48px;
-      padding: 0 16px;
+      max-width: 100%;
+    }
+    .m3-select.full { width: 100%; }
+    .m3-select select {
+      display: block;
+      width: 100%;
+      height: 56px;
+      min-width: 0;
+      max-width: 100%;
+      padding-block: 0;
+      padding-inline: 16px 40px;
       border: 1px solid var(--outline);
       border-radius: 4px;
-      background: var(--surface-container-lowest);
+      background: transparent;
       color: var(--on-surface);
-      font-size: 14px;
-      line-height: 20px;
-      font-weight: 500;
+      font-size: 16px;
+      line-height: 24px;
+      font-weight: 400;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+      text-overflow: ellipsis;
+      transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
     }
-    .pref-select select:disabled { opacity: 0.38; cursor: not-allowed; }
+    .m3-select select:hover { border-color: var(--on-surface); }
+    .m3-select select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .m3-select select:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+    .m3-select select:disabled { opacity: 0.38; cursor: not-allowed; }
+    .m3-select select option { background: var(--surface-container-high); color: var(--on-surface); }
+    .m3-select.inline select { width: auto; min-width: 132px; font-size: 14px; line-height: 20px; font-weight: 500; }
+    .select-label {
+      position: absolute;
+      inset-inline-start: 12px;
+      top: -8px;
+      padding: 0 4px;
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      pointer-events: none;
+    }
+    .m3-select:focus-within .select-label { color: var(--primary); }
+    .select-arrow {
+      position: absolute;
+      inset-inline-end: 12px;
+      top: 50%;
+      width: 20px;
+      height: 20px;
+      transform: translateY(-50%) rotate(90deg);
+      color: var(--on-surface-variant);
+      pointer-events: none;
+    }
+    .m3-select:focus-within .select-arrow { color: var(--primary); }
     .settings-dialog {
       max-height: calc(100dvh - 32px);
       overflow: hidden;
       display: flex;
       flex-direction: column;
     }
-    .settings-dialog .dialog-head { flex: none; min-width: 0; padding-bottom: 12px; border-bottom: 1px solid var(--outline-variant); }
+    .settings-dialog .dialog-head { flex: none; min-width: 0; padding-bottom: 4px; }
     .settings-body {
       flex: 1 1 auto;
       min-height: 0;
@@ -877,19 +961,23 @@
       overflow-x: hidden;
       overflow-y: auto;
       overscroll-behavior: contain;
-      padding: 4px;
+      padding: 12px 4px 4px;
     }
+    .settings-section { min-width: 0; }
+    .settings-section + .settings-section { margin-top: 28px; }
     .settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; min-width: 0; max-width: 100%; }
     .settings-grid > * { min-width: 0; }
+    .settings-grid .pref-row { border-bottom: 0; }
+    .settings-section > .pref-row:last-child { border-bottom: 0; }
     .settings-group {
-      margin: 20px 0 0;
+      margin: 0 0 8px;
       color: var(--on-surface-variant);
       font-size: 14px;
       line-height: 20px;
       font-weight: 500;
     }
-    .settings-body .settings-group:first-child { margin-top: 0; }
-    .settings-dialog .dialog-foot { flex: none; padding-top: 12px; border-top: 1px solid var(--outline-variant); }
+    .settings-grid .pref-row .m3-select { margin-top: 4px; }
+    .settings-dialog .dialog-foot { flex: none; padding-top: 0; }
     .switch { position: relative; width: 52px; height: 32px; flex: none; display: block; cursor: pointer; }
     .switch::after { content: ""; position: absolute; inset: -8px; }
     .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
@@ -937,9 +1025,6 @@
       .live-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .stats > div:nth-child(2) { border-inline-end: 0; }
-      .stats > div:nth-child(-n+2) { border-bottom: 1px solid var(--outline-variant); }
       .settings-grid { grid-template-columns: minmax(0, 1fr); }
       .device-meta .tag { font-size: 11px; padding: 2px 8px; }
       .auto-mark { display: none; }
@@ -998,7 +1083,7 @@
     <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
       <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
     </button>
-    <button id="shutdownBtn" class="icon-btn danger" type="button" aria-label="Stop Sawt+">
+    <button id="shutdownBtn" class="icon-btn" type="button" aria-label="Stop Sawt+">
       <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
     </button>
   </div>
@@ -1118,7 +1203,7 @@
           <div class="slider-active"></div>
           <div class="slider-thumb"></div>
         </div>
-        <input id="gainRange" class="m3-slider" type="range" min="0" max="8" step="0.05" value="1" />
+        <input id="gainRange" class="m3-slider" type="range" min="0" max="8" step="0.05" value="1" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="1.00x" />
       </div>
       <div class="actions">
         <button id="muteBtn" class="btn outlined" type="button" data-i18n="mute">Mute</button>
@@ -1158,8 +1243,8 @@
             <div><span data-i18n="device">Device</span><strong id="deviceText" dir="auto">—</strong></div>
             <div><span data-i18n="address">Address</span><strong id="addressText" class="mono">—</strong></div>
             <div><span data-i18n="transport">Transport</span><strong id="transportText">—</strong></div>
-            <div><span data-i18n="audioFormat">Audio</span><strong id="formatText" dir="ltr">—</strong></div>
-            <div><span data-i18n="uptime">Uptime</span><strong id="uptimeText" class="mono" dir="ltr">—</strong></div>
+            <div><span data-i18n="audioFormat">Audio</span><strong id="formatText" dir="auto">—</strong></div>
+            <div><span data-i18n="uptime">Uptime</span><strong id="uptimeText" dir="auto">—</strong></div>
           </div>
           <div class="stats">
             <div><b id="clientsText" class="mono" dir="ltr">0</b><span data-i18n="clients">clients</span></div>
@@ -1174,7 +1259,7 @@
           <h2 id="logsTitle" class="type-title-small" data-i18n="logs">Log</h2>
           <button id="clearLogs" class="btn text" type="button" data-i18n="clear">Clear</button>
         </div>
-        <pre id="logList" class="logs" dir="ltr"></pre>
+        <pre id="logList" class="logs" dir="auto"></pre>
       </section>
     </div>
   </details>
@@ -1238,80 +1323,85 @@
     </header>
 
     <div class="settings-body">
-      <h3 class="settings-group type-title-small" data-i18n="appearanceGroup">Appearance &amp; language</h3>
-      <div class="settings-grid">
+      <section class="settings-section">
+        <h3 class="settings-group type-title-small" data-i18n="appearanceGroup">Appearance &amp; language</h3>
+        <div class="settings-grid">
+          <div class="pref-row">
+            <label class="pref-select m3-select full">
+              <select id="settingsTheme" aria-labelledby="settingsThemeLabel">
+                <option value="dark" data-i18n="themeDark">Dark</option>
+                <option value="light" data-i18n="themeLight">Light</option>
+              </select>
+              <span id="settingsThemeLabel" class="select-label" data-i18n="theme">Theme</span>
+              <svg class="icon select-arrow" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </label>
+          </div>
+          <div class="pref-row">
+            <label class="pref-select m3-select full">
+              <select id="settingsLang" aria-labelledby="settingsLangLabel">
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </select>
+              <span id="settingsLangLabel" class="select-label" data-i18n="language">Language</span>
+              <svg class="icon select-arrow" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-group type-title-small" data-i18n="computerGroup">Computer</h3>
         <div class="pref-row">
           <div class="pref-text">
-            <b data-i18n="theme">Theme</b>
-          </div>
-          <label class="pref-select">
-            <select id="settingsTheme">
-              <option value="dark" data-i18n="themeDark">Dark</option>
-              <option value="light" data-i18n="themeLight">Light</option>
-            </select>
-          </label>
-        </div>
-        <div class="pref-row">
-          <div class="pref-text">
-            <b data-i18n="language">Language</b>
-          </div>
-          <label class="pref-select">
-            <select id="settingsLang">
-              <option value="ar">العربية</option>
-              <option value="en">English</option>
-            </select>
-          </label>
-        </div>
-      </div>
-
-      <h3 class="settings-group type-title-small" data-i18n="computerGroup">Computer</h3>
-      <div class="pref-row">
-        <div class="pref-text">
-          <b data-i18n="autostart">Start with the computer</b>
-          <small data-i18n="autostartHint">Starts the Sawt+ daemon when you log in to the desktop.</small>
-        </div>
-        <label class="switch">
-          <input id="autostartToggle" type="checkbox" />
-          <span class="switch-track"><span class="switch-thumb"></span></span>
-        </label>
-      </div>
-
-      <h3 class="settings-group type-title-small" data-i18n="connectionGroup">Auto-connection</h3>
-      <div id="autoConnectRow" class="pref-row">
-        <div class="pref-text">
-          <b data-i18n="autoConnect">Auto-connect</b>
-          <small data-i18n="autoConnectHint">Connect saved devices when Sawt+ starts.</small>
-        </div>
-        <label class="switch">
-          <input id="autoConnectToggle" type="checkbox" />
-          <span class="switch-track"><span class="switch-thumb"></span></span>
-        </label>
-      </div>
-      <div class="settings-grid">
-        <div id="launchAppRow" class="pref-row">
-          <div class="pref-text">
-            <b data-i18n="launchApp">Launch the phone app</b>
-            <small data-i18n="launchAppHint">USB only</small>
+            <b data-i18n="autostart">Start with the computer</b>
+            <small data-i18n="autostartHint">Starts the Sawt+ daemon when you log in to the desktop.</small>
           </div>
           <label class="switch">
-            <input id="launchAppToggle" type="checkbox" />
+            <input id="autostartToggle" type="checkbox" />
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
-        <div id="autoTransportRow" class="pref-row">
+      </section>
+
+      <section class="settings-section">
+        <h3 class="settings-group type-title-small" data-i18n="connectionGroup">Auto-connection</h3>
+        <div id="autoConnectRow" class="pref-row">
           <div class="pref-text">
-            <b data-i18n="autoTransport">Preferred connection</b>
-            <small data-i18n="autoTransportShort">On start</small>
+            <b data-i18n="autoConnect">Auto-connect</b>
+            <small data-i18n="autoConnectHint">Connect saved devices when Sawt+ starts.</small>
           </div>
-          <label class="pref-select">
-            <select id="autoTransportSelect">
-              <option value="auto" data-i18n="autoTransportAuto">Automatic</option>
-              <option value="usb" data-i18n="autoTransportUsb">USB/ADB first</option>
-              <option value="wifi" data-i18n="autoTransportWifi">Wi-Fi only</option>
-            </select>
+          <label class="switch">
+            <input id="autoConnectToggle" type="checkbox" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
-      </div>
+        <div class="settings-grid">
+          <div id="launchAppRow" class="pref-row">
+            <div class="pref-text">
+              <b data-i18n="launchApp">Launch the phone app</b>
+              <small data-i18n="launchAppHint">USB only</small>
+            </div>
+            <label class="switch">
+              <input id="launchAppToggle" type="checkbox" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <div id="autoTransportRow" class="pref-row">
+            <div class="pref-text">
+              <b data-i18n="autoTransport">Preferred connection</b>
+              <small data-i18n="autoTransportShort">On start</small>
+            </div>
+            <label class="pref-select m3-select inline">
+              <select id="autoTransportSelect">
+                <option value="auto" data-i18n="autoTransportAuto">Automatic</option>
+                <option value="usb" data-i18n="autoTransportUsb">USB/ADB first</option>
+                <option value="wifi" data-i18n="autoTransportWifi">Wi-Fi only</option>
+              </select>
+              <svg class="icon select-arrow" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </label>
+          </div>
+        </div>
+      </section>
     </div>
     <div class="dialog-foot">
       <button id="settingsClose" class="btn text" type="button" data-i18n="close">Close</button>
@@ -1329,7 +1419,7 @@
     <p id="shutdownDialogText" class="shutdown-text type-body-medium" data-i18n="shutdownText">The computer daemon will stop and this page will disconnect. Recording on the phone keeps running until you stop it in the app or from its notification.</p>
     <div class="dialog-foot">
       <button id="shutdownCancel" class="btn text" type="button" data-i18n="shutdownCancel">Cancel</button>
-      <button id="shutdownConfirm" class="btn danger" type="button">
+      <button id="shutdownConfirm" class="btn tonal" type="button">
         <svg class="icon" aria-hidden="true"><use href="#i-power"></use></svg>
         <span data-i18n="shutdownConfirm">Stop server</span>
       </button>
@@ -1351,10 +1441,10 @@ const I18N = {
     clients: "متصل",
     frames: "إطار",
     dropped: "مفقود",
-    rtt: "استجابة ms",
+    rtt: "زمن الاستجابة (مللي ثانية)",
     connection: "الاتصال",
     target: "الهدف",
-    targetAddress: "عنوان الجهاز أو اسمه (IP:PORT)",
+    targetAddress: "عنوان الجهاز أو اسمه (\u2066IP:PORT\u2069)",
     connect: "اتصال",
     disconnect: "قطع الاتصال",
     unpair: "قطع الاقتران",
@@ -1391,15 +1481,15 @@ const I18N = {
     autoTransport: "تفضيل الاتصال",
     autoTransportHint: "يُستخدم عند بدء صوت+ والاتصال التلقائي مفعّل.",
     autoTransportAuto: "تلقائي",
-    autoTransportUsb: "USB/ADB أولًا",
-    autoTransportWifi: "Wi‑Fi فقط",
+    autoTransportUsb: "\u2066USB/ADB\u2069 أولًا",
+    autoTransportWifi: "واي فاي فقط",
     autoTransportSet: "تم تحديث تفضيل الاتصال",
     autoTransportFailed: "تعذّر تحديث تفضيل الاتصال",
     autoTransportShort: "عند بدء صوت+",
     launchApp: "تشغيل تطبيق الجوال",
-    launchAppHint: "عبر USB فقط",
-    launchAppOn: "تم تفعيل تشغيل تطبيق الجوال عبر USB",
-    launchAppOff: "تم إيقاف تشغيل تطبيق الجوال عبر USB",
+    launchAppHint: "عبر \u2066USB\u2069 (كابل) فقط",
+    launchAppOn: "تم تفعيل تشغيل تطبيق الجوال عبر \u2066USB\u2069 (كابل)",
+    launchAppOff: "تم إيقاف تشغيل تطبيق الجوال عبر \u2066USB\u2069 (كابل)",
     launchAppFailed: "تعذّر تحديث خيار تشغيل تطبيق الجوال",
     settings: "الإعدادات",
     appearanceGroup: "المظهر واللغة",
@@ -1429,7 +1519,9 @@ const I18N = {
     state_streaming: "يبث",
     state_error: "خطأ",
     transport_wifi: "واي فاي",
+    transport_wifi_explain: "واي فاي (شبكة محلية)",
     transport_adb: "USB/ADB",
+    transport_adb_explain: "\u2066USB/ADB\u2069 (اتصال كابل)",
     mono: "أحادي",
     on: "مفعّل",
     off: "متوقف",
@@ -1447,26 +1539,38 @@ const I18N = {
     unmuted: "تم إلغاء الكتم",
     gainSet: "تم ضبط مستوى الصوت",
     daemonOffline: "انقطع الاتصال بالخادم. أعد تشغيله بالأمر: \u2066sawt daemon\u2069",
-    authRequired: "الواجهة تحتاج مفتاح الوصول. افتحها بالأمر: \u2066sawt web\u2069",
+    authRequired: "هذه الصفحة تحتاج رمز الوصول. افتحها بالأمر: \u2066sawt web\u2069",
+    tokenInvalid: "رمز الوصول غير صالح. افتح الصفحة بالأمر: \u2066sawt web\u2069",
+    needPairing: "الجهاز يحتاج إلى اقتران أولًا",
+    adbPairCommand: "أجهزة \u2066USB/ADB\u2069 لا تستخدم رمز الاقتران؛ استخدم الأمر: \u2066sawt adb pair HOST:PORT CODE\u2069",
+    adbUnpairedHint: "أجهزة \u2066USB/ADB\u2069 لا تحتاج إلى اقتران؛ استخدم قطع الاتصال بدلًا من ذلك",
+    noSavedPairing: "لا يوجد اقتران محفوظ لهذا العنوان",
+    pairingRejected: "رُفض الاقتران",
+    canceled: "أُلغيت العملية",
+    requestTimeout: "انتهت مهلة الطلب",
+    serverHttpError: "استجابة غير متوقعة من الخادم",
+    operationFailed: "تعذّر إتمام العملية",
+    daemonStopped: "الخادم متوقف",
+    operationDetail: "التفاصيل التقنية",
     monitorOn: "الاستماع مفعّل",
     monitorOff: "الاستماع متوقف",
     monitorUnsupported: "المتصفح لا يدعم تشغيل الصوت",
     monitorFailed: "تعذّر تشغيل الاستماع",
     monitorWaiting: "بانتظار وصول الصوت…",
     needTarget: "أدخل عنوان الجهاز أولاً",
-    deviceNotFound: "لا يوجد جهاز بهذا الاسم. اختره من القائمة أو أدخل IP:PORT.",
+    deviceNotFound: "لا يوجد جهاز بهذا الاسم. اختره من القائمة أو أدخل عنوان الجهاز \u2066IP:PORT\u2069.",
     needCode: "أدخل رمز الاقتران",
     copy: "نسخ",
     copied: "تم النسخ",
     copyFailed: "تعذّر النسخ؛ انسخ الأمر يدويًا",
-    adbTitle: "USB/ADB",
-    adbMissing: "أداة ADB غير متوفرة على هذا الحاسوب.",
-    adbUnauthorized: "الهاتف غير مصرّح له عبر USB. افتح شاشة الهاتف واقبل تصحيح USB.",
-    adbUsbOff: "تصحيح USB غير مفعّل أو الهاتف غير متصل. فعّل «تصحيح USB» على الهاتف وصّل الكابل واقبل التصريح.",
-    adbNotConnected: "لا يوجد هاتف متصل عبر USB. وصّل الهاتف بكابل بيانات وفعّل «تصحيح USB».",
-    adbNoPermissions: "لا توجد صلاحية لـ adb للوصول إلى الهاتف. ثبّت قواعد udev لأندرويد (مثل android-udev أو مجموعة plugdev) ثم أعد توصيل الكابل.",
-    adbOffline: "الهاتف غير متصل أو أن adb لا يستجيب. أعد توصيل الكابل أو أعد تشغيل adb ثم حاول مجددًا.",
-    adbDocs: "متطلبات USB/ADB",
+    adbTitle: "\u2066USB/ADB\u2069 (اتصال الكابل)",
+    adbMissing: "أداة \u2066ADB\u2069 (جسر تصحيح أندرويد) غير متوفرة على هذا الحاسوب.",
+    adbUnauthorized: "الهاتف غير مصرّح له عبر \u2066USB\u2069 (وضع المطوّر). افتح شاشة الهاتف واقبل تصحيح \u2066USB\u2069.",
+    adbUsbOff: "تصحيح \u2066USB\u2069 (وضع المطوّر) غير مفعّل أو الهاتف غير متصل. فعّل «تصحيح \u2066USB\u2069» على الهاتف وصّل الكابل واقبل التصريح.",
+    adbNotConnected: "لا يوجد هاتف متصل عبر \u2066USB\u2069. وصّل الهاتف بكابل بيانات وفعّل «تصحيح \u2066USB\u2069».",
+    adbNoPermissions: "لا توجد صلاحية لأداة \u2066ADB\u2069 (جسر تصحيح أندرويد) للوصول إلى الهاتف. ثبّت قواعد \u2066udev\u2069 (قواعد أجهزة لينكس) لأندرويد (مثل \u2066android-udev\u2069 أو مجموعة \u2066plugdev\u2069) ثم أعد توصيل الكابل.",
+    adbOffline: "الهاتف غير متصل أو أن أداة \u2066ADB\u2069 (جسر تصحيح أندرويد) لا تستجيب. أعد توصيل الكابل أو أعد تشغيل أداة \u2066ADB\u2069 ثم حاول مجددًا.",
+    adbDocs: "متطلبات \u2066USB/ADB\u2069 (اتصال الكابل)",
     closePageNote: "إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا",
     close: "إغلاق",
     shutdown: "إيقاف «صوت+» على هذا الحاسوب",
@@ -1476,7 +1580,16 @@ const I18N = {
     shutdownCancel: "إلغاء",
     shutdownDone: "أُغلق الخادم، يمكنك إغلاق التبويب.",
     shutdownFailed: "تعذّر إيقاف الخادم",
-    cableMissing: "لم أجد VB-CABLE على هذا الحاسوب. ثبّته من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، أو شغّل \u2066sawt doctor\u2069 للفحص.",
+    cableMissing: "لم أجد \u2066VB-CABLE\u2069 (كابل صوت افتراضي) على هذا الحاسوب. ثبّته من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، أو شغّل \u2066sawt doctor\u2069 للفحص.",
+    logLevelInfo: "معلومة",
+    logLevelWarn: "تحذير",
+    logLevelError: "خطأ",
+    kHzUnit: "كيلوهرتز",
+    msUnit: "مللي ثانية",
+    channelCount: "قنوات",
+    uptimeHour: "س",
+    uptimeMinute: "د",
+    uptimeSecond: "ث",
     lightMode: "الوضع الفاتح",
     darkMode: "الوضع الداكن"
   },
@@ -1570,7 +1683,9 @@ const I18N = {
     state_streaming: "streaming",
     state_error: "error",
     transport_wifi: "Wi-Fi",
+    transport_wifi_explain: "Wi-Fi (local network)",
     transport_adb: "USB/ADB",
+    transport_adb_explain: "USB/ADB (cable connection)",
     mono: "mono",
     on: "on",
     off: "off",
@@ -1589,6 +1704,18 @@ const I18N = {
     gainSet: "Input level updated",
     daemonOffline: "Lost contact with this daemon. Restart it with: \u2066sawt daemon\u2069",
     authRequired: "This page needs the local access token. Open it with: \u2066sawt web\u2069",
+    tokenInvalid: "The access token is invalid. Open the page with: \u2066sawt web\u2069",
+    needPairing: "This device requires pairing first",
+    adbPairCommand: "USB/ADB devices do not use pairing codes; run: \u2066sawt adb pair HOST:PORT CODE\u2069",
+    adbUnpairedHint: "USB/ADB devices are not paired; use disconnect instead",
+    noSavedPairing: "No saved pairing for this address",
+    pairingRejected: "Pairing rejected",
+    canceled: "Operation canceled",
+    requestTimeout: "The request timed out",
+    serverHttpError: "Unexpected response from the server",
+    operationFailed: "The operation failed",
+    daemonStopped: "The daemon is stopped",
+    operationDetail: "Technical details",
     monitorOn: "Monitor on",
     monitorOff: "Monitor off",
     monitorUnsupported: "This browser cannot play audio",
@@ -1618,6 +1745,15 @@ const I18N = {
     shutdownDone: "The daemon is closed. You can close this tab.",
     shutdownFailed: "Could not stop the daemon",
     cableMissing: "VB-CABLE was not found on this computer. Install it from \u2066www.vb-cable.com\u2069 and reboot, or run \u2066sawt doctor\u2069.",
+    logLevelInfo: "INFO",
+    logLevelWarn: "WARN",
+    logLevelError: "ERROR",
+    kHzUnit: "kHz",
+    msUnit: "ms",
+    channelCount: "ch",
+    uptimeHour: "h",
+    uptimeMinute: "m",
+    uptimeSecond: "s",
     lightMode: "Light mode",
     darkMode: "Dark mode"
   }
@@ -1665,7 +1801,8 @@ const ui = {
   adbCommand: "",
   host: null,
   hostAt: 0,
-  hostLoading: false
+  hostLoading: false,
+  authBannerKey: ""
 };
 /** Guards the await between the click and the WebSocket being stored. */
 let monitorStarting = false;
@@ -1698,6 +1835,8 @@ function applyLanguage() {
   renderLogs();
   renderMonitor();
   renderAdbAlert();
+  updateGainSlider();
+  if (ui.authBannerKey) showBanner(t(ui.authBannerKey));
 }
 
 function toast(message, kind) {
@@ -1731,6 +1870,193 @@ function formatLogTime(date) {
   return pad(date.getHours()) + ":" + pad(date.getMinutes()) + ":" + pad(date.getSeconds());
 }
 
+function isoLtr(text) {
+  const value = String(text == null ? "" : text);
+  return value ? "\u2066" + value + "\u2069" : "";
+}
+
+function maskSensitive(value) {
+  let text = String(value == null ? "" : value);
+  text = text.replace(/\b(Bearer\s+)[^\s"'`,;]+/gi, "$1••••");
+  text = text.replace(/\b(sawt_api=)[^;\s"'`]+/gi, "$1••••");
+  text = text.replace(/([?&]token=)[^&\s"'`]+/gi, "$1••••");
+  text = text.replace(/("(?:token|access_token|api_token)"\s*:\s*")[^"]*(")/gi, "$1••••$2");
+  text = text.replace(/('(?:token|access_token|api_token)'\s*:\s*')[^']*(')/gi, "$1••••$2");
+  text = text.replace(/\b(token|access_token|api_token)(\s*[=:]\s*)[^\s"',;}\]]+/gi, "$1$2••••");
+  return text;
+}
+
+function arabicErrorDetail(raw) {
+  const detail = String(raw == null ? "" : raw).trim();
+  if (!detail) return "";
+  const mapped = mapKnownError(detail);
+  if (mapped) return mapped;
+  return isoLtr(maskSensitive(detail));
+}
+
+function mapKnownError(raw) {
+  const text = String(raw == null ? "" : raw).trim();
+  if (!text) return "";
+  const lower = text.toLowerCase();
+  let m;
+  if (/invalid api token/.test(lower)) return t("tokenInvalid");
+  if (/unauthorized/.test(lower)) return t("authRequired");
+  if (/target is required/.test(lower)) return t("needTarget");
+  if (/device requires pairing/.test(lower)) return t("needPairing");
+  if (/adb devices do not use pairing codes/.test(lower)) return t("adbPairCommand");
+  if (/adb devices are not paired/.test(lower)) return t("adbUnpairedHint");
+  if (/^adb not found$/.test(lower)) return t("adbMissing");
+  if ((m = /^no saved pairing for\s+(.+)$/i.exec(text))) return t("noSavedPairing") + ": " + isoLtr(m[1]);
+  if (/^context canceled$/.test(lower)) return t("canceled");
+  if (/^(i\/o timeout|timeout|request timed out|context deadline exceeded)$/.test(lower)) {
+    return t("requestTimeout");
+  }
+  if (/daemon is shut down/.test(lower)) return t("daemonStopped");
+  if ((m = /^pairing rejected:\s*(.+)$/i.exec(text))) {
+    return t("pairingRejected") + ": " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^pairing failed:\s*(.+)$/i.exec(text))) {
+    return t("pairFailed") + ": " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^connect to\s+(\S+):\s*(.+)$/i.exec(text))) {
+    return t("connectFailed") + " (" + isoLtr(m[1]) + "): " + arabicErrorDetail(m[2]);
+  }
+  if (/^(failed to fetch|networkerror|load failed|network request failed)/i.test(lower)) {
+    return t("daemonOffline");
+  }
+  if ((m = /^(?:HTTP\s+)?(\d{3})$/.exec(text))) {
+    return t("serverHttpError") + " (" + isoLtr("HTTP " + m[1]) + ")";
+  }
+  return null;
+}
+
+function formatError(err) {
+  const raw = err && err.message != null ? String(err.message) : String(err == null ? "" : err);
+  const masked = maskSensitive(raw);
+  if (lang !== "ar") return masked;
+  const mapped = mapKnownError(raw);
+  if (mapped) return mapped;
+  if (!masked) return t("operationFailed");
+  return t("operationFailed") + ": " + isoLtr(masked);
+}
+
+function arabicLogMessage(raw) {
+  const original = maskSensitive(raw).trim();
+  let m;
+  if ((m = /^gain set to ([0-9.]+x)$/i.exec(original))) {
+    return "ضبط مستوى الصوت على " + isoLtr(m[1]);
+  }
+  if (/^microphone muted$/i.test(original)) return "تم كتم صوت لاقط الصوت";
+  if (/^microphone unmuted$/i.test(original)) return "تم إلغاء كتم صوت لاقط الصوت";
+  if ((m = /^audio source ready:\s*(.+)$/i.exec(original))) {
+    return "مصدر الصوت جاهز: " + isoLtr(m[1]);
+  }
+  if ((m = /^sawt\s+(\S+)\s+started$/i.exec(original))) {
+    return "تم تشغيل صوت+ الإصدار " + isoLtr(m[1]);
+  }
+  if ((m = /^streaming from\s+(.+?)\s+\((\d+)\s*Hz,\s*(\d+)\s*ch\)$/i.exec(original))) {
+    return "البث من " + isoLtr(m[1]) + " (" + isoLtr(m[2]) + " " + t("kHzUnit") + "، "
+      + isoLtr(m[3]) + " " + t("channelCount") + ")";
+  }
+  if ((m = /^streaming over ADB from\s+(.+)$/i.exec(original))) {
+    return "البث عبر USB/ADB (اتصال كابل) من " + isoLtr(m[1]);
+  }
+  if ((m = /^unpaired\s+(.+)$/i.exec(original))) return "تم قطع اقتران " + isoLtr(m[1]);
+  if ((m = /^paired with\s+(.+)$/i.exec(original))) return "تم الاقتران مع " + isoLtr(m[1]);
+  if ((m = /^pairing with\s+(.+)$/i.exec(original))) return "جارٍ الاقتران مع " + isoLtr(m[1]);
+  if ((m = /^pairing failed:\s*(.+)$/i.exec(original))) {
+    return "فشل الاقتران: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^pairing rejected:\s*(.+)$/i.exec(original))) {
+    return "رُفض الاقتران: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^pairing required for\s+(.+?);\s*use the pair command$/i.exec(original))) {
+    return "الاقتران مطلوب لـ " + isoLtr(m[1]) + "؛ استخدم أمر الاقتران";
+  }
+  if ((m = /^pairing throttled:\s*(.+)$/i.exec(original))) {
+    return "تم تقييد محاولات الاقتران: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^pinned TLS certificate for\s+(.+)$/i.exec(original))) {
+    return "تم تثبيت شهادة TLS (أمان النقل) لـ " + isoLtr(m[1]);
+  }
+  if ((m = /^network discovery:\s*(.+)$/i.exec(original))) {
+    return "اكتشاف الشبكة: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^close source:\s*(.+)$/i.exec(original))) {
+    return "إغلاق مصدر الصوت: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^save config:\s*(.+)$/i.exec(original))) {
+    return "حفظ الإعدادات: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^save rediscovered address:\s*(.+)$/i.exec(original))) {
+    return "حفظ العنوان المعاد اكتشافه: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^rediscovered\s+(.+?)\s+at\s+(.+)$/i.exec(original))) {
+    return "أُعيد اكتشاف " + isoLtr(m[1]) + " على " + isoLtr(m[2]);
+  }
+  if ((m = /^USB preferred:\s*switching to\s+(.+)$/i.exec(original))) {
+    return "USB/ADB (اتصال كابل) مفضّل: التحويل إلى " + isoLtr(m[1]);
+  }
+  if ((m = /^USB device\s+(.+?)\s+attached;\s*auto-connecting$/i.exec(original))) {
+    return "تم توصيل جهاز USB (كابل) " + isoLtr(m[1]) + "؛ جارٍ الاتصال التلقائي";
+  }
+  if ((m = /^auto-connecting to\s+(.+)$/i.exec(original))) {
+    return "جارٍ الاتصال التلقائي بـ " + isoLtr(m[1]);
+  }
+  if ((m = /^auto-connect:\s*(.+)$/i.exec(original))) {
+    return "الاتصال التلقائي: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^auto-connect USB:\s*(.+)$/i.exec(original))) {
+    return "الاتصال التلقائي عبر USB: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^adb hotplug auto-connect:\s*(.+)$/i.exec(original))) {
+    return "الاتصال التلقائي عند توصيل USB/ADB: " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^device:\s*(.+)$/i.exec(original))) return "الجهاز: " + arabicErrorDetail(m[1]);
+  if ((m = /^adb:\s*(.+)$/i.exec(original))) {
+    return "أداة ADB (جسر تصحيح أندرويد): " + arabicErrorDetail(m[1]);
+  }
+  if ((m = /^permissions:\s*(.+)$/i.exec(original))) return "الصلاحيات: " + arabicErrorDetail(m[1]);
+  if (/^Sawt\+ app is already running; not relaunching it$/i.test(original)) {
+    return "تطبيق صوت+ يعمل بالفعل؛ لم يُعد تشغيله";
+  }
+  if (/^Sawt\+ app is not running; USB auto-launch is disabled in settings$/i.test(original)) {
+    return "تطبيق صوت+ لا يعمل؛ التشغيل التلقائي عبر USB (كابل) معطّل في الإعدادات";
+  }
+  if ((m = /^waiting for ADB device\s+(.+)$/i.exec(original))) {
+    return "بانتظار جهاز ADB (جسر تصحيح أندرويد) " + isoLtr(m[1]);
+  }
+  if (/^ADB server was stale/i.test(original)) {
+    return "كان خادم ADB (جسر تصحيح أندرويد) قديمًا؛ أُعيد تشغيله";
+  }
+  if ((m = /^rediscover:\s*no pinned certificate for\s+(.+?);\s*refusing to follow mDNS to\s+(.+?)\s*\(re-pair to establish identity\)$/i.exec(original))) {
+    return "إعادة الاكتشاف: لا توجد شهادة مثبتة لـ " + isoLtr(m[1]) + "؛ رُفض اتباع mDNS (اكتشاف الشبكة) إلى "
+      + isoLtr(m[2]) + " (أعد الاقتران لتثبيت الهوية)";
+  }
+  if ((m = /^rediscover:\s*(.+)$/i.exec(original))) return "إعادة الاكتشاف: " + arabicErrorDetail(m[1]);
+  if ((m = /^automatic lookup for\s+(.+?)\s+failed:\s*(.+)$/i.exec(original))) {
+    return "فشل البحث التلقائي عن " + isoLtr(m[1]) + ": " + arabicErrorDetail(m[2]);
+  }
+  if ((m = /^reconnecting in\s+(.+)$/i.exec(original))) {
+    return "إعادة الاتصال بعد " + isoLtr(m[1]);
+  }
+  if ((m = /^USB switch:\s*(.+)$/i.exec(original))) {
+    return "التحويل إلى USB/ADB: " + arabicErrorDetail(m[1]);
+  }
+  return original.replace(/\bmicrophone\b/gi, "لاقط الصوت");
+}
+
+function displayLogMessage(message) {
+  const masked = maskSensitive(message);
+  return lang === "ar" ? arabicLogMessage(masked) : masked;
+}
+
+function logLevelLabel(level) {
+  const name = String(level || "info").toLowerCase();
+  const key = "logLevel" + name.charAt(0).toUpperCase() + name.slice(1);
+  return (I18N[lang] && I18N[lang][key]) || name.toUpperCase();
+}
+
 function isAdbErrorText(text) {
   const s = String(text || "");
   return /adb\s*(not found|missing|unavailable|not installed)/i.test(s) ||
@@ -1749,7 +2075,11 @@ async function api(path, method = "GET", body) {
   let data = {};
   try { data = await res.json(); } catch (_) {}
   if (!res.ok) {
-    throw new Error(data.error || ("HTTP " + res.status));
+    const message = data.error || ("HTTP " + res.status);
+    if (res.status === 401) {
+      ui.authBannerKey = /invalid api token/i.test(message) ? "tokenInvalid" : "authRequired";
+    }
+    throw new Error(message);
   }
   return data;
 }
@@ -1763,7 +2093,22 @@ function stateLabel(state) {
 function transportLabel(transport) {
   if (!transport) return t("none");
   const key = "transport_" + String(transport).toLowerCase();
+  if (lang === "ar") {
+    const explained = key + "_explain";
+    if (I18N.ar[explained]) return I18N.ar[explained];
+  }
   return I18N[lang][key] || transport;
+}
+
+function formatAudioFormat(st) {
+  if (!st || !st.rate) return t("none");
+  const rate = (st.rate / 1000) + " " + t("kHzUnit");
+  const channels = st.channels === 1
+    ? t("mono")
+    : formatCount(st.channels || 0) + " " + t("channelCount");
+  const frame = st.frame_ms + " " + t("msUnit");
+  if (lang === "ar") return rate + " · " + channels + " · " + frame;
+  return isoLtr(rate) + " · " + channels + " · " + isoLtr(frame);
 }
 
 function formatUptime(since) {
@@ -1774,6 +2119,10 @@ function formatUptime(since) {
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = seconds % 60;
+  if (lang === "ar") {
+    if (h > 0) return h + " " + t("uptimeHour") + " " + String(m).padStart(2, "0") + " " + t("uptimeMinute");
+    return m + " " + t("uptimeMinute") + " " + String(s).padStart(2, "0") + " " + t("uptimeSecond");
+  }
   if (h > 0) return h + "h " + String(m).padStart(2, "0") + "m";
   return m + "m " + String(s).padStart(2, "0") + "s";
 }
@@ -2029,8 +2378,13 @@ function updateGainSlider() {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const slider = $("gainSlider");
   if (slider) slider.style.setProperty("--pct", String(Math.max(0, Math.min(100, pct))));
+  const text = value.toFixed(2) + "x";
   const out = $("gainOut");
-  if (out) out.textContent = value.toFixed(2) + "x";
+  if (out) out.textContent = text;
+  input.setAttribute("aria-valuemin", String(min));
+  input.setAttribute("aria-valuemax", String(max));
+  input.setAttribute("aria-valuenow", value.toFixed(2));
+  input.setAttribute("aria-valuetext", text);
 }
 
 function setSliderDragged(dragged) {
@@ -2229,10 +2583,7 @@ function renderStatus(st) {
   $("deviceText").textContent = st.device || t("none");
   $("addressText").textContent = st.address || t("none");
   $("transportText").textContent = transportLabel(st.transport);
-  const channels = st.channels === 1 ? t("mono") : (st.channels || 0) + " ch";
-  $("formatText").textContent = st.rate
-    ? "\u2066" + (st.rate / 1000) + " kHz\u2069 · " + channels + " · \u2066" + st.frame_ms + " ms\u2069"
-    : t("none");
+  $("formatText").textContent = formatAudioFormat(st);
   $("uptimeText").textContent = formatUptime(st.since);
   ui.lastUptime = Date.now();
 
@@ -2264,7 +2615,7 @@ function renderStatus(st) {
     const cableMissing = err.includes("VB-CABLE not found") ||
       err.includes("no audio playback devices found");
     if (isAdbErrorText(err) || (adbContext() && /unauthorized/i.test(err))) showBanner("");
-    else showBanner(cableMissing ? t("cableMissing") : err);
+    else showBanner(cableMissing ? t("cableMissing") : formatError(err));
   } else if (!badge.classList.contains("offline")) {
     showBanner("");
   }
@@ -2395,7 +2746,7 @@ async function confirmShutdown() {
     $("shutdownConfirm").disabled = false;
     $("shutdownBtn").disabled = false;
     closeShutdownDialog();
-    toast(t("shutdownFailed") + (err && err.message ? ": " + err.message : ""), "error");
+    toast(t("shutdownFailed") + (err ? ": " + formatError(err) : ""), "error");
     return;
   }
   closeShutdownDialog();
@@ -2496,17 +2847,20 @@ function renderLogs() {
   const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 24;
   const frag = document.createDocumentFragment();
   ui.logs.slice(-250).forEach((entry) => {
+    const levelName = entry.level || "info";
     const line = document.createElement("span");
-    line.className = "log-line " + (entry.level || "info");
+    line.className = "log-line " + levelName;
     const time = document.createElement("span");
     time.className = "t";
     const date = entry.time ? new Date(entry.time) : new Date();
     time.textContent = formatLogTime(date) + " ";
     const level = document.createElement("span");
     level.className = "l";
-    level.textContent = String(entry.level || "info").toUpperCase();
+    level.textContent = logLevelLabel(levelName);
     const message = document.createElement("span");
-    message.textContent = " " + (entry.message || "");
+    message.className = "m";
+    message.dir = "auto";
+    message.textContent = " " + displayLogMessage(entry.message || "");
     line.append(time, level, message);
     frag.append(line);
   });
@@ -2567,7 +2921,7 @@ async function connectTo(target) {
     renderAdbAlert();
     return true;
   } catch (err) {
-    toast(err.message, "error");
+    toast(formatError(err), "error");
     return false;
   }
 }
@@ -2579,7 +2933,7 @@ async function disconnectDevice() {
     refreshAfterDisconnect();
     return true;
   } catch (err) {
-    toast(err.message, "error");
+    toast(formatError(err), "error");
     return false;
   }
 }
@@ -2628,7 +2982,7 @@ async function unpairDevice(target) {
     await loadSaved();
     return true;
   } catch (err) {
-    toast(err.message, "error");
+    toast(formatError(err), "error");
     return false;
   }
 }
@@ -2651,7 +3005,7 @@ async function setAutoConnect(next) {
     renderSettings();
   } catch (err) {
     renderSettings();
-    toast(t("autoConnectFailed") + ": " + err.message, "error");
+    toast(t("autoConnectFailed") + ": " + formatError(err), "error");
   }
 }
 
@@ -2675,7 +3029,7 @@ async function setAutoTransport(next) {
     renderAdbAlert();
   } catch (err) {
     renderSettings();
-    toast(t("autoTransportFailed") + ": " + err.message, "error");
+    toast(t("autoTransportFailed") + ": " + formatError(err), "error");
   }
 }
 
@@ -2697,7 +3051,7 @@ async function setLaunchApp(next) {
     renderSettings();
   } catch (err) {
     renderSettings();
-    toast(t("launchAppFailed") + ": " + err.message, "error");
+    toast(t("launchAppFailed") + ": " + formatError(err), "error");
   }
 }
 
@@ -2710,7 +3064,7 @@ async function setAutostart(enabled) {
     toast(t(enabled ? "autostartOn" : "autostartOff"));
   } catch (err) {
     renderSettings();
-    toast(t("autostartFailed") + ": " + err.message, "error");
+    toast(t("autostartFailed") + ": " + formatError(err), "error");
   }
 }
 
@@ -2762,7 +3116,7 @@ async function dialogPair() {
     await loadSaved();
     await connectTo(address);
   } catch (err) {
-    toast(err.message, "error");
+    toast(formatError(err), "error");
   } finally {
     button.disabled = false;
   }
@@ -2816,9 +3170,9 @@ async function manualConnect() {
 async function doGain(value) {
   try {
     await api("/api/gain", "POST", { gain: value });
-    toast(t("gainSet") + ": " + value.toFixed(2) + "x");
+    toast(t("gainSet") + ": " + isoLtr(value.toFixed(2) + "x"));
   } catch (err) {
-    toast(err.message, "error");
+    toast(formatError(err), "error");
   }
 }
 
@@ -2828,7 +3182,7 @@ async function doMute() {
     await api("/api/mute", "POST", { mute: next });
     toast(next ? t("muted") : t("unmuted"));
   } catch (err) {
-    toast(err.message, "error");
+    toast(formatError(err), "error");
   }
 }
 
@@ -2843,11 +3197,11 @@ async function doDiscover() {
     ui.discoverError = data.error ? String(data.error) : "";
     if (ui.discoverError && isAdbErrorText(ui.discoverError)) ui.adbAttempted = true;
     renderDevices();
-    if (data.error) toast(data.error, "error");
-    else toast(ui.discovered.length + " " + t("found"));
+    if (data.error) toast(formatError(data.error), "error");
+    else toast(isoLtr(String(ui.discovered.length)) + " " + t("found"));
   } catch (err) {
     ui.adbAttempted = true;
-    toast(t("discoverFailed") + ": " + err.message, "error");
+    toast(t("discoverFailed") + ": " + formatError(err), "error");
   } finally {
     button.disabled = false;
     label.textContent = t("discover");
@@ -2961,10 +3315,16 @@ function connectEvents() {
   ui.events = source;
   source.onopen = () => {
     $("connBadge").classList.remove("offline");
+    ui.authBannerKey = "";
     stopPolling();
   };
   source.onerror = () => {
     if (ui.shuttingDown) return;
+    if (ui.authBannerKey) {
+      $("connBadge").classList.add("offline");
+      showBanner(t(ui.authBannerKey));
+      return;
+    }
     $("connBadge").classList.add("offline");
     showBanner(t("daemonOffline"));
     startPolling();
@@ -3100,8 +3460,15 @@ loadConfig();
 quietDiscover();
 api("/api/status").then(renderStatus).catch((err) => {
   if (ui.shuttingDown) return;
-  const unauthorized = err && /unauthorized/i.test(err.message || "");
-  showBanner(t(unauthorized ? "authRequired" : "daemonOffline"));
+  const raw = err && err.message ? String(err.message) : "";
+  const invalidToken = /invalid api token/i.test(raw);
+  const unauthorized = /unauthorized/i.test(raw);
+  if (invalidToken || unauthorized) {
+    ui.authBannerKey = invalidToken ? "tokenInvalid" : "authRequired";
+    showBanner(t(ui.authBannerKey));
+  } else {
+    showBanner(t("daemonOffline"));
+  }
 });
 ui.uptimeTimer = setInterval(updateUptime, 1000);
 </script>
