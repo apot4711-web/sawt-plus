@@ -62,10 +62,6 @@ func (d *Daemon) startADBHotplug() {
 func (d *Daemon) adbHotplugLoop(ctx context.Context) {
 	defer d.wg.Done()
 	seen := make(map[string]bool)
-	trackerCtx, cancelTracker := context.WithCancel(ctx)
-	defer cancelTracker()
-	tracker, _ := adb.StartDeviceTracker(trackerCtx)
-	defer func() { tracker.Close() }()
 
 	select {
 	case <-ctx.Done():
@@ -73,8 +69,18 @@ func (d *Daemon) adbHotplugLoop(ctx context.Context) {
 	case <-time.After(adbHotplugInitialDelay):
 	}
 	// Initial baseline scan: devices already attached at startup are treated
-	// exactly like the old first poll, just much sooner.
+	// exactly like the old first poll, just much sooner. It must complete a
+	// serialized short `adb devices` call before the persistent tracker is
+	// spawned, so the local adb server is bootstrapped without racing two adb
+	// clients at startup.
 	present := d.adbHotplugScan(ctx, seen)
+	if ctx.Err() != nil {
+		return
+	}
+	trackerCtx, cancelTracker := context.WithCancel(ctx)
+	defer cancelTracker()
+	tracker, _ := adb.StartDeviceTracker(trackerCtx)
+	defer func() { tracker.Close() }()
 	fallback := time.NewTimer(adbHotplugInterval)
 	defer fallback.Stop()
 	takeover := time.NewTicker(adbHotplugTakeoverInterval)

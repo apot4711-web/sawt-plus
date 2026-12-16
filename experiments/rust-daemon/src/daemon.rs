@@ -46,6 +46,9 @@ const ADB_HOTPLUG_TAKEOVER_INTERVAL: Duration = Duration::from_secs(1);
 const ADB_RECONNECT_BASE_BACKOFF: Duration = Duration::from_secs(1);
 const ADB_RECONNECT_MAX_BACKOFF: Duration = Duration::from_secs(2);
 const ADB_RECONNECT_RESET_AFTER: Duration = Duration::from_secs(5);
+const ADB_SERVICE_RETRY_BASE: Duration = Duration::from_millis(250);
+const ADB_SERVICE_RETRY_MAX: Duration = Duration::from_secs(1);
+const ADB_PRESENCE_CHECK_INTERVAL: Duration = Duration::from_secs(5);
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
 
 fn clamp_retry_after(d: Duration) -> Duration {
@@ -68,6 +71,35 @@ pub enum State {
     Connecting,
     Streaming,
     Error,
+}
+
+enum AdbStreamOutcome {
+    /// The connection delivered audio/data and ended, or setup/connect failed;
+    /// return to the outer reconnect loop so setup runs again.
+    Ended(Result<(), String>),
+    /// The local forward accepted the TCP connection but the remote closed or
+    /// failed before sending any audio: the phone app service is not ready yet.
+    NotReady(String),
+}
+
+struct AdbForwardGuard<'a> {
+    manager: &'a adb::Manager,
+    port: i32,
+}
+
+impl Drop for AdbForwardGuard<'_> {
+    fn drop(&mut self) {
+        self.manager.remove_forward(self.port);
+    }
+}
+
+fn is_adb_conn_reset(err: &std::io::Error) -> bool {
+    matches!(
+        err.kind(),
+        std::io::ErrorKind::ConnectionReset
+            | std::io::ErrorKind::ConnectionAborted
+            | std::io::ErrorKind::BrokenPipe
+    )
 }
 
 impl State {
@@ -2050,13 +2082,19 @@ impl Daemon {
 
     fn adb_hotplug_loop(&self, cancel: Cancel) {
         let mut seen: HashMap<String, bool> = HashMap::new();
-        let mut tracker = adb::TrackDevices::spawn().ok();
         // Let explicit startup auto-connect/stream selection settle first
         // (the old watcher waited a full 3 s poll before its first scan).
         if cancel.wait_timeout(ADB_HOTPLUG_INITIAL_DELAY) {
             return;
         }
+        // Run the initial serialized short `adb devices` scan before spawning
+        // the persistent tracker, so the local adb server is bootstrapped by
+        // one serialized client instead of racing track-devices at startup.
         let mut present = self.adb_hotplug_scan(&cancel, &mut seen);
+        if cancel.is_cancelled() {
+            return;
+        }
+        let mut tracker = adb::TrackDevices::spawn().ok();
         let mut next_fallback = Instant::now() + ADB_HOTPLUG_INTERVAL;
         let mut next_takeover = Instant::now() + ADB_HOTPLUG_TAKEOVER_INTERVAL;
         loop {
@@ -2174,6 +2212,32 @@ impl Daemon {
         }
     }
 
+    fn adb_device_present(&self, cancel: &Cancel, serial: &str) -> Result<bool, String> {
+        let m = adb::Manager::new("");
+        let devices = m.devices(Duration::from_secs(5), Some(cancel))?;
+        Ok(devices
+            .iter()
+            .any(|dev| dev.state == "device" && (serial.is_empty() || dev.serial == serial)))
+    }
+
+    fn announce_adb_stream(&self, serial: &str, device_name: &str) {
+        self.set_state(State::Streaming, None);
+        {
+            let mut st = self.inner.status.lock().unwrap_or_else(|e| e.into_inner());
+            st.transport = "adb".to_string();
+            st.address = format!("adb:{serial}");
+            st.device = first_non_empty(&[device_name, serial, "Android device"]).to_string();
+            st.clients = 1;
+        }
+        self.log(
+            "info",
+            format!(
+                "streaming over ADB from {}",
+                first_non_empty(&[serial, "device"])
+            ),
+        );
+    }
+
     fn stream_adb(&self, cancel: &Cancel, serial_arg: &str) -> Result<(), String> {
         if !adb::available() {
             return Err("adb not found".to_string());
@@ -2227,58 +2291,88 @@ impl Daemon {
             self.log("info", "Sawt+ app is already running; not relaunching it");
         }
         let port = m.forward("localabstract:sawt-plus")?;
-        let res = match self.ensure_source() {
-            Ok(_) => self.stream_adb_conn(cancel, &m, &serial, port, &token, &device_name),
-            Err(err) => Err(err),
-        };
-        m.remove_forward(port);
-        res
-    }
-
-    fn stream_adb_conn(
-        &self,
-        cancel: &Cancel,
-        _m: &adb::Manager,
-        serial: &str,
-        port: i32,
-        token: &str,
-        device_name: &str,
-    ) -> Result<(), String> {
-        if cancel.is_cancelled() {
-            return Err("context canceled".to_string());
-        }
-        let addr = format!("127.0.0.1:{port}");
-        let mut conn = TcpStream::connect_timeout(
-            &addr.parse().map_err(|e| format!("resolve {addr}: {e}"))?,
-            Duration::from_secs(10),
-        )
-        .map_err(|e| e.to_string())?;
-        if !token.is_empty() {
-            conn.set_write_timeout(Some(Duration::from_secs(10)))
-                .map_err(|e| e.to_string())?;
-            conn.write_all(protocol::adb_auth_line(Some(token)).as_bytes())
-                .map_err(|e| format!("adb auth: {e}"))?;
-        } else {
+        let _forward = AdbForwardGuard { manager: &m, port };
+        self.ensure_source()?;
+        if token.is_empty() {
             self.log(
                 "info",
                 "ADB: no unambiguous pairing token; relying on the phone's UID trust (app 2.2.0+)",
             );
         }
-        self.set_state(State::Streaming, None);
-        {
-            let mut st = self.inner.status.lock().unwrap_or_else(|e| e.into_inner());
-            st.transport = "adb".to_string();
-            st.address = format!("adb:{serial}");
-            st.device = first_non_empty(&[device_name, serial, "Android device"]).to_string();
-            st.clients = 1;
+
+        // Keep the forward alive and retry only the local TCP stream while the
+        // phone is present but its app service is not listening yet. This
+        // avoids running the full adb setup (dumpsys/pidof/forward) every 2 s;
+        // one cheap `adb devices` presence check runs every 5 s instead.
+        let mut retry_delay = ADB_SERVICE_RETRY_BASE;
+        let mut next_presence = Instant::now() + ADB_PRESENCE_CHECK_INTERVAL;
+        let mut not_ready_logged = false;
+        loop {
+            if cancel.is_cancelled() {
+                return Err("context canceled".to_string());
+            }
+            match self.stream_adb_conn(cancel, &serial, port, &token, &device_name) {
+                AdbStreamOutcome::Ended(res) => return res,
+                AdbStreamOutcome::NotReady(err) => {
+                    if cancel.is_cancelled() {
+                        return Err("context canceled".to_string());
+                    }
+                    if !not_ready_logged {
+                        self.log("error", format!("adb: {err}"));
+                        self.set_state(State::Error, Some(err));
+                        not_ready_logged = true;
+                    }
+                    if Instant::now() >= next_presence {
+                        next_presence = Instant::now() + ADB_PRESENCE_CHECK_INTERVAL;
+                        match self.adb_device_present(cancel, &serial) {
+                            Ok(true) => {}
+                            Ok(false) => {
+                                let who = first_non_empty(&[&serial, "(default)"]);
+                                return Err(format!("adb device {who} disappeared"));
+                            }
+                            Err(e) => return Err(e),
+                        }
+                    }
+                    if cancel.sleep(retry_delay) {
+                        return Err("context canceled".to_string());
+                    }
+                    retry_delay = (retry_delay * 2).min(ADB_SERVICE_RETRY_MAX);
+                }
+            }
         }
-        self.log(
-            "info",
-            format!(
-                "streaming over ADB from {}",
-                first_non_empty(&[serial, "device"])
-            ),
-        );
+    }
+
+    fn stream_adb_conn(
+        &self,
+        cancel: &Cancel,
+        serial: &str,
+        port: i32,
+        token: &str,
+        device_name: &str,
+    ) -> AdbStreamOutcome {
+        if cancel.is_cancelled() {
+            return AdbStreamOutcome::Ended(Err("context canceled".to_string()));
+        }
+        let addr = format!("127.0.0.1:{port}");
+        let sock_addr = match addr.parse() {
+            Ok(addr) => addr,
+            Err(e) => return AdbStreamOutcome::Ended(Err(format!("resolve {addr}: {e}"))),
+        };
+        let mut conn = match TcpStream::connect_timeout(&sock_addr, Duration::from_secs(10)) {
+            Ok(conn) => conn,
+            Err(e) => return AdbStreamOutcome::Ended(Err(e.to_string())),
+        };
+        if !token.is_empty() {
+            if let Err(e) = conn.set_write_timeout(Some(Duration::from_secs(10))) {
+                return AdbStreamOutcome::Ended(Err(e.to_string()));
+            }
+            if let Err(e) = conn.write_all(protocol::adb_auth_line(Some(token)).as_bytes()) {
+                if is_adb_conn_reset(&e) {
+                    return AdbStreamOutcome::NotReady(format!("adb stream: {e}"));
+                }
+                return AdbStreamOutcome::Ended(Err(format!("adb auth: {e}")));
+            }
+        }
 
         let frame_size = {
             let n = self
@@ -2295,12 +2389,18 @@ impl Daemon {
         };
         let mut buf = vec![0u8; frame_size];
         let mut filled = 0usize;
+        let mut received = false;
         let mut deadline = Instant::now() + Duration::from_secs(30);
+        let mut announced = false;
         loop {
             if cancel.is_cancelled() {
-                return Err("context canceled".to_string());
+                return AdbStreamOutcome::Ended(Err("context canceled".to_string()));
             }
             if filled == frame_size {
+                if !announced {
+                    self.announce_adb_stream(serial, device_name);
+                    announced = true;
+                }
                 self.process_pcm(&mut buf[..]);
                 filled = 0;
                 deadline = Instant::now() + Duration::from_secs(30);
@@ -2311,18 +2411,30 @@ impl Daemon {
                 if filled > 0 {
                     self.process_pcm(&mut buf[..filled]);
                 }
-                return Err("adb stream: i/o timeout".to_string());
+                let msg = "adb stream: i/o timeout".to_string();
+                if received || filled > 0 {
+                    return AdbStreamOutcome::Ended(Err(msg));
+                }
+                return AdbStreamOutcome::NotReady(msg);
             }
             let slice = remaining.min(Duration::from_millis(100));
             let _ = conn.set_read_timeout(Some(slice.max(Duration::from_millis(1))));
             match std::io::Read::read(&mut conn, &mut buf[filled..]) {
                 Ok(0) => {
-                    if filled > 0 {
-                        self.process_pcm(&mut buf[..filled]);
+                    if received || filled > 0 {
+                        if filled > 0 {
+                            self.process_pcm(&mut buf[..filled]);
+                        }
+                        return AdbStreamOutcome::Ended(Err("adb stream: EOF".to_string()));
                     }
-                    return Err("adb stream: EOF".to_string());
+                    return AdbStreamOutcome::NotReady("adb stream: EOF".to_string());
                 }
                 Ok(n) => {
+                    if !announced {
+                        self.announce_adb_stream(serial, device_name);
+                        announced = true;
+                    }
+                    received = true;
                     filled += n;
                 }
                 Err(e)
@@ -2330,10 +2442,16 @@ impl Daemon {
                         || e.kind() == std::io::ErrorKind::TimedOut
                         || e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(e) => {
-                    if filled > 0 {
-                        self.process_pcm(&mut buf[..filled]);
+                    if received || filled > 0 {
+                        if filled > 0 {
+                            self.process_pcm(&mut buf[..filled]);
+                        }
+                        return AdbStreamOutcome::Ended(Err(format!("adb stream: {e}")));
                     }
-                    return Err(format!("adb stream: {e}"));
+                    if is_adb_conn_reset(&e) {
+                        return AdbStreamOutcome::NotReady(format!("adb stream: {e}"));
+                    }
+                    return AdbStreamOutcome::Ended(Err(format!("adb stream: {e}")));
                 }
             }
         }

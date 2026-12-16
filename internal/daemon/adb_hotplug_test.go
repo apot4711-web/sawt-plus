@@ -226,6 +226,19 @@ func adbHotplugFakeConfig(source string) *config.Config {
 	return cfg
 }
 
+func firstLogLineIndex(path, needle string) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return -1
+	}
+	for i, line := range strings.Split(string(data), "\n") {
+		if strings.Contains(line, needle) {
+			return i
+		}
+	}
+	return -1
+}
+
 func countLogSubstring(path, needle string) int {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -339,6 +352,13 @@ func TestADBHotplugEventDrivenConnectAndCleanup(t *testing.T) {
 	if !waitFor(t, 2*time.Second, func() bool { return countLogSubstring(logPath, "devices -l") >= 1 }) {
 		t.Fatal("initial hotplug scan did not run")
 	}
+	devicesIdx := firstLogLineIndex(logPath, "devices -l")
+	trackIdx := firstLogLineIndex(logPath, "track-devices")
+	if devicesIdx < 0 || trackIdx < 0 || devicesIdx >= trackIdx {
+		logText, _ := os.ReadFile(logPath)
+		t.Fatalf("track-devices spawned before initial serialized devices scan (devices=%d track=%d):\n%s",
+			devicesIdx, trackIdx, logText)
+	}
 	tPlug := time.Now()
 	if err := os.WriteFile(statePath, []byte("SER_GO_EVENT\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -384,6 +404,13 @@ func TestADBHotplugFallsBackToPollingWhenTrackerExits(t *testing.T) {
 	}
 	if !waitFor(t, 2*time.Second, func() bool { return countLogSubstring(logPath, "devices -l") >= 1 }) {
 		t.Fatal("initial hotplug scan did not run")
+	}
+	devicesIdx := firstLogLineIndex(logPath, "devices -l")
+	trackIdx := firstLogLineIndex(logPath, "track-devices")
+	if devicesIdx < 0 || trackIdx < 0 || devicesIdx >= trackIdx {
+		logText, _ := os.ReadFile(logPath)
+		t.Fatalf("track-devices spawned before initial serialized devices scan (devices=%d track=%d):\n%s",
+			devicesIdx, trackIdx, logText)
 	}
 	time.Sleep(50 * time.Millisecond)
 	tPlug := time.Now()

@@ -1341,6 +1341,13 @@ const (
 	adbReconnectBaseBackoff = time.Second
 	adbReconnectMaxBackoff  = 2 * time.Second
 	adbReconnectResetAfter  = 5 * time.Second
+	// While the phone is present but its app service is not listening, keep
+	// the forward alive and retry only the local TCP connection. The adb
+	// subprocess setup (grant/pidof/forward) runs once per setup; device
+	// presence is re-checked with one cheap `adb devices` call every 5 s.
+	adbServiceRetryBase      = 250 * time.Millisecond
+	adbServiceRetryMax       = time.Second
+	adbPresenceCheckInterval = 5 * time.Second
 )
 
 func nextADBBackoff(current time.Duration) time.Duration {
@@ -1415,6 +1422,129 @@ func (d *Daemon) adbToken() (string, error) {
 	return "", nil
 }
 
+func sleepWithContext(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+func isADBConnReset(err error) bool {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) {
+		return true
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "connection reset") ||
+		strings.Contains(s, "broken pipe") ||
+		strings.Contains(s, "connection aborted")
+}
+
+func (d *Daemon) announceADBStream(serial, deviceName string) {
+	d.setState(StateStreaming, nil)
+	d.mu.Lock()
+	d.status.Transport = "adb"
+	d.status.Address = "adb:" + serial
+	d.status.Device = firstNonEmpty(deviceName, serial, "Android device")
+	d.status.Clients = 1
+	d.mu.Unlock()
+	d.Log("info", "streaming over ADB from %s", firstNonEmpty(serial, "device"))
+}
+
+func (d *Daemon) adbDevicePresent(ctx context.Context, serial string) (bool, error) {
+	checkCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	devices, err := adb.New("").Devices(checkCtx)
+	if err != nil {
+		return false, err
+	}
+	for _, dev := range devices {
+		if dev.State != "device" {
+			continue
+		}
+		if serial == "" || dev.Serial == serial {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// streamADBConn tries one local TCP connection through the active forward.
+// It returns streamed=true once any audio byte arrived (so caller returns to
+// the outer reconnect/setup loop when the stream ends), notReady=true when the
+// connection closed/reset before any audio (phone app service not listening).
+func (d *Daemon) streamADBConn(ctx context.Context, serial string, port int, token, deviceName string) (streamed, notReady bool, err error) {
+	if ctx.Err() != nil {
+		return false, false, ctx.Err()
+	}
+	dialCtx, cancelDial := context.WithTimeout(ctx, 10*time.Second)
+	conn, err := (&net.Dialer{}).DialContext(dialCtx, "tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	cancelDial()
+	if err != nil {
+		return false, false, err
+	}
+	defer conn.Close()
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			_ = conn.Close()
+		case <-done:
+		}
+	}()
+
+	if token != "" {
+		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := fmt.Fprintf(conn, "TOKEN %s\n", token); err != nil {
+			if ctx.Err() != nil {
+				return false, false, ctx.Err()
+			}
+			if isADBConnReset(err) {
+				return false, true, fmt.Errorf("adb stream: %w", err)
+			}
+			return false, false, fmt.Errorf("adb auth: %w", err)
+		}
+	}
+	frameSize := d.Config().FrameBytes()
+	if frameSize <= 0 {
+		frameSize = 3840
+	}
+	buf := make([]byte, frameSize)
+	totalBytes := 0
+	announced := false
+	for {
+		if ctx.Err() != nil {
+			return totalBytes > 0, false, ctx.Err()
+		}
+		_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+		n, err := io.ReadFull(conn, buf)
+		if n > 0 {
+			if !announced {
+				d.announceADBStream(serial, deviceName)
+				announced = true
+			}
+			totalBytes += n
+			d.ProcessPCM(buf[:n])
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return totalBytes > 0, false, ctx.Err()
+			}
+			if totalBytes > 0 {
+				return true, false, fmt.Errorf("adb stream: %w", err)
+			}
+			if isADBConnReset(err) {
+				return false, true, fmt.Errorf("adb stream: %w", err)
+			}
+			return false, false, fmt.Errorf("adb stream: %w", err)
+		}
+	}
+}
+
 func (d *Daemon) streamADB(ctx context.Context, serial string) error {
 	if !adb.Available() {
 		return errors.New("adb not found")
@@ -1480,49 +1610,49 @@ func (d *Daemon) streamADB(ctx context.Context, serial string) error {
 	if _, err := d.ensureSource(ctx); err != nil {
 		return err
 	}
-	conn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 10*time.Second)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-
-	// Protocol: a paired client presents the token first. A trusted ADB peer
-	// (shell/root, see AdbServer on the phone) is accepted without one, which
-	// is what makes a cable-only, never-paired phone work.
-	if token != "" {
-		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
-		if _, err := fmt.Fprintf(conn, "TOKEN %s\n", token); err != nil {
-			return fmt.Errorf("adb auth: %w", err)
-		}
-	} else {
+	if token == "" {
 		d.Log("info", "ADB: no unambiguous pairing token; relying on the phone's UID trust (app 2.2.0+)")
 	}
 
-	d.setState(StateStreaming, nil)
-	d.mu.Lock()
-	d.status.Transport = "adb"
-	d.status.Address = "adb:" + serial
-	d.status.Device = firstNonEmpty(deviceName, serial, "Android device")
-	d.status.Clients = 1
-	d.mu.Unlock()
-	d.Log("info", "streaming over ADB from %s", firstNonEmpty(serial, "device"))
-
-	frameSize := d.Config().FrameBytes()
-	if frameSize <= 0 {
-		frameSize = 3840
-	}
-	buf := make([]byte, frameSize)
+	// Keep the forward alive and retry only the local TCP stream while the
+	// phone is present but its app service is not listening yet. This avoids
+	// running the full adb setup (dumpsys/pidof/forward) every 2 s; one cheap
+	// `adb devices` presence check runs every 5 s instead.
+	retryDelay := adbServiceRetryBase
+	nextPresence := time.Now().Add(adbPresenceCheckInterval)
+	notReadyLogged := false
 	for {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
-		n, err := io.ReadFull(conn, buf)
-		if n > 0 {
-			d.ProcessPCM(buf[:n])
+		streamed, notReady, err := d.streamADBConn(ctx, serial, port, token, deviceName)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
-		if err != nil {
-			return fmt.Errorf("adb stream: %w", err)
+		if streamed || !notReady {
+			return err
+		}
+		if !notReadyLogged {
+			d.Log("error", "adb: %v", err)
+			d.setState(StateError, err)
+			notReadyLogged = true
+		}
+		if !time.Now().Before(nextPresence) {
+			nextPresence = time.Now().Add(adbPresenceCheckInterval)
+			present, checkErr := d.adbDevicePresent(ctx, serial)
+			if checkErr != nil {
+				return checkErr
+			}
+			if !present {
+				return fmt.Errorf("adb device %s disappeared", firstNonEmpty(serial, "(default)"))
+			}
+		}
+		if !sleepWithContext(ctx, retryDelay) {
+			return ctx.Err()
+		}
+		retryDelay *= 2
+		if retryDelay > adbServiceRetryMax {
+			retryDelay = adbServiceRetryMax
 		}
 	}
 }
