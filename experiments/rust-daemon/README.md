@@ -1,145 +1,126 @@
-# Sawt+ Rust daemon spike (Linux only)
+# Sawt+ Rust daemon — R1 foundation (Linux)
 
-Experimental, Linux-only, zero-dependency Rust daemon that receives raw fixed
-PCM frames on stdin and writes them to a dedicated PipeWire source through a
-FIFO, mirroring the output path of the Go daemon (`internal/audio/pipe.go`).
-It deliberately does **not** implement the web UI, doctor, autostart,
-installer, TLS, Wi-Fi pairing, Android/ADB transport, or Windows audio.
+R1 replaces the stdin/status spike with the real Rust daemon foundation:
+feature parity with the Go daemon's transport and audio core on Linux. The
+CLI commands, local API and browser UI arrive in R2/R3; the R1 binary provides
+`sawt daemon`, `sawt version` / `--version`, and exits 2 for other commands.
 
-## Design
+- Zero external crates; offline builds.
+- TLS 1.2 + 1.3 through system **mbedTLS 3.6.8** via a small C shim
+  (`src/mbedtls_shim.c`, compiled by `build.rs` with system `cc`/`ar` and
+  statically linked; `build.rs` links `mbedtls`, `mbedx509`, `mbedcrypto`; no
+  crate downloads). The shim owns all mbedTLS structs/allocations and exposes
+  opaque pointers, leaf DER SHA-256 hashing via real headers, and a runtime
+  version check.
+- Legacy spike files `src/pipewire.rs` and `synthetic_sender.py` are
+  preserved byte-identical (uncompiled/not used); the live modules are
+  `src/audio.rs` and the tests under `tests/`.
+- Package `sawt-rust` v2.3.2, binary `sawt` (`sawt 2.3.2`).
+- Linux only in R1; Go/Android/Windows sources are untouched.
 
-- **Protocol (`src/protocol.rs`)**: 48 kHz mono s16le, 20 ms = 960 samples =
-  1920 bytes, 50 fps. `FrameReader` reads exact 1920-byte frames from a raw
-  byte stream (like Go's `io.ReadFull` over ADB): clean EOF between frames is
-  `Ok(None)`, a partial frame is `UnexpectedEof`. `adb_auth_line` only formats
-  the ADB `TOKEN <token>\n` / empty line; no token is logged.
-- **Queue (`src/queue.rs`)**: bounded `Mutex + Condvar` FIFO of 8 frames
-  (160 ms). When full, pushes drop the **oldest** frame and increment
-  `queue_dropped`; `max_depth` persists. Stats snapshot exposes depth,
-  max depth, capacity, drops, and oldest/newest enqueue `Instant`s; ages are
-  computed from a caller-supplied `now` and clamped to zero.
-- **PipeWire output (`src/pipewire.rs`)**:
-  - FIFO: `$XDG_RUNTIME_DIR/sawt-plus-rust-spike.fifo` when set, otherwise
-    `/tmp/sawt-plus-rust-spike-<uid>.fifo`; override with `--fifo`.
-  - Creates FIFO mode `0600` with `mkfifo -m 0600`, after removing only a
-    stale FIFO at that exact path (never replacing a non-FIFO path).
-  - Loads `module-pipe-source` with `source_name`, `channels=1`,
-    `format=s16le`, `rate=48000`, `file=<fifo>`, and
-    `source_properties=device.description="<description>"`. It does **not**
-    pass `pipe_size` (PipeWire's module rejects it; matches Go).
-  - Opens the FIFO `O_RDWR | O_NONBLOCK` and sets `F_SETPIPE_SZ` to 8192
-    bytes (non-fatal if refused).
-  - Writer thread pops with the condvar, loops partial writes, retries
-    `Interrupted`, and retries `WouldBlock` every 2 ms up to a 150 ms per-frame
-    deadline, then increments `write_dropped` + `write_timeouts` and abandons
-    the remainder. Other write errors increment `write_dropped`. Counts
-    `frames_written`, `bytes_written`, and both drop counters.
-  - Shutdown unloads **only its own** module ID and removes **only its own**
-    FIFO (verified by device/inode identity). It never scans for or unloads
-    other PipeWire sources.
-- **Daemon/status (`src/main.rs`)**: manual argument parsing. Loads PipeWire,
-  binds HTTP status on `127.0.0.1:<port>`, starts the accept thread and the
-  stdin `FrameReader` thread, prints one stderr line
-  `ready port=<port> source=<name> startup_ms=<ms>`, then waits for
-  `--duration` or `--exit-on-eof`. Status endpoint `GET /status` returns one
-  line of JSON (`404` for other paths; no token/config access). `state` and
-  `active` reflect whether a frame arrived in the last 3 seconds.
-- **Synthetic sender (`synthetic_sender.py`)**: Python 3 stdlib-only; writes
-  fixed 1920-byte frames containing a 440 Hz sine (default amplitude 8192),
-  continuous phase, 960 int16 little-endian samples, paced at 50 fps, flushed
-  every frame, clean on `BrokenPipe`. Options: `--seconds N` (0 = forever),
-  `--start-delay-ms N`, `--amplitude A`.
+## R1 parity implemented
 
-## Zero-crate rationale and memory impact
+- **Config/paths** (`src/config.rs`): `$XDG_CONFIG_HOME/sawt-plus` (else
+  `~/.config/sawt-plus`, else `.sawt`), `config.toml`, `api.token`,
+  `daemon.lock`, `daemon.log`, runtime dir `$XDG_RUNTIME_DIR/sawt-plus` (else
+  `/tmp/sawt-plus-<uid>`). Hand-written TOML reader/writer for the full
+  schema (`[audio]`, `[daemon]`, `[ui]`, `[[devices]]`) with Go
+  `Normalize` rules, atomic 0600 save and 0700 directory. API token: 32
+  random bytes, 43-char URL-safe base64 without padding, 0600 file with
+  newline, validation/chmod/retry/regenerate. Single-instance `flock`
+  (`LOCK_EX|LOCK_NB`) with PID written to `daemon.lock` and exact
+  `another sawt daemon is already running` error. Device
+  find/upsert/remove, `normalize_address`, `parse_gain`.
+- **Protocol** (`src/protocol.rs`, `src/json.rs`): exact Go `Message` fields
+  and JSON tags/`omitempty`, robust JSON parser (escaped/unicode strings,
+  surrogate pairs, numbers, bools, nested ignored) and serializer;
+  `hello`/`pair`/`ping`/`pong`, fixed 1920-byte 48 kHz mono s16le 20 ms
+  frames, ADB `TOKEN` line formatting and `FrameReader`.
+- **Audio** (`src/audio.rs`, `src/queue.rs`, `src/dsp.rs`): abstract
+  `AudioSink` with the real `PipeWireSource`: FIFO
+  `<runtime_dir>/<source_name>.fifo`, stale-FIFO check, `mkfifo` 0600,
+  unload matching `module-pipe-source`, exact `pactl load-module` arguments
+  and sanitized description, `F_SETPIPE_SZ` 8192 non-fatal, 8-frame
+  drop-oldest queue, 150 ms write grace / 2 ms retry, writer accounting,
+  `ApplyGain`/mute/RMS/tone helpers and shutdown that unloads only its own
+  module/FIFO.
+- **TLS / WebSocket** (`src/tls.rs`, `src/ws.rs`, `src/crypto.rs`): mbedTLS
+  FFI wrapper with TLS 1.2 minimum and TLS 1.3 enabled, no system CA
+  validation, SHA-256 pinning of the leaf DER cert (TOFU when the expected
+  pin is empty), constant-time compare, exact mismatch/advertised errors,
+  `valid_fingerprint`; RFC 6455 client with HTTP Upgrade 101 +
+  `Sec-WebSocket-Accept` check, 64 KiB handshake limit, 4× frame read limit
+  capped at 256 KiB (7680 B after `ready`), masked client frames, unmasked
+  server frames (masked accepted), fragmentation, ping/pong/close control
+  frames, non-blocking polled I/O with WANT_READ/WANT_WRITE so the 2 s JSON
+  ping timer and 30 s read deadline run in the single stream loop.
+- **Pairing / daemon** (`src/daemon.rs`): states
+  `idle/discovering/pairing/connecting/streaming/error`, full Go `Status`
+  JSON names and RFC3339Nano local timestamps with numeric offset (UTC/zero
+  offset as `Z`, Go zero-time preserved for unset frames), 3 s active window, queue
+  diagnostics, `StartStream`/`ResolveDevice`/`Disconnect`/`DisconnectUser`/
+  `Pair`/`Unpair`/`UpdateConfig`/`StartAutoConnect`, WSS hello/ready TOFU
+  pinning, pairing mDNS hint + rejection throttle (2 s doubling to 60 s,
+  5 min lockout after 8 failures, `retry_after`, per normalized address),
+  Wi-Fi reconnect backoff 1/2/4/8/16 s, rediscovery at failures ≥3 and every
+  10th with saved-ID/name match, ADB skip, non-empty-pin requirement and
+  TLS identity check before adoption, hotplug polling, USB preference
+  takeover, event bus/feed channels (non-blocking), 300-entry memory log,
+  daemon log rotation (>4 MiB to `.1`, 0600) and line format
+  `YYYY-MM-DD HH:MM:SS LEVEL message`.
+- **Discovery** (`src/discovery.rs`): mDNS `_sawtplus._tcp.local.` UDP
+  multicast query + DNS packet parser (PTR/SRV/TXT/A/AAAA with compression),
+  `avahi-browse -rtp` fallback (2 s timeout, exact parse/merge rules),
+  active local /24 scan (up to 4 private IPv4 interfaces, hosts 1..254,
+  128 workers, 250 ms connect + 600 ms I/O deadline, HTTP/1.1 101 probe),
+  merge/dedupe precedence, ADB device merge, Go no-device mDNS error text.
+- **ADB** (`src/adb.rs`): exact `adb` argv shapes and timeouts
+  (`devices -l 10s`, `wait-for-device 120s`, `dumpsys`/`pm grant`,
+  `pidof`, `am start`, `forward tcp:0 localabstract:sawt-plus`,
+  `forward --remove`, `connect` 30s, `disconnect` 15s, `pair` 60s,
+  `mdns services` 10s, `install` 2m), stale-server recovery once per 2 min
+  when a USB ADB interface is present, and the daemon ADB loop/hotplug rules
+  including the single-ambiguous-token rule and `TOKEN <token>\n`.
+- **CLI (`src/main.rs`)**: `sawt daemon` acquires the lock, loads config,
+  opens/rotates `daemon.log`, initializes `api.token`, handles
+  SIGINT/SIGTERM gracefully, logs `sawt 2.3.2 started`, calls
+  `StartAutoConnect` and stays running until signalled.
 
-There are no external crates: `Cargo.toml` has an empty `[dependencies]` and
-`Cargo.lock` contains only this package. The spike uses only Rust `std`, a
-tiny `unsafe extern "C"` declaration for `fcntl`/`getuid`, and the host
-`pactl`/`mkfifo` commands. This avoids pulling in async runtimes, HTTP
-frameworks, or TLS/crypto crates and makes offline release builds trivial.
-
-Measured release binary: **444,144 bytes** (stripped, LTO, `panic = "abort"`).
-The bounded queue holds at most 8 × 1920 = 15,360 bytes of PCM payload plus
-`Vec` overhead; runtime state is a few atomics/mutexes and OS-managed thread
-stacks (stdin reader, status accept, PipeWire writer).
-
-## Phone-testing limitation (not tested with a phone)
-
-**No phone testing was performed in this run, and none is claimed.** The
-current phone's ADB server is single-client and is occupied by the running Go
-daemon; the Wi-Fi listener is not active under the current ADB transport, and
-TLS certificate pinning would require heavyweight crypto crates that this
-zero-crate spike intentionally omits. No app changes were made and no user
-phone test was allowed. `synthetic_sender.py` emits the **exact frame shape
-only**; it is not a phone transport or a real microphone test.
-
-## Run and measure
-
-All examples are isolated from the Go daemon: default status port `18788`
-(Go uses `8787`), PipeWire source `sawt-plus-rust-spike` (Go uses
-`sawt-plus`), and a separate FIFO path. Override all three with `--port`,
-`--source-name`, and `--fifo` if needed.
+## Build and test
 
 ```bash
 cd experiments/rust-daemon
 cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --offline --all-targets -- -D warnings
+cargo test --offline
 cargo build --release --offline
 ```
 
-Idle measurement (stdin is `/dev/null`; EOF without `--exit-on-eof` stays idle
-until duration):
+Unit tests cover config/TOML/token/lock, JSON/protocol, queue/DSP, ADB
+helpers, discovery parsers/probe, daemon state/status/log/throttle/rediscover.
+Integration tests (`tests/tls_ws.rs`, `tests/adb_transport.rs`, `tests/cli.rs`)
+use a stdlib-only Python TLS WebSocket mock phone (`tests/mock_phone.py`),
+openssl for certificate generation/fingerprint comparison, a fake `adb`
+script and a local TCP stream server, and isolated temp config/ports.
+
+## Manual isolated real-PipeWire checks
+
+Ignored tests in `tests/manual_r1.rs` (never touch the Go daemon's source
+`sawt-plus`, config, port 8787, or the phone):
 
 ```bash
-./target/release/sawt-rust-spike --port 18788 --duration 3 </dev/null &
-curl -s http://127.0.0.1:18788/status
-wait
+cargo test --release --offline --test manual_r1 \
+  manual_pipewire_wss_verify_real_source_12s -- --ignored --nocapture
+cargo test --release --offline --test manual_r1 \
+  manual_pipewire_binary_60s_rss_cpu -- --ignored --nocapture
+cargo test --release --offline --test manual_r1 \
+  manual_idle_binary_30s_rss_cpu -- --ignored --nocapture
 ```
 
-Streaming measurement with synthetic frames (use an active PipeWire consumer
-such as `parecord --device=sawt-plus-rust-spike` if measuring throughput;
-without a consumer the FIFO backpressures and the writer times out/drops after
-150 ms per frame, matching Go):
-
-```bash
-python3 synthetic_sender.py --seconds 10 \
-  | ./target/release/sawt-rust-spike --port 18788 --duration 12 &
-curl -s http://127.0.0.1:18788/status
-wait
-```
-
-Check that the spike cleaned up and the Go service is untouched:
-
-```bash
-pactl list short sources | grep -E 'sawt-plus(-rust-spike)?\b'
-pactl list short modules | grep module-pipe-source
-ls -l "${XDG_RUNTIME_DIR:-/tmp}/sawt-plus-rust-spike.fifo" 2>/dev/null || true
-ss -ltnp | grep -E ':(8787|18788)\b' || true
-```
-
-Normal shutdown is via `--duration` or `--exit-on-eof`; it unloads only this
-spike's module and removes only its FIFO. If the process is killed externally
-and cleanup is needed, target only the spike module/source and FIFO:
-
-```bash
-pactl list short modules \
-  | awk '$2=="module-pipe-source" && $3=="source_name=sawt-plus-rust-spike" {print $1}' \
-  | xargs -r -n1 pactl unload-module
-if [ -n "${XDG_RUNTIME_DIR:-}" ]; then
-  rm -f "$XDG_RUNTIME_DIR/sawt-plus-rust-spike.fifo"
-else
-  rm -f "/tmp/sawt-plus-rust-spike-$(id -u).fifo"
-fi
-```
-
-Never unload the Go daemon's `module-pipe-source` (`source_name=sawt-plus`) or
-remove its FIFO/module; the Rust spike never does so itself.
-
-## Status JSON fields
-
-`state`, `active`, `source`, `port`, `queue_depth`, `queue_max_depth`,
-`queue_capacity`, `queue_dropped`, `oldest_age_ms` (`null` when empty),
-`newest_age_ms` (`null` when empty), `frames_received`, `frames_written`,
-`write_dropped`, `write_timeouts`, `bytes_written`, `uptime_ms`,
-`startup_ms`.
+They use a temp `XDG_CONFIG_HOME`, a unique
+`sawt-plus-rust-test-<pid>` PipeWire source/FIFO, a pinned mock-phone WSS
+stream of 440 Hz frames, and `parecord` as an active consumer. The daemon
+binary runs with a sanitized `PATH` containing only `pactl` so it cannot
+invoke the real `adb`/phone. Shutdown unloads only the unique module and
+removes only the unique FIFO. Frames/RSS/CPU are reported by the ignored
+tests via `--nocapture`.

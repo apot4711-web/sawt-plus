@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 /// Capacity matches the Go daemon after the queue bound: 8 frames = 160 ms.
 pub const QUEUE_CAPACITY: usize = 8;
@@ -9,6 +9,7 @@ pub const QUEUE_CAPACITY: usize = 8;
 pub struct QueuedFrame {
     pub data: Vec<u8>,
     pub at: Instant,
+    pub wall: SystemTime,
 }
 
 #[derive(Debug, Clone)]
@@ -19,6 +20,8 @@ pub struct QueueStats {
     pub dropped: u64,
     pub oldest: Option<Instant>,
     pub newest: Option<Instant>,
+    pub oldest_wall: Option<SystemTime>,
+    pub newest_wall: Option<SystemTime>,
 }
 
 impl QueueStats {
@@ -75,6 +78,10 @@ impl FrameQueue {
     }
 
     pub fn push_at(&self, frame: Vec<u8>, at: Instant) {
+        self.push_at_wall(frame, at, SystemTime::now());
+    }
+
+    pub fn push_at_wall(&self, frame: Vec<u8>, at: Instant, wall: SystemTime) {
         let mut inner = self.lock();
         if inner.shutdown {
             return;
@@ -83,7 +90,11 @@ impl FrameQueue {
             inner.buf.pop_front();
             inner.dropped += 1;
         }
-        inner.buf.push_back(QueuedFrame { data: frame, at });
+        inner.buf.push_back(QueuedFrame {
+            data: frame,
+            at,
+            wall,
+        });
         if inner.buf.len() > inner.max_depth {
             inner.max_depth = inner.buf.len();
         }
@@ -117,6 +128,13 @@ impl FrameQueue {
         self.cv.notify_all();
     }
 
+    /// Allows the queue to be used again after a Source restart (Go's source
+    /// uses a fresh `done` channel per Start while keeping its queue).
+    pub fn reopen(&self) {
+        let mut inner = self.lock();
+        inner.shutdown = false;
+    }
+
     pub fn stats(&self) -> QueueStats {
         let inner = self.lock();
         QueueStats {
@@ -126,6 +144,8 @@ impl FrameQueue {
             dropped: inner.dropped,
             oldest: inner.buf.front().map(|f| f.at),
             newest: inner.buf.back().map(|f| f.at),
+            oldest_wall: inner.buf.front().map(|f| f.wall),
+            newest_wall: inner.buf.back().map(|f| f.wall),
         }
     }
 }
@@ -203,6 +223,8 @@ mod tests {
         assert_eq!(st.dropped, 0);
         assert!(st.oldest.is_none());
         assert!(st.newest.is_none());
+        assert!(st.oldest_wall.is_none());
+        assert!(st.newest_wall.is_none());
 
         let base = Instant::now();
         let t0 = base + Duration::from_secs(100);
@@ -243,10 +265,8 @@ mod tests {
         let now = base + Duration::from_millis(550);
         assert_eq!(st.oldest_age_ms(now), Some(450));
         assert_eq!(st.newest_age_ms(now), Some(150));
-        // `now` before the enqueue timestamps clamps both ages to zero.
-        let earlier = base;
-        assert_eq!(st.oldest_age_ms(earlier), Some(0));
-        assert_eq!(st.newest_age_ms(earlier), Some(0));
+        assert_eq!(st.oldest_age_ms(base), Some(0));
+        assert_eq!(st.newest_age_ms(base), Some(0));
 
         let empty = FrameQueue::new(8).stats();
         assert_eq!(empty.oldest_age_ms(now), None);
@@ -270,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn pop_wait_stops_on_shutdown() {
+    fn pop_wait_stops_on_shutdown_and_reopens() {
         let q = Arc::new(FrameQueue::new(2));
         let (tx, rx) = mpsc::channel();
         let worker = Arc::clone(&q);
@@ -283,6 +303,10 @@ mod tests {
         let got = rx.recv_timeout(Duration::from_secs(1)).unwrap();
         assert!(!got);
         handle.join().unwrap();
+        // After reopen, pushes are accepted again.
+        q.reopen();
+        q.push(b"again".to_vec());
+        assert_eq!(q.pop().unwrap().data, b"again");
     }
 
     #[test]

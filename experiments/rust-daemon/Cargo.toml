@@ -1,10 +1,15 @@
 [package]
-name = "sawt-rust-spike"
-version = "0.1.0"
+name = "sawt-rust"
+version = "2.3.2"
 edition = "2021"
+build = "build.rs"
+
+[lib]
+name = "sawt_rust"
+path = "src/lib.rs"
 
 [[bin]]
-name = "sawt-rust-spike"
+name = "sawt"
 path = "src/main.rs"
 
 [dependencies]
