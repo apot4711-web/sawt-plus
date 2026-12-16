@@ -13,6 +13,7 @@ use sawt_rust::config::{self, Config};
 use sawt_rust::daemon::{self, Daemon, State, Status};
 use sawt_rust::desktop;
 use sawt_rust::dsp;
+use sawt_rust::host;
 use sawt_rust::json::J;
 use sawt_rust::powersave;
 use sawt_rust::proc;
@@ -1262,6 +1263,7 @@ fn run_doctor(args: &[String]) -> i32 {
     let cfg_res = config::load();
     let cfg_err = cfg_res.as_ref().err().cloned();
     let cfg = cfg_res.unwrap_or_else(|_| Config::new_default());
+    let distro = host::detect_distro();
     let mut checks: Vec<DoctorCheck> = Vec::new();
     let mut add = |name: &str, status: &str, detail: String| {
         checks.push(DoctorCheck {
@@ -1280,14 +1282,25 @@ fn run_doctor(args: &[String]) -> i32 {
     }
 
     match audio::available() {
-        Err(_) => add(
-            "audio",
-            "warn",
-            format!(
-                "PulseAudio/PipeWire not reachable; the daemon creates {} when it starts",
-                cfg.audio.source_name
-            ),
-        ),
+        Err(err) => {
+            let detail = if proc::look_path("pactl").is_none() {
+                let hint = if distro.known() {
+                    format!("install with: {}", distro.install_command)
+                } else {
+                    format!("common commands: {}", host::common_commands_text())
+                };
+                format!(
+                    "pactl not found; virtual microphone needs PipeWire or PulseAudio + pulseaudio-utils ({hint}); the daemon creates {} when it starts",
+                    cfg.audio.source_name
+                )
+            } else {
+                format!(
+                    "PulseAudio/PipeWire not reachable ({err}); the daemon creates {} when it starts",
+                    cfg.audio.source_name
+                )
+            };
+            add("audio", "warn", detail);
+        }
         Ok(()) => add(
             "audio",
             "ok",
@@ -1323,7 +1336,10 @@ fn run_doctor(args: &[String]) -> i32 {
         add(
             "adb",
             "warn",
-            "not found; USB/ADB needs Android platform-tools (Wi-Fi still works)".to_string(),
+            format!(
+                "not found; USB/ADB needs Android platform-tools. {} (Wi-Fi still works)",
+                host::adb_install_hint(&distro)
+            ),
         );
     }
 
@@ -1418,6 +1434,12 @@ fn run_doctor(args: &[String]) -> i32 {
                 "user manager not reachable; systemd autostart will not work".to_string(),
             );
         }
+    } else {
+        add(
+            "systemd",
+            "warn",
+            "systemctl not found; systemd autostart is unavailable (sawt autostart also supports OpenRC/pam_openrc, dinit and an XDG fallback)".to_string(),
+        );
     }
 
     let runtime_dir = config::runtime_dir();
@@ -1457,6 +1479,31 @@ fn run_doctor(args: &[String]) -> i32 {
     for c in &checks {
         println!("  [{:<4}] {:<7} {}", c.status, c.name, c.detail);
     }
+    let distro_info = if distro.known() {
+        format!(
+            "distro {} ({}) · install: {}",
+            distro.pretty_name, distro.id, distro.install_command
+        )
+    } else {
+        format!(
+            "distro {} ({}) · unknown package manager; {}",
+            distro.pretty_name,
+            distro.id,
+            host::common_commands_text()
+        )
+    };
+    println!("\n  [info] {distro_info}");
+    let avahi = if proc::look_path("avahi-browse").is_some() {
+        "avahi-browse present"
+    } else {
+        "avahi-browse not found (optional mDNS discovery fallback)"
+    };
+    println!("  [info] optional discovery: {avahi}");
+    let phone = host::phone_status(Duration::from_secs(2));
+    println!("  [info] phone: {}", phone.state);
+    println!("  [info] {}", phone.detail);
+    println!("  [info] {}", host::CLOSING_PAGE_EN);
+    println!("  [info] {}", host::CLOSING_PAGE_AR);
     println!();
     if failed {
         println!("some checks failed");
@@ -1640,7 +1687,8 @@ fn run_adb(args: &[String]) -> i32 {
         return 2;
     }
     if !adb::available() {
-        log_error("adb not found; install android-tools", &[]);
+        let hint = host::adb_install_hint(&host::detect_distro());
+        log_error(&format!("adb not found; {hint}"), &[]);
         return 1;
     }
     let ctx_deadline = Instant::now() + Duration::from_secs(90);
@@ -1657,10 +1705,14 @@ fn run_adb(args: &[String]) -> i32 {
             for d in &devices {
                 println!("{:<24} {:<12} {}", d.serial, d.state, d.model);
             }
-            if devices.is_empty() && adb::usb_adb_interface_present() {
-                eprintln!(
-                    "USB: an ADB interface is attached but adb lists no device; check \"Allow USB debugging\" on the phone"
-                );
+            let usb = adb::usb_adb_interface_present();
+            let distro = host::detect_distro();
+            let path = proc::look_path("adb")
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let phone = host::classify_phone(true, &path, Ok(devices.clone()), usb, &distro);
+            if phone.state != "ok" {
+                eprintln!("{}", phone.detail);
             }
             0
         }
@@ -1782,18 +1834,21 @@ fn run_desktop(args: &[String]) -> i32 {
             }
             Ok(res) => {
                 println!(
-                    "Installed {} shortcut(s) and {} icon(s):",
+                    "Installed {} desktop entry and {} icon(s):",
                     res.written.len(),
                     res.icons.len()
                 );
                 for path in &res.written {
                     println!("  {path}");
                 }
+                for path in &res.removed {
+                    println!("Removed legacy entry: {path}");
+                }
                 if !with_desktop {
-                    println!("\nTip: add --desktop to also place the shortcuts on the desktop.");
+                    println!("\nTip: add --desktop to also place a launcher copy on the desktop.");
                 }
                 print_warnings(&res.warnings);
-                println!("\nThe shortcuts call {binary}");
+                println!("\nThe entry calls {binary}");
                 println!("Re-run this command after moving or replacing the binary.");
                 0
             }
@@ -1849,7 +1904,7 @@ fn run_desktop(args: &[String]) -> i32 {
                 }
                 if !rep.ok {
                     println!(
-                        "\nRun `sawt desktop install` to fix this (add --desktop for the desktop copies)."
+                        "\nRun `sawt desktop install` to fix this (add --desktop for the desktop copy)."
                     );
                     1
                 } else {

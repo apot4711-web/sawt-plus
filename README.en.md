@@ -70,6 +70,58 @@ If you get `sawt: command not found`, add `~/.local/bin` to your `PATH` (the com
 
 ---
 
+<a id="requirements"></a>
+
+## Requirements and packages
+
+**Wi-Fi needs nothing extra on the computer** beyond a browser opener (for example `xdg-utils`). **USB/ADB** needs `adb` (Android platform-tools), USB debugging enabled on the phone, and udev permissions for the phone if your distribution needs them. The virtual microphone source needs **PipeWire or PulseAudio with `pactl`** (usually in `pulseaudio-utils`). `avahi-browse` is optional (a fallback for mDNS discovery).
+
+Verified package commands (Debian/Ubuntu, Arch, openSUSE and Alpine commands are documented; container runtime tests for those distributions are deferred — see the support matrix):
+
+| Distribution | Install command |
+| --- | --- |
+| Fedora | `sudo dnf install android-tools pulseaudio-utils pipewire` |
+| Debian / Ubuntu | `sudo apt install adb pipewire pipewire-pulse pulseaudio-utils` |
+| Arch | `sudo pacman -S android-tools pipewire pipewire-pulse libpulse` |
+| openSUSE | `sudo zypper install android-tools pipewire pipewire-pulseaudio pulseaudio-utils` |
+| Alpine | `sudo apk add android-tools-adb pipewire pipewire-pulse pulseaudio-utils` |
+
+Run `sawt doctor` to audit `pactl`/PipeWire/PulseAudio, `adb`, `avahi-browse`, the browser opener and the detected distribution. `sawt doctor --json` keeps its 9-check schema; missing dependencies include an actionable install hint, and the local web UI (`GET /api/host`, authenticated, read-only) shows the same host/phone state to the USB/ADB alert.
+
+### Local static tarball (pre-release, x86_64 only)
+
+The Rust daemon can be built as a fully static x86_64 Linux binary (musl libc + static mbedTLS 3.6.8; no dynamic interpreter or `NEEDED` libraries). `scripts/build-linux-static.sh` reproduces the build from the approved local `.toolchain/` sources (system `musl-gcc`); `scripts/package-linux.sh` creates `dist/linux/sawt-plus-linux-x86_64.tar.gz` with a user-level `install.sh`/`uninstall.sh`, one `.desktop` entry, icons, `SHA256SUMS`, GPLv3 `LICENSE`, and mbedTLS license/notices. It installs under the user's home only (no root, no sudo, autostart not enabled).
+
+This tarball is a **local pre-release artifact, not a published release**. The published **2.3.2** release binaries (including `sawt-linux-amd64`) remain Go builds. ARM64/aarch64 is **deferred** and is not present in the tarball (no placeholder binary).
+
+### Support matrix and evidence status
+
+| Distribution / family | libc family | Init | Evidence status |
+| --- | --- | --- | --- |
+| Fedora (current host, Fedora 45) | glibc | systemd | Static x86_64 musl binary built and verified on this Fedora glibc host (static link proof, `version`, `doctor`, `status`, web UI root/API with temporary cookie, isolated simulated audio); glibc host tests/fmt/clippy green; systemd user detection and rendered unit/XDG entries verified read-only in isolated temp XDG/HOME; real service untouched |
+| Debian / Ubuntu family | glibc | systemd (and alternatives) | Package commands documented; distro container runtime test deferred by user decision |
+| Arch / Manjaro / Artix | glibc | systemd; Artix may use OpenRC/runit/s6/dinit | Package commands documented; distro container runtime test deferred; OpenRC/dinit environment proof deferred |
+| openSUSE | glibc | systemd | Package commands documented; distro container runtime test deferred |
+| Alpine | musl | OpenRC | Static x86_64 binary is built against musl and intended to run there, but Alpine runtime test was **not run** (no containers by user decision); OpenRC actual environment proof deferred; rendered OpenRC unit is unit-tested |
+| Gentoo / Chimera / Void / Devuan (alternatives) | glibc or musl | OpenRC, dinit, runit, s6, SysVinit | Autostart detection supports systemd/OpenRC(PAM)/dinit/XDG with manual lines for runit/s6/SysVinit; actual environment proof deferred; systemd detection/render verified read-only |
+| ARM64 / aarch64 | — | — | **Deferred by user decision**: no cross-build, no qemu-user test, no binary in the tarball |
+
+The static x86_64 binary was run on the current Fedora host; it was not tested inside distribution containers or on ARM64. No claim is made for those unverified combinations.
+
+### Autostart (opt-in, one layer)
+
+Autostart is opt-in and **off by default**; installing the app, binary or tarball never enables it. `sawt autostart on` enables exactly one detected layer and never two: **systemd user manager** (common), **OpenRC user services** only with `pam_openrc`, **dinit user instance**, then **XDG autostart** fallback (skipped on Hyprland/sway/i3/river), and finally a **manual** startup line. OpenRC, dinit, runit, s6 and SysVinit are alternatives in distributions such as Gentoo, Alpine, Artix, Chimera, Void and Devuan. Ready-to-copy manual lines/steps for runit, s6 and SysVinit are in the [Rust daemon notes](experiments/rust-daemon/README.md). Rendered systemd/OpenRC/dinit/XDG files start only the daemon (`daemon`, never `web`) so login/session start never opens a browser. Systemd detection/render is verified; actual OpenRC/dinit environment proofs are deferred.
+
+### One desktop entry and closing the page
+
+New installs create **one** visible desktop entry (`sawt-plus.desktop`, `Name=Sawt+`, `Name[ar]=صوت+`, icon `sawt-plus`) with five hicolor icon sizes and right-click actions: **Open interface**, **Stop service**, and **Status / doctor**. The main click/Open action starts the daemon only if it is not already running and then opens the web UI; the single-instance daemon lock guarantees that launching it twice keeps one daemon and never starts a second service instance. Autostart entries start the daemon only (no browser). Old two-entry installs are migrated by removing `sawt-plus-start.desktop` / `sawt-plus-ui.desktop` **only when their content is recognized as Sawt+ entries**; unrelated user files are never deleted.
+
+Closing the page does not stop the audio capture; use the Stop button in the UI (or `sawt shutdown`) to stop the service.
+
+> **إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا**
+
+---
+
 <a id="what"></a>
 
 ## What is Sawt+?

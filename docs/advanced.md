@@ -129,25 +129,15 @@ If the source does not appear, install `pavucontrol` and open it to make sure
 
 ## Desktop shortcuts
 
-`sawt desktop install --desktop` adds two entries to the application menu and
-to the desktop folder:
+`sawt desktop install` adds **one** visible application-menu entry (`sawt-plus.desktop`, `Name=Sawt+`, `Name[ar]=صوت+`, icon `sawt-plus`) with right-click desktop actions:
 
-- **Sawt+ — Start** runs `sawt web --no-open`: the daemon starts in the
-  background and nothing else opens.
-- **Sawt+ — Interface** runs `sawt web`: it starts the daemon when needed and
-  opens the browser.
+- **Open interface** (`sawt web`): starts the daemon only if it is not running, then opens the browser; if it is already running it just opens the UI. The daemon single-instance lock ensures double-launching keeps one daemon.
+- **Stop service** (`sawt shutdown`): stops the running daemon.
+- **Status / doctor** (`sawt doctor`): read-only host/phone diagnostics.
 
-The entries store the absolute path of the binary they were installed from, so
-they work even when `sawt` is not in `PATH`. After moving or replacing the
-binary, run `sawt desktop install` again; `sawt desktop status` lists anything
-missing or outdated. `sawt desktop remove` deletes the two entries and the
-icons and refreshes the menu cache, and nothing else.
+`sawt desktop install --desktop` also places a trusted copy of the same entry on the desktop folder. The entry stores the absolute path of the binary it was installed from, so it works even when `sawt` is not in `PATH`. After moving or replacing the binary, run `sawt desktop install` again; `sawt desktop status` lists anything missing or outdated. `sawt desktop remove` deletes the entry, its desktop copy (if any) and the five icons, and refreshes the menu cache; it does not touch unrelated files. Old two-entry installs (`sawt-plus-start.desktop` / `sawt-plus-ui.desktop`) are migrated only when their content is recognized as Sawt+ entries.
 
-Without `--desktop` only the application menu is updated. The icon is installed
-as 48/64/128/256/512 px PNGs under `~/.local/share/icons/hicolor`, so launchers
-that ignore SVG still show it. GNOME needs its "Desktop Icons" extension for
-icons on the desktop; on tiling window managers without an application menu,
-run `gtk-launch sawt-plus-ui` (or bind it to a key).
+The icon is installed as 48/64/128/256/512 px PNGs under `$XDG_DATA_HOME/icons/hicolor` (default `~/.local/share/icons/hicolor`). GNOME needs its "Desktop Icons" extension for icons on the desktop; on tiling window managers without an application menu, run `gtk-launch sawt-plus` (or bind it to a key). Closing the browser page does not stop the audio capture; use the Stop button in the UI or `sawt shutdown`.
 
 ## Start with the computer
 

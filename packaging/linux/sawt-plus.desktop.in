@@ -1,0 +1,32 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Sawt+
+Name[ar]=صوت+
+Comment=Open the Sawt+ interface (starts the daemon if it is not running)
+Comment[ar]=فتح واجهة صوت+ (يشغّل الخادم إذا لم يكن يعمل)
+Exec="@BIN@" web
+TryExec=@BIN@
+Icon=sawt-plus
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=sawt;phone;microphone;audio;
+Keywords[ar]=صوت+;هاتف;لاقط الصوت;
+Actions=open;stop;doctor;
+StartupNotify=false
+NoDisplay=false
+
+[Desktop Action open]
+Name=Open interface
+Name[ar]=فتح الواجهة
+Exec="@BIN@" web
+
+[Desktop Action stop]
+Name=Stop service
+Name[ar]=إيقاف الخدمة
+Exec="@BIN@" shutdown
+
+[Desktop Action doctor]
+Name=Status / doctor
+Name[ar]=الحالة / التشخيص
+Exec="@BIN@" doctor

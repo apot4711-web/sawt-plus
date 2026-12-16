@@ -352,6 +352,27 @@ def main() -> int:
     ])
     adb_no_sudo = "sudo" not in html.lower()
     check("ADB prerequisite alert + copyable command", "gated by USB context, flexible status keys, clipboard copy, no sudo", f"keys={adb_keys} no_sudo={adb_no_sudo}", adb_keys and adb_no_sudo, line_of(html, 'id="adbAlert"'))
+    # Regression: an authorized/connected phone (state "ok", usb_interface true)
+    # must never trigger the USB-off alert; only explicit non-ok states do.
+    usb_interface_inference = "hadb.usb_interface" in body
+    ok_state_guard = 'if (hstate === "ok") return null;' in body and 'hstate === "usb_debugging_off"' in body
+    check("ADB ok state never alerts + usb_interface not inferred", "state ok returns null; usb_off only from usb_debugging_off; no hadb.usb_interface inference", f"interface_inference={usb_interface_inference} guards={ok_state_guard}", (not usb_interface_inference) and ok_state_guard, line_of(html, "function adbInfo"))
+    state_msgs = all(k in body for k in ["adbNoPermissions", "adbOffline", "no_permissions", "adb.unauthorized"])
+    check("ADB permission/offline localized states", "no_permissions + offline/error keys/messages present", f"ok={state_msgs}", state_msgs, line_of(html, "adbNoPermissions"))
+    install_command_missing_only = (
+        'if (info.kind === "missing" && info.command)' in body
+        and 'if (info.command)' not in body
+    )
+    check("install command only for missing adb", "copyable install command gated by kind === missing", f"ok={install_command_missing_only}", install_command_missing_only, line_of(html, 'info.kind === "missing"'))
+    throttled_host = all(k in body for k in [
+        "function refreshHost(force = false)",
+        "HOST_REFRESH_MS",
+        "now - ui.hostAt < HOST_REFRESH_MS",
+        "refreshHost(true)",
+        "if (adbContext()) refreshHost();",
+        "/api/host",
+    ])
+    check("host state refresh throttled and USB-context-only", "force option + ~4.5s throttle + context invocations + /api/host", f"ok={throttled_host}", throttled_host, line_of(html, "async function refreshHost"))
 
     # 7. i18n, bidi, digits, accessibility, self-contained/CSP.
     digits = re.findall(r"[\u0660-\u0669\u06F0-\u06F9]", html)

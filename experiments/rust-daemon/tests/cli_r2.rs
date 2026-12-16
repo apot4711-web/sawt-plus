@@ -1060,38 +1060,45 @@ fn desktop_cli_install_status_remove_and_arabic_render() {
         env.tmp.path.join("Desktop").display()
     )));
     assert!(text.contains("  missing   "));
-    assert!(text.contains("  optional  sawt-plus-start.desktop  (desktop copy)\n"));
+    assert!(text.contains("  optional  sawt-plus.desktop  (desktop copy)\n"));
     assert!(text.ends_with(
-        "Run `sawt desktop install` to fix this (add --desktop for the desktop copies).\n"
+        "Run `sawt desktop install` to fix this (add --desktop for the desktop copy).\n"
     ));
 
     let out = env.cli(&["desktop", "install"], &extra_ref);
     assert_eq!(code(&out), 0, "{}", stderr(&out));
     let text = stdout(&out);
-    assert!(text.starts_with("Installed 2 shortcut(s) and 5 icon(s):\n"));
-    assert!(text.contains("Tip: add --desktop to also place the shortcuts on the desktop."));
-    assert!(text.contains("\nThe shortcuts call "));
+    assert!(text.starts_with("Installed 1 desktop entry and 5 icon(s):\n"));
+    assert!(text.contains("Tip: add --desktop to also place a launcher copy on the desktop."));
+    assert!(text.contains("\nThe entry calls "));
     assert!(text.contains("\nRe-run this command after moving or replacing the binary.\n"));
-    let start_entry = env
-        .tmp
-        .path
-        .join("data/applications/sawt-plus-start.desktop");
-    let ui_entry = env.tmp.path.join("data/applications/sawt-plus-ui.desktop");
-    let content = fs::read_to_string(&start_entry).unwrap();
-    assert!(content.contains("Name=Sawt+ — Start"));
-    assert!(content.contains("Name[ar]=صوت+ — تشغيل"));
-    assert!(content.contains("Comment[ar]=تشغيل خادم صوت+ في الخلفية دون فتح المتصفح"));
+    let app_entry = env.tmp.path.join("data/applications/sawt-plus.desktop");
+    let content = fs::read_to_string(&app_entry).unwrap();
+    assert!(content.contains("Name=Sawt+\n"));
+    assert!(content.contains("Name[ar]=صوت+\n"));
+    assert!(content.contains("Comment[ar]=فتح واجهة صوت+ (يشغّل الخادم إذا لم يكن يعمل)\n"));
     assert!(content.contains("Exec="));
-    assert!(content.contains("web --no-open"));
-    assert!(content.contains("Keywords[ar]=صوت+;هاتف;لاقط الصوت;ميكروفون;"));
+    assert!(content.contains("\" web\n"));
+    assert!(content.contains("Keywords[ar]=صوت+;هاتف;لاقط الصوت;\n"));
+    assert!(!content.contains("ميكروفون"));
+    assert!(content.contains("Actions=open;stop;doctor;\n"));
+    assert!(content.contains("[Desktop Action open]\n"));
+    assert!(content.contains("[Desktop Action stop]\n"));
+    assert!(content.contains("[Desktop Action doctor]\n"));
     assert_eq!(
-        fs::metadata(&start_entry).unwrap().permissions().mode() & 0o777,
+        fs::metadata(&app_entry).unwrap().permissions().mode() & 0o777,
         0o644
     );
+    assert!(!env.tmp.path.join("Desktop/sawt-plus.desktop").exists());
     assert!(!env
         .tmp
         .path
-        .join("Desktop/sawt-plus-start.desktop")
+        .join("data/applications/sawt-plus-start.desktop")
+        .exists());
+    assert!(!env
+        .tmp
+        .path
+        .join("data/applications/sawt-plus-ui.desktop")
         .exists());
     for sz in [48, 64, 128, 256, 512] {
         let icon = env
@@ -1104,27 +1111,27 @@ fn desktop_cli_install_status_remove_and_arabic_render() {
     let out = env.cli(&["desktop", "status"], &extra_ref);
     assert_eq!(code(&out), 0);
     assert!(stdout(&out).contains("  ok        "));
-    assert!(stdout(&out).contains("  optional  sawt-plus-ui.desktop  (desktop copy)\n"));
+    assert!(stdout(&out).contains("  optional  sawt-plus.desktop  (desktop copy)\n"));
     assert!(!stdout(&out).contains("Run `sawt desktop install`"));
 
     let out = env.cli(&["desktop", "install", "--desktop"], &extra_ref);
     assert_eq!(code(&out), 0);
-    assert!(stdout(&out).starts_with("Installed 4 shortcut(s) and 5 icon(s):\n"));
+    assert!(stdout(&out).starts_with("Installed 2 desktop entry and 5 icon(s):\n"));
     assert!(!stdout(&out).contains("Tip:"));
-    let desk_copy = env.tmp.path.join("Desktop/sawt-plus-ui.desktop");
+    let desk_copy = env.tmp.path.join("Desktop/sawt-plus.desktop");
     assert_eq!(
         fs::metadata(&desk_copy).unwrap().permissions().mode() & 0o777,
         0o755
     );
     assert_eq!(
         fs::read_to_string(&desk_copy).unwrap(),
-        fs::read_to_string(&ui_entry).unwrap()
+        fs::read_to_string(&app_entry).unwrap()
     );
 
     let out = env.cli(&["desktop", "remove"], &extra_ref);
     assert_eq!(code(&out), 0);
-    assert!(stdout(&out).starts_with("Removed 9 file(s):\n"));
-    assert!(!start_entry.exists() && !desk_copy.exists());
+    assert!(stdout(&out).starts_with("Removed 7 file(s):\n"));
+    assert!(!app_entry.exists() && !desk_copy.exists());
     let out = env.cli(&["desktop", "remove"], &extra_ref);
     assert_eq!(code(&out), 0);
     assert_eq!(stdout(&out), "Nothing to remove.\n");
@@ -1289,7 +1296,8 @@ exit 0
     empty_env.write_config("127.0.0.1:1", "sawt-plus-adb", None);
     let out = empty_env.cli(&["adb", "devices"], &[]);
     assert_eq!(code(&out), 1);
-    assert!(stderr(&out).contains("adb not found; install android-tools"));
+    assert!(stderr(&out).contains("adb not found;"));
+    assert!(stderr(&out).contains("install adb"));
 
     env.write_config(
         &format!("127.0.0.1:{}", free_local_port()),
@@ -1808,4 +1816,255 @@ fn web_no_open_escapes_special_token_and_server_exchanges_it() {
     );
     assert!(resp.contains("Location: /\r\n"), "{resp}");
     handle.stop();
+}
+
+#[test]
+fn desktop_single_entry_actions_and_double_launch_keep_one_daemon() {
+    let env = TestEnv::new("cli-desktop-actions");
+    let token = "desk-token-0123456789abcdef012345";
+    let port = free_local_port();
+    env.write_config(&format!("127.0.0.1:{port}"), "sawt-plus-desk", Some(token));
+    let extra = [
+        (
+            "XDG_DATA_HOME",
+            env.tmp.path.join("data").to_string_lossy().into_owned(),
+        ),
+        (
+            "SAWT_DESKTOP_DIR",
+            env.tmp.path.join("Desktop").to_string_lossy().into_owned(),
+        ),
+        ("SAWT_NO_CACHE_REFRESH", "1".to_string()),
+    ];
+    let extra_ref: Vec<(&str, &str)> = extra.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let out = env.cli(&["desktop", "install"], &extra_ref);
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    let entry_path = env.tmp.path.join("data/applications/sawt-plus.desktop");
+    let content = fs::read_to_string(&entry_path).unwrap();
+    assert_eq!(content.matches("[Desktop Entry]").count(), 1);
+    let exec_lines: Vec<&str> = content
+        .lines()
+        .filter_map(|l| l.strip_prefix("Exec="))
+        .collect();
+    assert_eq!(exec_lines.len(), 4, "{content}"); // main + 3 actions
+    assert!(exec_lines[0].ends_with("\" web"));
+    assert!(exec_lines[1].ends_with("\" web"));
+    assert!(exec_lines[2].ends_with("\" shutdown"));
+    assert!(exec_lines[3].ends_with("\" doctor"));
+
+    let run_exec = |line: &str, extra_env: &[(&str, &str)]| -> Output {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", line])
+            .env_clear()
+            .env("PATH", &env.bin_dir)
+            .env("HOME", &env.home)
+            .env("XDG_CONFIG_HOME", &env.cfg_home)
+            .env("XDG_RUNTIME_DIR", &env.rt)
+            .env("XDG_DATA_HOME", env.tmp.path.join("data"))
+            .env("TZ", "UTC")
+            .env("SAWT_NO_AUTOSTART", "1")
+            .env("DISPLAY", "")
+            .env("WAYLAND_DISPLAY", "");
+        for (k, v) in extra_env {
+            cmd.env(k, v);
+        }
+        cmd.output().expect("run desktop Exec")
+    };
+
+    // Doctor action is read-only and never starts a daemon.
+    let doc_out = run_exec(exec_lines[3], &[]);
+    assert_eq!(code(&doc_out), 0, "{}", stderr(&doc_out));
+    assert!(stdout(&doc_out).contains("no blocking problems"));
+    assert!(!env.config_dir().join("daemon.lock").exists());
+
+    // Stop action before start reports not running.
+    let stop_idle = run_exec(exec_lines[2], &[]);
+    assert_eq!(code(&stop_idle), 0);
+    assert_eq!(stdout(&stop_idle), "daemon is not running\n");
+
+    // Exec main action (`web`) starts the daemon; without a display it prints URL.
+    let marker = format!("desk-marker-{}", std::process::id());
+    let open_out = run_exec(
+        exec_lines[0],
+        &[("SAWT_NO_AUTOSTART", ""), ("SAWT_TEST_MARKER", &marker)],
+    );
+    assert_eq!(code(&open_out), 0, "{}", stderr(&open_out));
+    assert!(stdout(&open_out).starts_with(&format!("http://127.0.0.1:{port}/?token=")));
+    let url = stdout(&open_out).trim().to_string();
+    let mut daemon_guard = PidGuard::from_lock(&env);
+    let pid = daemon_guard.pid.expect("daemon pid");
+    let count_daemons = || -> usize {
+        let mut count = 0;
+        if let Ok(entries) = fs::read_dir("/proc") {
+            for e in entries.flatten() {
+                let name = e.file_name().to_string_lossy().into_owned();
+                if !name.chars().all(|c| c.is_ascii_digit()) {
+                    continue;
+                }
+                if let Ok(raw) = fs::read(e.path().join("environ")) {
+                    let needle = format!("SAWT_TEST_MARKER={marker}");
+                    if raw.split(|b| *b == 0).any(|part| part == needle.as_bytes()) {
+                        count += 1;
+                    }
+                }
+            }
+        }
+        count
+    };
+    assert_eq!(count_daemons(), 1, "expected exactly one daemon");
+
+    // Second launch keeps the same single daemon (lock + `web` open-only).
+    let second = env.cli(
+        &["web", "--no-open"],
+        &[("SAWT_NO_AUTOSTART", ""), ("SAWT_TEST_MARKER", &marker)],
+    );
+    assert_eq!(code(&second), 0, "{}", stderr(&second));
+    assert_eq!(stdout(&second).trim(), url);
+    assert_eq!(count_daemons(), 1, "second launch must not spawn a daemon");
+    assert_eq!(
+        fs::read_to_string(env.config_dir().join("daemon.lock"))
+            .unwrap()
+            .trim(),
+        pid.to_string()
+    );
+    let st = env.cli(&["status", "--json"], &[]);
+    assert_eq!(
+        code(&st),
+        0,
+        "stderr={} stdout={} alive={} log={}",
+        stderr(&st),
+        stdout(&st),
+        pid_alive(pid),
+        fs::read_to_string(env.config_dir().join("daemon.log")).unwrap_or_default()
+    );
+
+    // Stop action stops the service.
+    let stop_out = run_exec(exec_lines[2], &[]);
+    assert_eq!(code(&stop_out), 0, "{}", stderr(&stop_out));
+    assert_eq!(stdout(&stop_out), "daemon stopped\n");
+    assert!(wait_until(Duration::from_secs(3), || !pid_alive(pid)));
+    daemon_guard.pid = None;
+}
+
+#[test]
+fn web_double_launch_lock_is_single_instance() {
+    let env = TestEnv::new("cli-web-double");
+    let token = "double-token-0123456789abcdef012";
+    let port = free_local_port();
+    env.write_config(
+        &format!("127.0.0.1:{port}"),
+        "sawt-plus-double",
+        Some(token),
+    );
+    let make_spawn = || {
+        let bin_dir = env.bin_dir.clone();
+        let home = env.home.clone();
+        let cfg_home = env.cfg_home.clone();
+        let rt = env.rt.clone();
+        move || {
+            let mut cmd = Command::new(bin());
+            cmd.args(["web", "--no-open"])
+                .env_clear()
+                .env("PATH", &bin_dir)
+                .env("HOME", &home)
+                .env("XDG_CONFIG_HOME", &cfg_home)
+                .env("XDG_RUNTIME_DIR", &rt)
+                .env("TZ", "UTC")
+                .env("DISPLAY", "")
+                .env("WAYLAND_DISPLAY", "");
+            cmd.output().expect("run web")
+        }
+    };
+    let t1 = thread::spawn(make_spawn());
+    let t2 = thread::spawn(make_spawn());
+    let o1 = t1.join().unwrap();
+    let o2 = t2.join().unwrap();
+    assert_eq!(code(&o1), 0, "{}", stderr(&o1));
+    assert_eq!(code(&o2), 0, "{}", stderr(&o2));
+    assert_eq!(stdout(&o1), stdout(&o2));
+    assert!(stdout(&o1).starts_with(&format!("http://127.0.0.1:{port}/?token=")));
+    let mut guard = PidGuard::from_lock(&env);
+    let pid = guard.pid.expect("lock pid");
+    let st = env.cli(&["status", "--json"], &[]);
+    assert_eq!(
+        code(&st),
+        0,
+        "stderr={} stdout={} alive={} log={}",
+        stderr(&st),
+        stdout(&st),
+        pid_alive(pid),
+        fs::read_to_string(env.config_dir().join("daemon.log")).unwrap_or_default()
+    );
+    let shut = env.cli(&["shutdown"], &[]);
+    assert_eq!(code(&shut), 0, "{}", stderr(&shut));
+    assert!(wait_until(Duration::from_secs(3), || !pid_alive(pid)));
+    guard.pid = None;
+}
+
+#[test]
+fn doctor_missing_deps_unknown_distro_and_closing_page_note() {
+    let env = TestEnv::new("cli-doctor-missing");
+    let os_release = env.tmp.path.join("os-release");
+    fs::write(&os_release, "ID=gentoo\nPRETTY_NAME=\"Gentoo Linux\"\n").unwrap();
+    let os_s = os_release.to_string_lossy().into_owned();
+    // Fake PATH has no pactl, adb or browser opener.
+    let out = env.cli(
+        &["doctor", "--json"],
+        &[
+            ("SAWT_OS_RELEASE_PATH", os_s.as_str()),
+            ("DISPLAY", ""),
+            ("WAYLAND_DISPLAY", ""),
+            ("BROWSER", ""),
+        ],
+    );
+    assert_eq!(code(&out), 0, "{}", stderr(&out));
+    let v = parse(stdout(&out).trim()).unwrap();
+    let checks = match v.get("checks").unwrap() {
+        sawt_rust::json::Value::Array(items) => items,
+        _ => panic!("checks not array"),
+    };
+    assert_eq!(checks.len(), 9);
+    let by_name: HashMap<&str, &sawt_rust::json::Value> = checks
+        .iter()
+        .map(|c| (c.get("name").unwrap().as_str().unwrap(), c))
+        .collect();
+    let audio = by_name["audio"].get("detail").unwrap().as_str().unwrap();
+    assert!(audio.contains("pactl not found"), "{audio}");
+    assert!(
+        audio.contains("dnf install") && audio.contains("apt install"),
+        "{audio}"
+    );
+    let adb = by_name["adb"].get("detail").unwrap().as_str().unwrap();
+    assert!(adb.contains("not found"), "{adb}");
+    assert!(
+        adb.contains("apt install") && adb.contains("README.en.md#requirements"),
+        "{adb}"
+    );
+    for (name, c) in &by_name {
+        if *name == "audio" || *name == "adb" {
+            assert_eq!(c.get("status").unwrap().as_str(), Some("warn"));
+        }
+    }
+    let human = env.cli(
+        &["doctor"],
+        &[
+            ("SAWT_OS_RELEASE_PATH", os_s.as_str()),
+            ("DISPLAY", ""),
+            ("WAYLAND_DISPLAY", ""),
+            ("BROWSER", ""),
+        ],
+    );
+    assert_eq!(code(&human), 0, "{}", stderr(&human));
+    let text = stdout(&human);
+    assert!(text.contains("unknown package manager"), "{text}");
+    assert!(text.contains("phone: missing"), "{text}");
+    assert!(
+        text.contains("إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Closing the page does not stop the audio capture"),
+        "{text}"
+    );
+    assert!(text.ends_with("\nno blocking problems\n"));
+    assert!(!env.config_dir().join("daemon.lock").exists());
 }

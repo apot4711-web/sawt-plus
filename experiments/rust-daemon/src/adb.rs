@@ -8,6 +8,56 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+/// Serializes every `adb` subprocess invocation from this process. Discovery,
+/// the hotplug watcher and auto-connect can otherwise call `adb devices`
+/// concurrently at startup; racing `adb` clients can start/restart the local
+/// adb server and trigger repeated phone authorization prompts.
+static ADB_RUN_LOCK: Mutex<()> = Mutex::new(());
+
+fn run_adb(
+    args: &[String],
+    timeout: Duration,
+    cancel: Option<&Cancel>,
+) -> std::io::Result<proc::CommandOutput> {
+    let _guard = ADB_RUN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    proc::run_command("adb", args, timeout, cancel)
+}
+
+/// Parses `adb devices -l` output including non-`device` states such as
+/// `unauthorized`, `offline` and `no permissions` so callers can explain
+/// phone states instead of showing raw adb errors.
+pub fn parse_devices_output(out: &str) -> Vec<Device> {
+    let mut devices = Vec::new();
+    for raw in out.split('\n') {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with("List of devices") || line.starts_with('*') {
+            continue;
+        }
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() < 2 {
+            continue;
+        }
+        let mut d = Device {
+            serial: fields[0].to_string(),
+            state: fields[1].to_string(),
+            ..Default::default()
+        };
+        for f in &fields[2..] {
+            if let Some((key, value)) = f.split_once(':') {
+                match key {
+                    "model" => d.model = value.to_string(),
+                    "product" => d.product = value.to_string(),
+                    "device" => d.device = value.to_string(),
+                    "transport_id" => d.transport = value.to_string(),
+                    _ => {}
+                }
+            }
+        }
+        devices.push(d);
+    }
+    devices
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Device {
     pub serial: String,
@@ -51,8 +101,8 @@ impl Manager {
         cancel: Option<&Cancel>,
     ) -> Result<String, String> {
         let args = self.args(extra);
-        let out = proc::run_command("adb", &args, timeout, cancel)
-            .map_err(|e| format!("adb {}: {e}", extra.join(" ")))?;
+        let out =
+            run_adb(&args, timeout, cancel).map_err(|e| format!("adb {}: {e}", extra.join(" ")))?;
         if !out.success {
             return Err(format!(
                 "adb {}: {}",
@@ -82,35 +132,7 @@ impl Manager {
         cancel: Option<&Cancel>,
     ) -> Result<Vec<Device>, String> {
         let out = self.run_ctx(&["devices".into(), "-l".into()], timeout, cancel)?;
-        let mut devices = Vec::new();
-        for raw in out.split('\n') {
-            let line = raw.trim();
-            if line.is_empty() || line.starts_with("List of devices") || line.starts_with('*') {
-                continue;
-            }
-            let fields: Vec<&str> = line.split_whitespace().collect();
-            if fields.len() < 2 {
-                continue;
-            }
-            let mut d = Device {
-                serial: fields[0].to_string(),
-                state: fields[1].to_string(),
-                ..Default::default()
-            };
-            for f in &fields[2..] {
-                if let Some((key, value)) = f.split_once(':') {
-                    match key {
-                        "model" => d.model = value.to_string(),
-                        "product" => d.product = value.to_string(),
-                        "device" => d.device = value.to_string(),
-                        "transport_id" => d.transport = value.to_string(),
-                        _ => {}
-                    }
-                }
-            }
-            devices.push(d);
-        }
-        Ok(devices)
+        Ok(parse_devices_output(&out))
     }
 
     pub fn wait(&self, cancel: Option<&Cancel>) -> Result<(), String> {
@@ -243,12 +265,7 @@ pub fn restart_server() -> Result<(), String> {
         return Err("adb not found".to_string());
     }
     let deadline = Instant::now() + Duration::from_secs(10);
-    let kill = proc::run_command(
-        "adb",
-        &["kill-server".to_string()],
-        Duration::from_secs(10),
-        None,
-    );
+    let kill = run_adb(&["kill-server".to_string()], Duration::from_secs(10), None);
     let _ = kill;
     let remaining = deadline.saturating_duration_since(Instant::now());
     let timeout = if remaining.is_zero() {
@@ -256,7 +273,7 @@ pub fn restart_server() -> Result<(), String> {
     } else {
         remaining
     };
-    let out = proc::run_command("adb", &["start-server".to_string()], timeout, None)
+    let out = run_adb(&["start-server".to_string()], timeout, None)
         .map_err(|e| format!("adb start-server: {e}"))?;
     if !out.success {
         let stderr = out.stderr_trimmed();
@@ -375,8 +392,7 @@ pub fn install_with_timeout(apk: &str, serial: &str, timeout: Duration) -> Resul
         args.push(a.to_string());
     }
     args.push(apk.to_string());
-    let out =
-        proc::run_command("adb", &args, timeout, None).map_err(|e| format!("adb install: {e}"))?;
+    let out = run_adb(&args, timeout, None).map_err(|e| format!("adb install: {e}"))?;
     if !out.success {
         let mut combined = out.stdout_string();
         combined.push_str(&out.stderr_string());

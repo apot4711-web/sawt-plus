@@ -1,13 +1,16 @@
-# Sawt+ Rust daemon — R4 (Linux parity, final)
+# Sawt+ Rust daemon — Linux parity + static x86_64 build
 
 The Rust crate `sawt-rust` in this directory is a Linux feature-parity
 implementation of the Go Sawt+ daemon: zero external crates, offline builds,
-system mbedTLS via a small C shim, package `sawt-rust` v2.3.2, binary `sawt`
-(`sawt 2.3.2`). R1–R3 implemented transport/audio, CLI/API/autostart/desktop/
-browser/doctor/audio, and the embedded Arabic web UI; R4 finalizes golden
-parity tests, reproducible release measurements, and this documentation.
-Go/Android/Windows sources and the real user daemon/source/phone were not
-touched.
+mbedTLS via a small C shim (dynamic system library for glibc dev builds or a
+static mbedTLS 3.6.8 for the self-contained musl x86_64 build), package
+`sawt-rust` v2.3.2, binary `sawt` (`sawt 2.3.2`). R1–R3 implemented
+transport/audio, CLI/API/autostart/desktop/browser/doctor/audio, and the
+embedded Arabic web UI; R4 finalized golden parity tests and measurements;
+the packaging task adds the static x86_64 musl binary/tarball, one `.desktop`
+entry with actions and single-instance lock checks, `/api/host` + doctor
+requirements/phone states, and the ADB invocation audit/fix. Go/Android/
+Windows sources and the real user daemon/source/phone were not touched.
 
 ## Implemented Linux parity
 
@@ -52,12 +55,15 @@ touched.
   (303 + `HttpOnly; SameSite=Strict` cookie), Bearer/cookie auth, same-origin
   check, JSON content-type rule for mutating requests, 1 MiB body cap,
   `/api/status`, `/api/config`, `/api/saved`, `/api/devices`, `/api/logs`,
-  `/api/events` chunked SSE, `/api/stream` binary WebSocket, connect/
+  `/api/host` (authenticated read-only distro/adb/audio/browser/discovery
+  payload), `/api/events` chunked SSE, `/api/stream` binary WebSocket, connect/
   disconnect/pair/unpair/gain/mute/autostart/shutdown, token stripping and no
   token in logs/errors.
-- **Web UI** (`src/api.rs` embedding `internal/web/dist`): exact Go
-  `index.html` (105,922 B, sha256 `b8a835…9df8`) and `favicon.svg` (947 B,
-  sha256 `333bac…9340`), RTL Arabic branding, CSP/security headers, SPA
+- **Web UI** (`src/api.rs` embedding `internal/web/dist`): current strict
+  Material 3 `index.html` (119,540 B, sha256
+  `813337d6e3f4f540d9a8c2cea126196a0b9dc885a281c3b165e887f3b59a4a22`) and
+  `favicon.svg` (947 B, sha256 `333bac…9340`), RTL Arabic branding, USB/ADB
+  alert with `/api/host` refresh, closing-page note, CSP/security headers, SPA
   fallback, `HEAD` and static routing parity.
 - **Autostart** (`src/autostart.rs`): detects exactly one layer in order
   systemd user manager → OpenRC user services only with `pam_openrc` → dinit
@@ -65,20 +71,28 @@ touched.
   renders exact XDG/systemd/OpenRC/dinit files, single-layer switch/removal,
   outdated/duplicate warnings; opt-in only.
 - **Desktop/browser/audio/doctor** (`src/desktop.rs`, `src/browser.rs`,
-  `src/main.rs`): two `.desktop` entries with Arabic names/keywords, five
-  embedded Go icon PNGs (48/64/128/256/512), ordered `$BROWSER` override with
-  quotes/`%s`/colon lists and fallback chain with display errors, Linux audio
+  `src/main.rs`): one visible `.desktop` entry (`sawt-plus.desktop`, `Name=Sawt+`,
+  `Name[ar]=صوت+`) with right-click actions open (`web`), stop service
+  (`shutdown`) and doctor, plus safe content-matched migration of legacy
+  `sawt-plus-start.desktop`/`sawt-plus-ui.desktop` entries; five embedded Go
+  icon PNGs (48/64/128/256/512), ordered `$BROWSER` override with quotes/`%s`/
+  colon lists and fallback chain with display errors, Linux audio
   list/device/test, doctor 9-check JSON/GOARCH mapping (config, audio, daemon,
-  adb, session, browser, autostart, systemd, runtime).
+  adb, session, browser, autostart, systemd, runtime) with distro/install
+  hints, phone states and closing-page note.
 - Legacy spike files `src/pipewire.rs` and `synthetic_sender.py` are
   preserved byte-identical (uncompiled/not used); live modules are `src/`.
 
 ## TLS decision and license facts
 
-- TLS is system **mbedTLS 3.6.8** statically linked through
-  `src/mbedtls_shim.c` (compiled by `build.rs` with system `cc`/`ar`); the
-  shim owns mbedTLS structs/allocations behind opaque pointers, checks the
-  runtime version, and exposes leaf DER SHA-256 pinning.
+- TLS is **mbedTLS 3.6.8** through `src/mbedtls_shim.c`; the shim owns
+  mbedTLS structs/allocations behind opaque pointers, checks the runtime
+  version, and exposes leaf DER SHA-256 pinning. Host/dev builds link the
+  system dynamic mbedTLS (compiled by `build.rs` with `cc`/`ar`); the static
+  x86_64 musl build sets `SAWT_MBEDTLS_STATIC_DIR` to the verified
+  `.toolchain/mbedtls-musl/install` prefix and compiles/links the shim and
+  static `libmbedtls.a`/`libmbedx509.a`/`libmbedcrypto.a` (plus
+  `libeverest.a`/`libp256m.a`) with `musl-gcc`/`ar`.
 - Rationale: **zero crates** and fully offline builds; TLS 1.2 + TLS 1.3;
   small footprint; primary-source facts: mbedTLS is dual-licensed
   **Apache-2.0 OR GPL-2.0-or-later**, the **3.6 LTS** branch is maintained
@@ -103,10 +117,11 @@ cargo build --release --offline
 ```
 
 Current verification: `cargo fmt --check`, clippy `-D warnings`, and release
-build are green; `cargo test --offline` reports **174 passed, 8 ignored**
-(120 lib unit tests, 3 binary unit tests, and integration suites
-`adb_transport` 1, `api_r2` 10, `cli` 2, `cli_r2` 11, `parity_r4` 9,
-`tls_ws` 11, `web_r3` 7; `manual_r1` 3 ignored + `manual_r4` 5 ignored).
+build are green; `cargo test --offline` reports **185 passed, 8 ignored**
+(125 lib unit tests including host checks, 3 binary unit tests, and
+integration suites `adb_transport` 1, `api_r2` 10, `cli` 2, `cli_r2` 14,
+`host_r5` 2, `parity_r4` 9, `tls_ws` 11, `web_r3` 8; `manual_r1` 3 ignored +
+`manual_r4` 5 ignored).
 `tests/parity_r4.rs` adds explicit golden coverage for protocol JSON/framing,
 queue/DSP/status keys/3 s window, CLI help/version/usage/exit codes and full
 command/alias set, doctor schema/GOARCH, autostart renders/detection tiers/
@@ -124,6 +139,125 @@ cargo test --release --offline --test manual_r1 \
 cargo test --release --offline --test manual_r4 \
   -- --ignored --nocapture --test-threads=1
 ```
+
+## Static x86_64 musl build (pre-release, local tarball)
+
+The self-contained Linux x86_64 build uses musl libc + static mbedTLS 3.6.8
+and links no dynamic interpreter or `NEEDED` libraries (ELF `static-pie`
+linked, stripped). `scripts/build-linux-static.sh` verifies the approved
+local sources in ignored `.toolchain/` and never downloads anything:
+
+- mbedTLS 3.6.8 official release tarball
+  `.toolchain/src/mbedtls-3.6.8.tar.bz2` SHA-256
+  `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`
+  (official GitHub release asset digest + release checksum file), built with
+  system `musl-gcc` into `.toolchain/mbedtls-musl/install/lib64`.
+- Official Rust 1.100.0 target std component
+  `.toolchain/src/rust-std-1.100.0-x86_64-unknown-linux-musl.tar.xz` SHA-256
+  `9d5211bc7b40195f9700a6f9133831832a32f50d0e2a2c0ae8af801e7656de5c`
+  (verified against the official `.sha256`).
+
+Reproduce (system `musl-gcc`, cmake, local `.toolchain` sources present):
+
+```bash
+CARGO_BUILD_JOBS=2 ./scripts/build-linux-static.sh
+./scripts/package-linux.sh
+```
+
+`build.rs` selects static mbedTLS when `SAWT_MBEDTLS_STATIC_DIR` is set and
+uses `CC_<target>`/`AR_<target>` (falling back to `musl-gcc` for musl
+targets); host glibc dev builds/tests keep the dynamic system mbedTLS.
+The script builds a repo-local Rust sysroot from the host target symlink plus
+the official musl target std. This host's rustc reports
+`1.100.0 (0ef1bc386 2026-11-09) (Fedora 1.100.0-1.fc45)` while the official
+rust-std metadata carries the unpatched upstream version string; rustc's
+exact-string metadata check otherwise rejects it with E0514. The script
+handles this by copying the local system `librustc_driver` into ignored
+`.toolchain/rustc-compat/` and patching only that copy's version string/length
+sites, then using it solely for `--target x86_64-unknown-linux-musl` through
+a wrapper; the system rustc/std are untouched and host builds use the
+original rustc. Do not bypass with a host glibc binary.
+
+Static link verification of `dist/linux/sawt-plus-linux-x86_64`:
+`file` -> `ELF 64-bit LSB pie executable, x86-64 ... static-pie linked,
+stripped`; `ldd` -> `statically linked`; `readelf -d` has no `NEEDED`
+entries; `readelf -l` has no `PT_INTERP`. The isolated verification run
+covered `version`, `doctor`, `status`, web UI root/API token exchange with a
+temporary cookie, and the simulated audio harness (unique PipeWire source,
+isolated config/ports, cleaned up). No dynamic libc/mbedTLS dependency is
+present; mbedTLS 3.6.8 is statically linked; license text is preserved in
+`docs/licenses/mbedTLS-LICENSE` and `THIRD_PARTY_NOTICES.md` and included in
+the tarball. mbedTLS 3.6 is LTS until **2027-03**; upgrade path: verify and
+pin the next supported mbedTLS release SHA-256, rebuild further with the
+same script, and rerun TLS/ws/parity tests and measurements.
+
+Deferred explicitly by user decision (not claimed tested): ARM64/aarch64
+cross-build/qemu, distribution-container runtime tests (Alpine, Debian,
+Arch, openSUSE, etc.; the static binary was run on the current Fedora glibc
+host only), and actual OpenRC/dinit environment proofs. The tarball contains
+x86_64 only (no ARM64 placeholder) and is a local pre-release artifact;
+published 2.3.2 binaries remain Go builds.
+
+### Static x86_64 measurements (isolated, same harness as R4)
+
+Using the `manual_r4` release harness with the musl static target binary
+(same isolated config, unique `sawt-plus-r4-*` PipeWire source, isolated
+ports, simulated WSS and fake ADB transports):
+
+- Binary: 2,356,320 bytes, sha256
+  `dcf5381acb377ed37baf75480ed8c485f70f85b3f3ffdab44af134c9c06212b0`.
+- Idle 30 s: RSS mean **1512 kB** (~1.5 MB), CPU mean **0.00 %**, idle,
+  frames 0.
+- Streaming 60 s simulated WSS/TLS: RSS mean **2188 kB** (~2.2 MB), CPU mean
+  **0.72 %**; frames 2854; queue drops 0, dropped 0, writer drops/timeouts 0;
+  capture 2935 frames, 2789 active, 66 interior silent (mock sender pacing).
+- Streaming 60 s simulated ADB: RSS mean **1512 kB** (~1.5 MB), CPU mean
+  **0.33 %**; frames 2932; queue drops 0, dropped 0, writer drops/timeouts 0;
+  capture 2935 frames, 2853 active, 0 interior silent.
+- Startup: 5 spawns `[2.01, 1.94, 1.91, 1.93, 1.92] ms`, mean **1.94 ms** (min/max 1.91/2.01 ms).
+- Reconnect: resumed with 100 frames after 1 s backoff, 2 tokens.
+- Budgets: RSS ≤ 8 MB mean and CPU ≤ 0.83 % mean met.
+
+Comparison (static musl vs Rust 7fb7b82 glibc R4 documented above vs Go
+documented baseline):
+
+| Metric | Rust 7fb7b82 (glibc, R4 docs) | Static x86_64 musl | Go baseline (2.3.2 docs) |
+| --- | --- | --- | --- |
+| Idle 30 s CPU / RSS | 0.00 % / 4.4 MB | **0.00 % / 1.5 MB (1512 kB)** | USB: 0.00 % / ~15.4 MB |
+| Streaming 60 s CPU / RSS (WSS sim) | 0.52 % / 4.9 MB | **0.72 % / 2.1 MB** | Wi-Fi: 1.30 % / ~18.6 MB |
+| Streaming 60 s CPU / RSS (ADB sim) | 0.35 % / 4.5 MB | **0.33 % / 1.5 MB** | USB/ADB: 0.83 % / ~15.6 MB |
+| Binary size | 1,349,336 B | **2,356,320 B** (stripped static musl+mbedTLS) | `bin/sawt-linux-amd64`: 9,781,408 B |
+| Startup (spawn→ready) | 2.84 / 2.93 / 3.07 ms | **1.91 / 1.94 / 2.01 ms** | ~4.1 / 7.1 / 11.8 ms |
+
+`cargo test --offline --target x86_64-unknown-linux-musl --lib --bins --tests`
+passes natively on x86_64 (same 125 lib + 3 bin + integration suites; doctest
+collection is skipped because rustdoc does not receive the local musl sysroot
+wrapper, and the crate has no doctests). Host glibc tests/fmt/clippy remain
+green.
+
+### ADB duplicate-authorization audit and fix
+
+No real phone, adb server, or `~/.android` key/authorization was touched.
+Code audit and isolated fake-adb scripts found:
+
+- The real Go systemd user service runs with system PATH `/usr/bin/adb`
+  (37.0.0p1), while a shell sourced with `.toolchain/env.sh` puts
+  `.toolchain/android-sdk/platform-tools/adb` (37.0.1) first. adb clients of
+  different versions kill/restart the shared adb server on version mismatch;
+  if Go and Rust daemons run at the same time, each poll can flip the server
+  version and reconnect the USB device repeatedly, which is a plausible cause
+  of repeated host authorization prompts.
+- Rust previously allowed concurrent `adb` subprocesses from daemon startup
+  (hotplug watcher, auto-connect, discovery) without serialization; Rust now
+  serializes every `adb` invocation in `src/adb.rs` (`ADB_RUN_LOCK`), preserves
+  the inherited environment (`HOME`, `ADB_VENDOR_KEYS`, `PATH`), and parses
+  non-`device` states (`unauthorized`, `offline`, no permissions) into clear
+  phone states. Regression tests with fake adb scripts verify no overlapping
+  invocations, no extra `kill-server`/`start-server` outside stale recovery,
+  environment preservation, and unauthorized state mapping. Hardware root
+  cause confirmation (including whether the user's phone had "Always allow"
+  unchecked) remains unverified without touching the real phone/keys; keeping
+  the same adb binary/version for all daemons is recommended.
 
 ## R4 final measurements (release binary)
 
@@ -198,7 +332,21 @@ prototype (no full CLI/API/UI/autostart/desktop).
   (`writer_dropped + queue_dropped`), not a separate writer-timeout counter;
   writer timeout 0 is additionally verified by the in-process 12 s writer
   snapshot and uninterrupted capture.
-- Autostart is opt-in and off by default; only one layer is enabled at a time.
+- Autostart is opt-in and off by default; only one layer is enabled at a time;
+  rendered systemd/XDG/OpenRC/dinit entries run `daemon` only (never `web`).
+- New desktop installs create one entry (`sawt-plus.desktop`) with actions;
+  legacy `sawt-plus-start.desktop`/`sawt-plus-ui.desktop` are removed only when
+  their content is a recognized Sawt+ entry. Opening starts the daemon only if
+  needed; the daemon lock prevents a second instance. Closing the page does not
+  stop the audio capture. `GET /api/host` (authenticated, read-only) and
+  `sawt doctor` report distro/install hints, adb/phone state, audio/browser/
+  optional avahi-browse status without exposing tokens. The web UI fetches
+  `/api/host` only in USB/ADB context (forced on USB selection/dialog/connect/
+  discover, throttled ~4.5 s while active), treats `state="ok"` as no alert
+  even when `usb_interface=true`, and shows localized messages for missing,
+  unauthorized, usb-off, not-connected, no-permissions (udev) and offline/error.
+  The copyable distro install command is shown only for `state="missing"`;
+  all other states keep the explanation and docs link with the command hidden.
 
 ## Manual startup lines for other init systems
 

@@ -316,6 +316,7 @@
       font-weight: 400;
     }
     .adb-alert .btn.text { color: inherit; }
+    .page-note { margin: 0 0 12px; color: var(--on-surface-variant); }
     .adb-docs { color: inherit; font-size: 12px; line-height: 16px; font-weight: 500; direction: ltr; unicode-bidi: isolate; text-align: left; overflow-wrap: anywhere; }
 
     .live-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -1027,6 +1028,7 @@
       <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
     </button>
   </div>
+  <p id="closePageNote" class="type-body-small page-note" data-i18n="closePageNote">إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا</p>
 
   <section class="card devices-card" aria-labelledby="devicesTitle">
     <div class="card-head devices-head">
@@ -1460,7 +1462,12 @@ const I18N = {
     adbTitle: "USB/ADB",
     adbMissing: "أداة ADB غير متوفرة على هذا الحاسوب.",
     adbUnauthorized: "الهاتف غير مصرّح له عبر USB. افتح شاشة الهاتف واقبل تصحيح USB.",
+    adbUsbOff: "تصحيح USB غير مفعّل أو الهاتف غير متصل. فعّل «تصحيح USB» على الهاتف وصّل الكابل واقبل التصريح.",
+    adbNotConnected: "لا يوجد هاتف متصل عبر USB. وصّل الهاتف بكابل بيانات وفعّل «تصحيح USB».",
+    adbNoPermissions: "لا توجد صلاحية لـ adb للوصول إلى الهاتف. ثبّت قواعد udev لأندرويد (مثل android-udev أو مجموعة plugdev) ثم أعد توصيل الكابل.",
+    adbOffline: "الهاتف غير متصل أو أن adb لا يستجيب. أعد توصيل الكابل أو أعد تشغيل adb ثم حاول مجددًا.",
     adbDocs: "متطلبات USB/ADB",
+    closePageNote: "إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا",
     close: "إغلاق",
     shutdown: "إيقاف «صوت+» على هذا الحاسوب",
     shutdownTitle: "إيقاف «صوت+» على هذا الحاسوب؟",
@@ -1596,7 +1603,12 @@ const I18N = {
     adbTitle: "USB/ADB",
     adbMissing: "ADB is not available on this computer.",
     adbUnauthorized: "The phone is not authorized over USB. Unlock it and accept USB debugging.",
+    adbUsbOff: "USB debugging is off or the phone is not connected. Enable USB debugging on the phone, plug in the cable, and accept the authorization prompt.",
+    adbNotConnected: "No phone is connected over USB. Plug in a data cable and enable USB debugging.",
+    adbNoPermissions: "adb has no permission to access the phone. Install Android udev rules (for example android-udev or the plugdev group) and reconnect the cable.",
+    adbOffline: "The phone is offline or adb is not responding. Reconnect the cable or restart adb and try again.",
     adbDocs: "USB/ADB requirements",
+    closePageNote: "Closing the page does not stop the audio capture; use the Stop button here to stop it",
     close: "Close",
     shutdown: "Stop “Sawt+” on this computer",
     shutdownTitle: "Stop “Sawt+” on this computer?",
@@ -1650,7 +1662,10 @@ const ui = {
   adbAttempted: false,
   adbAlertDismissed: false,
   adbAlertKey: "",
-  adbCommand: ""
+  adbCommand: "",
+  host: null,
+  hostAt: 0,
+  hostLoading: false
 };
 /** Guards the await between the click and the WebSocket being stored. */
 let monitorStarting = false;
@@ -2025,53 +2040,80 @@ function setSliderDragged(dragged) {
   else delete slider.dataset.dragged;
 }
 
+function hostCommandText(value) {
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return value.map((item) => hostCommandText(item)).filter(Boolean).join("\n");
+  }
+  if (value && typeof value === "object") {
+    return String(value.command || value.install_command || value.cmd || "").trim();
+  }
+  return "";
+}
+
+function hostAllCommandsText(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  return Object.keys(value)
+    .map((key) => {
+      const cmd = hostCommandText(value[key]);
+      return cmd ? (key + ": " + cmd) : "";
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+const HOST_REFRESH_MS = 4500;
+
 function adbInfo() {
   const st = ui.status || {};
   const adb = (st.adb && typeof st.adb === "object") ? st.adb : {};
-  const texts = [st.error, adb.error, adb.state, adb.status, ui.discoverError]
+  const host = ui.host || {};
+  const hadb = (host.adb && typeof host.adb === "object") ? host.adb : {};
+  const hstate = String(hadb.state || host.adb_state || "").toLowerCase();
+  if (hstate === "ok") return null;
+  const texts = [st.error, adb.error, adb.state, adb.status, ui.discoverError, hadb.detail]
     .filter((v) => v != null && v !== "")
     .map(String);
   const joined = texts.join(" ").toLowerCase();
   const missing = !!(st.adb_missing ||
     adb.missing === true ||
-    adb.available === false ||
+    hadb.missing === true ||
+    hadb.available === false ||
     /(adb\s*(not found|missing|unavailable|not installed))/.test(joined) ||
     /(adb\s*(missing|unavailable))/.test(joined) ||
-    adb.state === "missing");
+    adb.state === "missing" ||
+    hstate === "missing");
   const unauthorized = !!(st.adb_unauthorized ||
     adb.unauthorized === true ||
+    hadb.unauthorized === true ||
     adb.authorized === false ||
     /unauthorized/.test(joined) ||
-    adb.state === "unauthorized");
-  if (!missing && !unauthorized) return null;
+    adb.state === "unauthorized" ||
+    hstate === "unauthorized");
+  const usbOff = !missing && !unauthorized && hstate === "usb_debugging_off";
+  const notConnected = !missing && !unauthorized && !usbOff && hstate === "not_connected";
+  const noPermissions = !missing && !unauthorized && !usbOff && !notConnected &&
+    (hstate === "no_permissions" || /no permissions|permission denied|udev/.test(joined));
+  const offline = !missing && !unauthorized && !usbOff && !notConnected && !noPermissions &&
+    (hstate === "offline" || hstate === "error" ||
+      /adb.*(offline|error|fail|cannot|timeout)/.test(joined));
+  if (!missing && !unauthorized && !usbOff && !notConnected && !noPermissions && !offline) return null;
 
-  const commandValue = (v) => {
-    if (typeof v === "string") return v.trim();
-    if (Array.isArray(v)) {
-      return v.map((item) => {
-        if (typeof item === "string") return item.trim();
-        if (item && typeof item === "object") {
-          return String(item.command || item.install_command || item.cmd || "").trim();
-        }
-        return "";
-      }).filter(Boolean).join("\n");
-    }
-    if (v && typeof v === "object") {
-      return String(v.command || v.install_command || v.cmd || "").trim();
-    }
-    return "";
-  };
-  const command = commandValue(adb.install_command) ||
-    commandValue(st.adb_install_command) ||
-    commandValue(adb.command) ||
-    commandValue(adb.install_commands) ||
-    commandValue(st.adb_install_commands) ||
-    commandValue(adb.alternatives);
-  const docsRaw = String(adb.docs_url || adb.url || st.adb_docs_url || st.adb_url || "");
+  const command = hostCommandText(adb.install_command) ||
+    hostCommandText(st.adb_install_command) ||
+    hostCommandText(hadb.install_command) ||
+    hostCommandText(host.install_command) ||
+    hostCommandText(adb.command) ||
+    hostCommandText(adb.install_commands) ||
+    hostCommandText(st.adb_install_commands) ||
+    hostCommandText(adb.alternatives) ||
+    hostAllCommandsText(hadb.install_commands) ||
+    hostAllCommandsText(host.install_commands);
+  const docsRaw = String(hadb.docs_url || host.docs_url || adb.docs_url || adb.url || st.adb_docs_url || st.adb_url || "");
   const docs = (/^https?:\/\//i.test(docsRaw) || docsRaw.startsWith("/")) ? docsRaw : "";
-  const kind = unauthorized && !missing ? "unauthorized" : (missing ? "missing" : "unauthorized");
+  const kind = missing ? "missing" : (unauthorized ? "unauthorized" : (usbOff ? "usb_off" : (notConnected ? "not_connected" : (noPermissions ? "no_permissions" : "offline"))));
   const key = kind + "|" + command + "|" + docs;
-  return { kind, unauthorized: kind === "unauthorized", command, docs, key };
+  return { kind, unauthorized: unauthorized, missing: missing, usbOff: usbOff, notConnected: notConnected, noPermissions: noPermissions, offline: offline, command, docs, key };
 }
 
 function adbContext() {
@@ -2084,10 +2126,27 @@ function adbContext() {
   return false;
 }
 
+async function refreshHost(force = false) {
+  if (ui.hostLoading) return;
+  const now = Date.now();
+  if (!force && ui.hostAt && now - ui.hostAt < HOST_REFRESH_MS) return;
+  ui.hostLoading = true;
+  try {
+    ui.host = await api("/api/host");
+  } catch (_) {
+    ui.host = null;
+  }
+  ui.hostLoading = false;
+  ui.hostAt = Date.now();
+  renderAdbAlert();
+}
+
 function renderAdbAlert() {
   const elAlert = $("adbAlert");
   if (!elAlert) return;
-  const info = adbContext() ? adbInfo() : null;
+  const inContext = adbContext();
+  if (inContext) refreshHost();
+  const info = inContext ? adbInfo() : null;
   if (!info) {
     elAlert.classList.add("hidden");
     ui.adbAlertKey = "";
@@ -2103,10 +2162,16 @@ function renderAdbAlert() {
   }
   elAlert.dataset.kind = info.kind;
   $("adbAlertTitle").textContent = t("adbTitle");
-  $("adbAlertText").textContent = info.unauthorized ? t("adbUnauthorized") : t("adbMissing");
+  let msg = t("adbMissing");
+  if (info.kind === "unauthorized") msg = t("adbUnauthorized");
+  else if (info.kind === "usb_off") msg = t("adbUsbOff");
+  else if (info.kind === "not_connected") msg = t("adbNotConnected");
+  else if (info.kind === "no_permissions") msg = t("adbNoPermissions");
+  else if (info.kind === "offline") msg = t("adbOffline");
+  $("adbAlertText").textContent = msg;
   const cmdWrap = $("adbCommandWrap");
   const cmdEl = $("adbCommand");
-  if (info.command) {
+  if (info.kind === "missing" && info.command) {
     ui.adbCommand = info.command;
     cmdEl.textContent = info.command;
     cmdWrap.classList.remove("hidden");
@@ -2222,6 +2287,7 @@ function updateUptime() {
     $("uptimeText").textContent = formatUptime(ui.status.since);
   }
   refreshActivity();
+  if (adbContext()) refreshHost();
 }
 
 function renderDevices() {
@@ -2252,7 +2318,10 @@ function openDeviceDialog(dev) {
     transport: dev.transport || "wifi",
     snapshot: dev
   };
-  if (ui.dialog.transport === "adb") ui.adbAttempted = true;
+  if (ui.dialog.transport === "adb") {
+    ui.adbAttempted = true;
+    refreshHost(true);
+  }
   $("dialogPairCode").value = "";
   renderDialog();
   $("deviceDialog").classList.remove("hidden");
@@ -2488,7 +2557,10 @@ async function connectTo(target) {
     toast(t("needTarget"), "error");
     return false;
   }
-  if (/^adb\b/i.test(value)) ui.adbAttempted = true;
+  if (/^adb\b/i.test(value)) {
+    ui.adbAttempted = true;
+    refreshHost(true);
+  }
   try {
     await api("/api/connect", "POST", { target: value });
     toast(t("connecting"));
@@ -2525,6 +2597,10 @@ async function quietDiscover(timeout = "2s") {
       renderDevices();
     }
     ui.discoverError = data && data.error ? String(data.error) : "";
+    if (adbContext()) {
+      ui.adbAttempted = ui.adbAttempted || !!(ui.discoverError && isAdbErrorText(ui.discoverError));
+      refreshHost(true);
+    }
     renderAdbAlert();
   } catch (_) {}
 }
@@ -2593,6 +2669,7 @@ async function setAutoTransport(next) {
     const cfg = await api("/api/config", "PUT", payload);
     ui.config = cfg && cfg.Daemon ? cfg : ui.config;
     toast(t("autoTransportSet"));
+    if (next === "usb" || adbContext()) refreshHost(true);
     renderDevices();
     renderSettings();
     renderAdbAlert();
@@ -2715,7 +2792,10 @@ async function manualConnect() {
     toast(t("needTarget"), "error");
     return;
   }
-  if (/^adb\b/i.test(raw)) ui.adbAttempted = true;
+  if (/^adb\b/i.test(raw)) {
+    ui.adbAttempted = true;
+    refreshHost(true);
+  }
   let known = findKnownDevice(raw);
   if (!known && !looksLikeAddress(raw)) {
     await loadSaved();
@@ -2771,6 +2851,7 @@ async function doDiscover() {
   } finally {
     button.disabled = false;
     label.textContent = t("discover");
+    if (adbContext()) refreshHost(true);
     renderAdbAlert();
   }
 }

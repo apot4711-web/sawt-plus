@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 115049);
+    assert_eq!(INDEX_HTML.len(), 119540);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "94fcd00ff85292ad59cac7667c379be2e3e11c6c8f767d9073c55d4db59ca9af"
+        "813337d6e3f4f540d9a8c2cea126196a0b9dc885a281c3b165e887f3b59a4a22"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -300,6 +300,24 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
     assert!(html.contains("brand: \"صوت+\""));
     assert!(html.contains("هاتفك لاقط صوت لحاسوبك"));
     assert!(html.contains("Sawt+"));
+    assert!(html.contains("closePageNote"));
+    assert!(html.contains("إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا"));
+    assert!(html.contains(
+        "Closing the page does not stop the audio capture; use the Stop button here to stop it"
+    ));
+    // Regression: state "ok" must never trigger the ADB alert via usb_interface.
+    assert!(!html.contains("hadb.usb_interface"));
+    assert!(html.contains("if (hstate === \"ok\") return null;"));
+    assert!(html
+        .contains("const usbOff = !missing && !unauthorized && hstate === \"usb_debugging_off\";"));
+    assert!(html.contains("adbNoPermissions") && html.contains("adbOffline"));
+    assert!(html.contains("if (info.kind === \"missing\" && info.command)"));
+    assert!(!html.contains("if (info.command) {"));
+    assert!(html.contains("adb-command hidden") && html.contains("adb-command"));
+    assert!(html.contains("async function refreshHost(force = false)"));
+    assert!(html.contains("HOST_REFRESH_MS") && html.contains("now - ui.hostAt < HOST_REFRESH_MS"));
+    assert!(html.contains("refreshHost(true)"));
+    assert!(html.contains("if (adbContext()) refreshHost();"));
     for endpoint in [
         "/api/status",
         "/api/config",
@@ -316,6 +334,7 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
         "/api/mute",
         "/api/autostart",
         "/api/shutdown",
+        "/api/host",
     ] {
         assert!(html.contains(endpoint), "UI missing {endpoint}");
     }
@@ -643,7 +662,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("115049"));
+        assert_eq!(r.header("content-length"), Some("119540"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -662,7 +681,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("115049"));
+    assert_eq!(r.header("content-length"), Some("119540"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 

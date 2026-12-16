@@ -1,7 +1,8 @@
-//! Linux desktop shortcuts mirroring `internal/desktop/desktop.go`:
-//! two XDG menu entries, five embedded icon sizes, optional trusted desktop
-//! copies, exact freedesktop renders (including Arabic names/comments), cache
-//! refresh/validation warnings and status checking.
+//! Linux desktop shortcuts: one visible XDG application entry (`sawt-plus.desktop`)
+//! with right-click desktop actions (Open UI, Stop service, Status/doctor),
+//! five embedded hicolor icon sizes, optional trusted desktop copy, legacy
+//! two-entry migration (safe content-matched cleanup), cache refresh/validation
+//! warnings and status checking.
 
 use crate::proc;
 use std::env;
@@ -12,8 +13,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const APP_ID: &str = "sawt-plus";
-pub const ENTRY_START: &str = "sawt-plus-start.desktop";
-pub const ENTRY_UI: &str = "sawt-plus-ui.desktop";
+pub const ENTRY_FILE: &str = "sawt-plus.desktop";
+/// Old two-entry names shipped by earlier Rust/Go builds; only removed when
+/// their content matches a Sawt+ desktop entry.
+pub const LEGACY_ENTRIES: [&str; 2] = ["sawt-plus-start.desktop", "sawt-plus-ui.desktop"];
 
 const CACHE_SKIP_ENV: &str = "SAWT_NO_CACHE_REFRESH";
 const DESKTOP_DIR_ENV: &str = "SAWT_DESKTOP_DIR";
@@ -38,6 +41,14 @@ fn icon_bytes(size: usize) -> &'static [u8] {
 }
 
 #[derive(Clone, Debug)]
+pub struct Action {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub name_ar: &'static str,
+    pub args: &'static [&'static str],
+}
+
+#[derive(Clone, Debug)]
 pub struct Entry {
     pub file: &'static str,
     pub name: &'static str,
@@ -45,27 +56,48 @@ pub struct Entry {
     pub comment: &'static str,
     pub comment_ar: &'static str,
     pub args: &'static [&'static str],
+    pub actions: &'static [Action],
+}
+
+pub fn actions() -> Vec<Action> {
+    vec![
+        Action {
+            id: "open",
+            name: "Open interface",
+            name_ar: "فتح الواجهة",
+            args: &["web"],
+        },
+        Action {
+            id: "stop",
+            name: "Stop service",
+            name_ar: "إيقاف الخدمة",
+            args: &["shutdown"],
+        },
+        Action {
+            id: "doctor",
+            name: "Status / doctor",
+            name_ar: "الحالة / التشخيص",
+            args: &["doctor"],
+        },
+    ]
 }
 
 pub fn entries() -> Vec<Entry> {
-    vec![
-        Entry {
-            file: ENTRY_START,
-            name: "Sawt+ — Start",
-            name_ar: "صوت+ — تشغيل",
-            comment: "Start the Sawt+ daemon in the background (no browser)",
-            comment_ar: "تشغيل خادم صوت+ في الخلفية دون فتح المتصفح",
-            args: &["web", "--no-open"],
-        },
-        Entry {
-            file: ENTRY_UI,
-            name: "Sawt+ — Interface",
-            name_ar: "صوت+ — الواجهة",
-            comment: "Open the Sawt+ browser interface (starts the daemon if needed)",
-            comment_ar: "فتح واجهة صوت+ في المتصفح (يشغّل الخادم إذا لم يكن يعمل)",
-            args: &["web"],
-        },
-    ]
+    let actions = actions();
+    let actions: &'static [Action] = Box::leak(actions.into_boxed_slice());
+    vec![Entry {
+        file: ENTRY_FILE,
+        name: "Sawt+",
+        name_ar: "صوت+",
+        comment: "Open the Sawt+ interface (starts the daemon if it is not running)",
+        comment_ar: "فتح واجهة صوت+ (يشغّل الخادم إذا لم يكن يعمل)",
+        args: &["web"],
+        actions,
+    }]
+}
+
+pub fn legacy_entries() -> Vec<&'static str> {
+    LEGACY_ENTRIES.to_vec()
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -184,6 +216,14 @@ pub fn escape_try_exec(s: &str) -> String {
     out
 }
 
+pub fn render_entry_command(binary: &str, args: &[&str]) -> String {
+    if args.is_empty() {
+        quote_exec_arg(binary)
+    } else {
+        format!("{} {}", quote_exec_arg(binary), args.join(" "))
+    }
+}
+
 pub fn render(e: &Entry, binary: &str) -> Vec<u8> {
     let mut out = String::new();
     out.push_str("[Desktop Entry]\n");
@@ -193,19 +233,26 @@ pub fn render(e: &Entry, binary: &str) -> Vec<u8> {
     out.push_str(&format!("Name[ar]={}\n", e.name_ar));
     out.push_str(&format!("Comment={}\n", e.comment));
     out.push_str(&format!("Comment[ar]={}\n", e.comment_ar));
-    out.push_str(&format!(
-        "Exec={} {}\n",
-        quote_exec_arg(binary),
-        e.args.join(" ")
-    ));
+    out.push_str(&format!("Exec={}\n", render_entry_command(binary, e.args)));
     out.push_str(&format!("TryExec={}\n", escape_try_exec(binary)));
     out.push_str(&format!("Icon={APP_ID}\n"));
     out.push_str("Terminal=false\n");
     out.push_str("Categories=AudioVideo;Audio;\n");
     out.push_str("Keywords=sawt;phone;microphone;audio;\n");
-    out.push_str("Keywords[ar]=صوت+;هاتف;لاقط الصوت;ميكروفون;\n");
+    out.push_str("Keywords[ar]=صوت+;هاتف;لاقط الصوت;\n");
+    if !e.actions.is_empty() {
+        let ids: Vec<&str> = e.actions.iter().map(|a| a.id).collect();
+        out.push_str(&format!("Actions={};\n", ids.join(";")));
+    }
     out.push_str("StartupNotify=false\n");
     out.push_str("NoDisplay=false\n");
+    for a in e.actions {
+        out.push('\n');
+        out.push_str(&format!("[Desktop Action {}]\n", a.id));
+        out.push_str(&format!("Name={}\n", a.name));
+        out.push_str(&format!("Name[ar]={}\n", a.name_ar));
+        out.push_str(&format!("Exec={}\n", render_entry_command(binary, a.args)));
+    }
     out.into_bytes()
 }
 
@@ -343,13 +390,10 @@ fn validate(dir: &str) -> Result<Vec<String>, String> {
     if proc::look_path("desktop-file-validate").is_none() {
         return Err("not found".to_string());
     }
-    let args = vec![
-        Path::new(dir)
-            .join(ENTRY_START)
-            .to_string_lossy()
-            .into_owned(),
-        Path::new(dir).join(ENTRY_UI).to_string_lossy().into_owned(),
-    ];
+    let args = vec![Path::new(dir)
+        .join(ENTRY_FILE)
+        .to_string_lossy()
+        .into_owned()];
     let out = proc::run_command(
         "desktop-file-validate",
         &args,
@@ -402,6 +446,30 @@ pub fn abs_path(binary: &str) -> Result<String, String> {
     Ok(clean_path(&abs).to_string_lossy().into_owned())
 }
 
+/// True only for a file that looks like one of our legacy Sawt+ entries.
+fn legacy_owned(path: &Path) -> bool {
+    let Ok(data) = fs::read_to_string(path) else {
+        return false;
+    };
+    data.contains("[Desktop Entry]")
+        && data.contains("Sawt+")
+        && data.contains("Exec=")
+        && (data.contains("sawt-plus") || data.contains("sawt"))
+}
+
+fn cleanup_legacy(p: &Paths, res: &mut InstallResult) -> Result<(), String> {
+    for e in legacy_entries() {
+        for path in [p.entry_path(e), p.desktop_entry_path(e)] {
+            let path_ref = Path::new(&path);
+            if path_ref.exists() && legacy_owned(path_ref) {
+                fs::remove_file(path_ref).map_err(|err| err.to_string())?;
+                res.removed.push(path);
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn install(binary: &str, with_desktop: bool) -> Result<InstallResult, String> {
     if !cfg!(target_os = "linux") {
         return Err("desktop shortcuts are supported on Linux only".to_string());
@@ -416,6 +484,7 @@ pub fn install(binary: &str, with_desktop: bool) -> Result<InstallResult, String
     for dir in [&p.apps, &p.desktop] {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
+    cleanup_legacy(&p, &mut res)?;
     for e in entries() {
         let path = p.entry_path(e.file);
         write_atomic(&path, &render(&e, &abs), 0o644)?;
@@ -468,6 +537,19 @@ pub fn remove() -> Result<InstallResult, String> {
             Ok(()) => res.removed.push(path),
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => return Err(e.to_string()),
+        }
+    }
+    // Legacy files are deleted only when they are identifiable Sawt+ entries.
+    for e in legacy_entries() {
+        for path in [p.entry_path(e), p.desktop_entry_path(e)] {
+            let path_ref = Path::new(&path);
+            if path_ref.exists() && legacy_owned(path_ref) {
+                match fs::remove_file(path_ref) {
+                    Ok(()) => res.removed.push(path),
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(e.to_string()),
+                }
+            }
         }
     }
     res.warnings.extend(refresh_caches(&p));
@@ -567,23 +649,61 @@ mod tests {
     }
 
     #[test]
-    fn render_entry_contains_names_and_exec() {
+    fn render_entry_contains_single_entry_actions_and_arabic() {
         let (_guard, home, binary) = setup("render");
-        let e = entries()[0].clone();
+        let entries = entries();
+        assert_eq!(entries.len(), 1);
+        let e = entries[0].clone();
         let out = String::from_utf8(render(&e, &binary)).unwrap();
         for want in [
             "[Desktop Entry]",
             "Type=Application",
-            &format!("Name={}", e.name),
-            &format!("Name[ar]={}", e.name_ar),
-            &format!("Exec=\"{binary}\" web --no-open"),
+            "Name=Sawt+",
+            "Name[ar]=صوت+",
+            &format!("Exec=\"{binary}\" web"),
             &format!("TryExec={binary}"),
             "Icon=sawt-plus",
             "Terminal=false",
-            "Keywords[ar]=صوت+;هاتف;لاقط الصوت;ميكروفون;",
+            "Keywords[ar]=صوت+;هاتف;لاقط الصوت;",
+            "Actions=open;stop;doctor;",
+            "[Desktop Action open]",
+            &format!("Exec=\"{binary}\" web"),
+            "[Desktop Action stop]",
+            &format!("Exec=\"{binary}\" shutdown"),
+            "[Desktop Action doctor]",
+            &format!("Exec=\"{binary}\" doctor"),
         ] {
             assert!(out.contains(want), "missing {want:?} in {out}");
         }
+        assert_eq!(out.matches("[Desktop Entry]").count(), 1);
+        assert!(!out.contains("ميكروفون"));
+        assert!(!out.contains("web --no-open"));
+        cleanup(&home);
+    }
+
+    #[test]
+    fn render_validates_with_desktop_file_validate() {
+        if proc::look_path("desktop-file-validate").is_none() {
+            return;
+        }
+        let (_guard, home, binary) = setup("validate");
+        let p = default_paths().unwrap();
+        fs::create_dir_all(&p.apps).unwrap();
+        let path = p.entry_path(ENTRY_FILE);
+        write_atomic(&path, &render(&entries()[0], &binary), 0o644).unwrap();
+        let out = proc::run_command(
+            "desktop-file-validate",
+            std::slice::from_ref(&path),
+            Duration::from_secs(10),
+            None,
+        )
+        .unwrap();
+        assert!(
+            out.success,
+            "desktop-file-validate failed: {}{}",
+            out.stdout_string(),
+            out.stderr_string()
+        );
         cleanup(&home);
     }
 
@@ -591,7 +711,7 @@ mod tests {
     fn install_check_remove_and_desktop_copies() {
         let (_guard, home, binary) = setup("install");
         let res = install(&binary, false).unwrap();
-        assert_eq!(res.written.len(), 2);
+        assert_eq!(res.written.len(), 1);
         assert_eq!(res.icons.len(), ICON_SIZES.len());
         let p = default_paths().unwrap();
         use std::os::unix::fs::PermissionsExt;
@@ -615,7 +735,7 @@ mod tests {
         assert!(!rep.ok);
 
         let res = install(&binary, true).unwrap();
-        assert_eq!(res.written.len(), 4);
+        assert_eq!(res.written.len(), 2);
         for e in entries() {
             let path = p.desktop_entry_path(e.file);
             let meta = fs::metadata(&path).unwrap();
@@ -623,12 +743,47 @@ mod tests {
         }
 
         let removed = remove().unwrap();
-        assert_eq!(removed.removed.len(), 4 + ICON_SIZES.len());
+        assert_eq!(removed.removed.len(), 2 + ICON_SIZES.len());
         for item in rep.items {
             assert!(!Path::new(&item.path).exists());
         }
         let again = remove().unwrap();
         assert!(again.removed.is_empty());
+        cleanup(&home);
+    }
+
+    #[test]
+    fn install_and_remove_migrate_legacy_entries_but_keep_unrelated_files() {
+        let (_guard, home, binary) = setup("legacy");
+        let p = default_paths().unwrap();
+        fs::create_dir_all(&p.apps).unwrap();
+        fs::create_dir_all(&p.desktop).unwrap();
+        let legacy_app = p.entry_path(LEGACY_ENTRIES[0]);
+        let legacy_desk = p.desktop_entry_path(LEGACY_ENTRIES[1]);
+        fs::write(
+            &legacy_app,
+            "[Desktop Entry]\nName=Sawt+ — Start\nExec=\"/old/sawt\" web --no-open\n",
+        )
+        .unwrap();
+        fs::write(
+            &legacy_desk,
+            "[Desktop Entry]\nName=Sawt+ — Interface\nExec=\"/old/sawt\" web\n",
+        )
+        .unwrap();
+        // An unrelated file using a legacy name must never be deleted.
+        let unrelated = p.entry_path("sawt-plus-ui.desktop");
+        fs::write(&unrelated, "[Desktop Entry]\nName=Something else\n").unwrap();
+
+        let res = install(&binary, false).unwrap();
+        assert!(!Path::new(&legacy_app).exists());
+        assert!(!Path::new(&legacy_desk).exists());
+        assert!(Path::new(&unrelated).exists());
+        assert_eq!(res.removed.len(), 2);
+        assert!(Path::new(&p.entry_path(ENTRY_FILE)).exists());
+
+        remove().unwrap();
+        assert!(Path::new(&unrelated).exists());
+        let _ = fs::remove_file(&unrelated);
         cleanup(&home);
     }
 

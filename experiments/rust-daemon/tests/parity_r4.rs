@@ -586,16 +586,11 @@ fn desktop_golden_render_arabic_and_icon_bytes() {
     fs::write(&bin, b"#!/bin/sh\n").unwrap();
     let bin_s = bin.to_string_lossy().into_owned();
     let entries = desktop::entries();
-    assert_eq!(entries.len(), 2);
-    let start = String::from_utf8(desktop::render(&entries[0], "/usr/bin/sawt")).unwrap();
+    assert_eq!(entries.len(), 1);
+    let entry = String::from_utf8(desktop::render(&entries[0], "/usr/bin/sawt")).unwrap();
     assert_eq!(
-        start,
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Sawt+ — Start\nName[ar]=صوت+ — تشغيل\nComment=Start the Sawt+ daemon in the background (no browser)\nComment[ar]=تشغيل خادم صوت+ في الخلفية دون فتح المتصفح\nExec=\"/usr/bin/sawt\" web --no-open\nTryExec=/usr/bin/sawt\nIcon=sawt-plus\nTerminal=false\nCategories=AudioVideo;Audio;\nKeywords=sawt;phone;microphone;audio;\nKeywords[ar]=صوت+;هاتف;لاقط الصوت;ميكروفون;\nStartupNotify=false\nNoDisplay=false\n"
-    );
-    let ui = String::from_utf8(desktop::render(&entries[1], "/usr/bin/sawt")).unwrap();
-    assert_eq!(
-        ui,
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Sawt+ — Interface\nName[ar]=صوت+ — الواجهة\nComment=Open the Sawt+ browser interface (starts the daemon if needed)\nComment[ar]=فتح واجهة صوت+ في المتصفح (يشغّل الخادم إذا لم يكن يعمل)\nExec=\"/usr/bin/sawt\" web\nTryExec=/usr/bin/sawt\nIcon=sawt-plus\nTerminal=false\nCategories=AudioVideo;Audio;\nKeywords=sawt;phone;microphone;audio;\nKeywords[ar]=صوت+;هاتف;لاقط الصوت;ميكروفون;\nStartupNotify=false\nNoDisplay=false\n"
+        entry,
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName=Sawt+\nName[ar]=صوت+\nComment=Open the Sawt+ interface (starts the daemon if it is not running)\nComment[ar]=فتح واجهة صوت+ (يشغّل الخادم إذا لم يكن يعمل)\nExec=\"/usr/bin/sawt\" web\nTryExec=/usr/bin/sawt\nIcon=sawt-plus\nTerminal=false\nCategories=AudioVideo;Audio;\nKeywords=sawt;phone;microphone;audio;\nKeywords[ar]=صوت+;هاتف;لاقط الصوت;\nActions=open;stop;doctor;\nStartupNotify=false\nNoDisplay=false\n\n[Desktop Action open]\nName=Open interface\nName[ar]=فتح الواجهة\nExec=\"/usr/bin/sawt\" web\n\n[Desktop Action stop]\nName=Stop service\nName[ar]=إيقاف الخدمة\nExec=\"/usr/bin/sawt\" shutdown\n\n[Desktop Action doctor]\nName=Status / doctor\nName[ar]=الحالة / التشخيص\nExec=\"/usr/bin/sawt\" doctor\n"
     );
     assert_eq!(
         desktop::quote_exec_arg("/tmp/a b/50%/$x\"/sawt"),
@@ -603,7 +598,7 @@ fn desktop_golden_render_arabic_and_icon_bytes() {
     );
 
     let res = desktop::install(&bin_s, false).unwrap();
-    assert_eq!(res.written.len(), 2);
+    assert_eq!(res.written.len(), 1);
     assert_eq!(res.icons.len(), 5);
     let root = env!("CARGO_MANIFEST_DIR");
     let expected_hashes = [
@@ -639,12 +634,20 @@ fn desktop_golden_render_arabic_and_icon_bytes() {
         assert_eq!(got, fs::read(&source).unwrap(), "icon {size} differs");
         assert_eq!(hex_lower(&sha256(&got)), hash, "icon {size} sha256");
     }
-    let app_start =
-        fs::read_to_string(tmp.path.join("data/applications/sawt-plus-start.desktop")).unwrap();
+    let app_entry =
+        fs::read_to_string(tmp.path.join("data/applications/sawt-plus.desktop")).unwrap();
     assert_eq!(
-        app_start,
+        app_entry,
         String::from_utf8(desktop::render(&entries[0], &bin_s)).unwrap()
     );
+    assert!(!tmp
+        .path
+        .join("data/applications/sawt-plus-start.desktop")
+        .exists());
+    assert!(!tmp
+        .path
+        .join("data/applications/sawt-plus-ui.desktop")
+        .exists());
     desktop::remove().unwrap();
     drop(saved);
 }
@@ -1431,10 +1434,10 @@ fn api_golden_token_cookie_origin_content_type_cap_static_and_no_token_logs() {
     assert_eq!(d.status().gain, 8.0);
 
     // Embedded UI bytes are exact Go assets, hashes and headers match.
-    assert_eq!(INDEX_HTML.len(), 115_049);
+    assert_eq!(INDEX_HTML.len(), 119_540);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "94fcd00ff85292ad59cac7667c379be2e3e11c6c8f767d9073c55d4db59ca9af"
+        "813337d6e3f4f540d9a8c2cea126196a0b9dc885a281c3b165e887f3b59a4a22"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(

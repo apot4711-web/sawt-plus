@@ -14,6 +14,7 @@ pub mod daemon;
 pub mod desktop;
 pub mod discovery;
 pub mod dsp;
+pub mod host;
 pub mod json;
 pub mod powersave;
 pub mod proc;

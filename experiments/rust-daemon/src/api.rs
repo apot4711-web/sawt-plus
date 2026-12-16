@@ -768,6 +768,13 @@ fn route(inner: Arc<Inner>, req: &Request, path: &str, stream: &TcpStream) -> Re
     let d = &inner.daemon;
     match path {
         "/api/status" => json_response(200, d.status().to_json()),
+        "/api/host" => {
+            if req.method != "GET" {
+                Response::new(405)
+            } else {
+                json_response(200, crate::host::host_json())
+            }
+        }
         "/api/logs" => {
             let logs = d.logs();
             json_response(200, crate::daemon::logs_to_j(&logs).compact())
