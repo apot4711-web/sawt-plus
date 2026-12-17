@@ -325,6 +325,7 @@ impl Client {
                 queue_newest_at: None,
                 queue_oldest_age_ms: None,
                 queue_newest_age_ms: None,
+                audio_engine: None,
             });
         }
         let text = String::from_utf8_lossy(&data);

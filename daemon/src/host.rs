@@ -523,17 +523,58 @@ pub struct AudioHost {
     pub server_ok: bool,
     pub server_kind: String,
     pub detail: String,
+    pub available: bool,
+    pub matched: String,
+    pub state: String,
+    pub detail_ar: String,
 }
 
 #[cfg(windows)]
 pub fn audio_host() -> AudioHost {
-    AudioHost {
-        pactl: false,
-        server_ok: false,
+    use crate::audio::{self, DEFAULT_DEVICE_MATCH};
+    let mut host = AudioHost {
         server_kind: "wasapi".to_string(),
-        detail: "Windows audio uses WASAPI with VB-CABLE (CABLE Input, https://www.vb-cable.com)"
-            .to_string(),
+        ..Default::default()
+    };
+    match audio::list_devices() {
+        Err(err) => {
+            host.state = "missing".to_string();
+            host.detail = format!(
+                "WASAPI enumeration failed: {err}; install VB-CABLE from https://www.vb-cable.com and reboot (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)"
+            );
+            host.detail_ar = "تعذّر قراءة أجهزة الصوت عبر WASAPI؛ ثبّت كابل VB-CABLE من https://www.vb-cable.com وأعد تشغيل الجهاز".to_string();
+        }
+        Ok(devices) => {
+            let (matched, found) = audio::match_device(&devices, DEFAULT_DEVICE_MATCH);
+            if found && matched.active {
+                let display = matched.display_name();
+                host.available = true;
+                host.state = "active".to_string();
+                host.matched = display.clone();
+                host.detail = format!(
+                    "WASAPI ready: VB-CABLE endpoint \"{display}\" (CABLE Input); VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio"
+                );
+                host.detail_ar = format!("كابل VB-CABLE جاهز عبر WASAPI: \"{display}\"");
+            } else if found {
+                let display = matched.display_name();
+                host.state = "inactive".to_string();
+                host.matched = display.clone();
+                host.detail = format!(
+                    "audio device \"{display}\" is {}; enable it in the Windows sound settings",
+                    matched.state
+                );
+                host.detail_ar = format!(
+                    "جهاز الصوت \"{display}\" من كابل VB-CABLE حالته {}؛ فعّله من إعدادات الصوت في Windows",
+                    matched.state
+                );
+            } else {
+                host.state = "missing".to_string();
+                host.detail = audio::missing_device_error(DEFAULT_DEVICE_MATCH, &devices);
+                host.detail_ar = "لم يتم العثور على CABLE Input من كابل VB-CABLE؛ ثبّت VB-CABLE من https://www.vb-cable.com وأعد تشغيل الجهاز".to_string();
+            }
+        }
     }
+    host
 }
 
 #[cfg(not(windows))]
@@ -552,6 +593,7 @@ pub fn audio_host() -> AudioHost {
             detail: format!(
                 "pactl not found; virtual microphone needs PipeWire or PulseAudio with pulseaudio-utils ({hint})"
             ),
+            ..Default::default()
         };
     };
     let _ = pactl;
@@ -567,6 +609,7 @@ pub fn audio_host() -> AudioHost {
                 server_ok: true,
                 server_kind: kind.clone(),
                 detail: format!("{kind} audio server reachable via pactl"),
+                ..Default::default()
             }
         }
         Ok(out) => AudioHost {
@@ -577,12 +620,14 @@ pub fn audio_host() -> AudioHost {
                 "pactl found but PulseAudio/PipeWire is not reachable: {}",
                 proc::failure_message(&out)
             ),
+            ..Default::default()
         },
         Err(err) => AudioHost {
             pactl: true,
             server_ok: false,
             server_kind: String::new(),
             detail: format!("pactl could not run: {err}"),
+            ..Default::default()
         },
     }
 }
@@ -656,12 +701,23 @@ impl HostReport {
             ),
             (
                 "audio".to_string(),
-                J::Obj(vec![
-                    ("pactl".to_string(), J::Bool(self.audio.pactl)),
-                    ("server_ok".to_string(), J::Bool(self.audio.server_ok)),
-                    ("kind".to_string(), J::str(&self.audio.server_kind)),
-                    ("detail".to_string(), J::str(&self.audio.detail)),
-                ]),
+                if cfg!(windows) {
+                    J::Obj(vec![
+                        ("kind".to_string(), J::str(&self.audio.server_kind)),
+                        ("available".to_string(), J::Bool(self.audio.available)),
+                        ("matched".to_string(), J::str(&self.audio.matched)),
+                        ("state".to_string(), J::str(&self.audio.state)),
+                        ("detail".to_string(), J::str(&self.audio.detail)),
+                        ("detail_ar".to_string(), J::str(&self.audio.detail_ar)),
+                    ])
+                } else {
+                    J::Obj(vec![
+                        ("pactl".to_string(), J::Bool(self.audio.pactl)),
+                        ("server_ok".to_string(), J::Bool(self.audio.server_ok)),
+                        ("kind".to_string(), J::str(&self.audio.server_kind)),
+                        ("detail".to_string(), J::str(&self.audio.detail)),
+                    ])
+                },
             ),
             (
                 "browser".to_string(),

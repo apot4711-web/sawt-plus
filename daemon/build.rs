@@ -52,6 +52,7 @@ fn target_ar(target: &str) -> String {
 
 fn main() {
     println!("cargo:rerun-if-changed=src/mbedtls_shim.c");
+    println!("cargo:rerun-if-changed=src/win_shim.c");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../web/index.html");
     println!("cargo:rerun-if-changed=../web/favicon.svg");
@@ -127,8 +128,36 @@ fn main() {
         .expect("spawn ar for mbedtls shim");
     assert!(status.success(), "C shim archive failed");
 
+    if windows_gnu {
+        let win_obj = format!("{out_dir}/win_shim.o");
+        let win_lib = format!("{out_dir}/libsawt_win_shim.a");
+        let mut win_cmd = Command::new(&cc);
+        win_cmd.args([
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-fPIC",
+            "-c",
+            "src/win_shim.c",
+            "-o",
+            &win_obj,
+        ]);
+        let status = win_cmd.status().expect("spawn C compiler for win_shim.c");
+        assert!(status.success(), "Windows WASAPI shim compile failed");
+        let status = Command::new(&ar)
+            .args(["rcs", &win_lib, &win_obj])
+            .status()
+            .expect("spawn ar for Windows WASAPI shim");
+        assert!(status.success(), "Windows WASAPI shim archive failed");
+    }
+
     println!("cargo:rustc-link-search=native={out_dir}");
     println!("cargo:rustc-link-lib=static=sawt_mbed_shim");
+    if windows_gnu {
+        println!("cargo:rustc-link-lib=static=sawt_win_shim");
+    }
     if let Some(lib_dir) = static_lib_dir {
         println!(
             "cargo:rustc-link-search=native={}",
@@ -148,7 +177,8 @@ fn main() {
     }
     if windows_gnu {
         for lib in [
-            "ws2_32", "bcrypt", "shell32", "iphlpapi", "user32", "advapi32", "ole32",
+            "ws2_32", "bcrypt", "shell32", "iphlpapi", "user32", "advapi32", "ole32", "oleaut32",
+            "uuid",
         ] {
             println!("cargo:rustc-link-lib={lib}");
         }

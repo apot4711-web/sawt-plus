@@ -318,6 +318,7 @@ fn queue_and_dsp_status_parity() {
         queue_newest_at: Some(newest),
         queue_oldest_age_ms: Some(160),
         queue_newest_age_ms: Some(20),
+        audio_engine: None,
     };
     let v = parse(&status.to_json()).unwrap();
     for key in [

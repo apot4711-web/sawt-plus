@@ -7,11 +7,12 @@ use crate::cancel::Cancel;
 #[cfg(unix)]
 use crate::config;
 use crate::config::AudioConfig;
+use crate::json::{Value, J};
 #[cfg(unix)]
 use crate::proc;
-use crate::queue::QueueStats;
-#[cfg(unix)]
-use crate::queue::{FrameQueue, QUEUE_CAPACITY};
+#[cfg(any(unix, test))]
+use crate::queue::QUEUE_CAPACITY;
+use crate::queue::{FrameQueue, QueueStats};
 #[cfg(unix)]
 use crate::sys;
 #[cfg(unix)]
@@ -27,8 +28,9 @@ use std::path::PathBuf;
 #[cfg(unix)]
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 #[cfg(unix)]
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::thread;
 #[cfg(unix)]
 use std::thread::JoinHandle;
@@ -36,6 +38,8 @@ use std::time::{Duration, Instant};
 
 pub const FIFO_WRITE_GRACE: Duration = Duration::from_millis(150);
 pub const PIPE_SIZE: i32 = 8192;
+/// WASAPI shared-mode buffer duration requested on Windows (ms).
+pub const WASAPI_BUFFER_MS: u32 = 60;
 #[cfg(unix)]
 const PACTL_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -73,6 +77,60 @@ pub struct SourceStats {
     pub readers: i32,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AudioDiagnostics {
+    pub engine: String,
+    pub buffer_ms: u32,
+    pub stream_latency_ms: f64,
+    pub underrun_frames: u64,
+    pub reopen_count: u64,
+    pub last_error: String,
+    pub device: String,
+}
+
+impl AudioDiagnostics {
+    pub fn to_j(&self) -> J {
+        let mut fields = vec![
+            ("engine".to_string(), J::str(&self.engine)),
+            ("buffer_ms".to_string(), J::UInt(self.buffer_ms as u64)),
+            (
+                "stream_latency_ms".to_string(),
+                J::Float(self.stream_latency_ms),
+            ),
+            ("underrun_frames".to_string(), J::UInt(self.underrun_frames)),
+            ("reopen_count".to_string(), J::UInt(self.reopen_count)),
+        ];
+        if !self.last_error.is_empty() {
+            fields.push(("last_error".to_string(), J::str(&self.last_error)));
+        }
+        fields.push(("device".to_string(), J::str(&self.device)));
+        J::Obj(fields)
+    }
+
+    pub fn from_json_value(v: &Value) -> Option<Self> {
+        if !matches!(v, Value::Object(_)) {
+            return None;
+        }
+        let s = |key: &str| {
+            v.get(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string()
+        };
+        let u = |key: &str| v.get(key).and_then(Value::as_u64).unwrap_or(0);
+        let f = |key: &str| v.get(key).and_then(Value::as_f64).unwrap_or(0.0);
+        Some(Self {
+            engine: s("engine"),
+            buffer_ms: u("buffer_ms") as u32,
+            stream_latency_ms: f("stream_latency_ms"),
+            underrun_frames: u("underrun_frames"),
+            reopen_count: u("reopen_count"),
+            last_error: s("last_error"),
+            device: s("device"),
+        })
+    }
+}
+
 /// Abstract audio sink so daemon tests can substitute a fake sink.
 pub trait AudioSink: Send + Sync {
     fn write(&self, pcm: &[u8]);
@@ -83,6 +141,48 @@ pub trait AudioSink: Send + Sync {
     fn writer_snapshot(&self) -> Option<WriterSnapshot> {
         None
     }
+    fn diagnostics(&self) -> Option<AudioDiagnostics> {
+        None
+    }
+    fn start(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Drains queued PCM frames into `pending` until at least `need_bytes` are
+/// buffered or the queue is empty.
+pub fn drain_pending(queue: &FrameQueue, pending: &mut Vec<u8>, need_bytes: usize) {
+    while pending.len() < need_bytes {
+        match queue.pop() {
+            Some(frame) => {
+                if !frame.data.is_empty() {
+                    pending.extend_from_slice(&frame.data);
+                }
+            }
+            None => break,
+        }
+    }
+}
+
+/// Fills `out` from the front of `pending`, zero-filling any shortage. Returns
+/// the number of device frames (in `frame_bytes` units, rounded up for a
+/// partially silent frame) that had to be zero-filled. The caller drains the
+/// frame queue first via [`drain_pending`]; every silent device frame counted
+/// here is reported as an underrun frame.
+pub fn fill_render_buffer(pending: &mut Vec<u8>, out: &mut [u8], frame_bytes: usize) -> u64 {
+    let take = pending.len().min(out.len());
+    out[..take].copy_from_slice(&pending[..take]);
+    if take < out.len() {
+        out[take..].fill(0);
+    }
+    if take > 0 {
+        pending.drain(..take);
+    }
+    let missing = out.len() - take;
+    if frame_bytes == 0 || missing == 0 {
+        return 0;
+    }
+    missing.div_ceil(frame_bytes) as u64
 }
 
 pub fn sanitize_property(value: &str) -> String {
@@ -399,6 +499,10 @@ impl AudioSink for PipeWireSource {
         Some(self.stats.snapshot())
     }
 
+    fn start(&self) -> Result<(), String> {
+        PipeWireSource::start(self)
+    }
+
     fn close(&self) -> Result<(), String> {
         if self.closed.swap(true, Ordering::SeqCst) {
             return Ok(());
@@ -430,66 +534,14 @@ impl Drop for PipeWireSource {
     }
 }
 
-#[cfg(windows)]
-pub struct PipeWireSource {
-    name: String,
+#[cfg(unix)]
+pub fn create_source(cfg: &AudioConfig) -> Result<Arc<dyn AudioSink>, String> {
+    Ok(Arc::new(PipeWireSource::new(cfg)?))
 }
 
 #[cfg(windows)]
-impl PipeWireSource {
-    pub fn new(_cfg: &AudioConfig) -> Result<Self, String> {
-        Err("Windows WASAPI audio is implemented in the next task".to_string())
-    }
-
-    pub fn start(&self) -> Result<(), String> {
-        Err("Windows WASAPI audio is implemented in the next task".to_string())
-    }
-
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub fn writer_snapshot(&self) -> WriterSnapshot {
-        WriterSnapshot::default()
-    }
-
-    pub fn close(&self) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-#[cfg(windows)]
-impl AudioSink for PipeWireSource {
-    fn write(&self, _pcm: &[u8]) {}
-
-    fn stats(&self) -> SourceStats {
-        SourceStats::default()
-    }
-
-    fn queue_stats(&self) -> QueueStats {
-        QueueStats {
-            depth: 0,
-            max_depth: 0,
-            capacity: 0,
-            dropped: 0,
-            oldest: None,
-            newest: None,
-            oldest_wall: None,
-            newest_wall: None,
-        }
-    }
-
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    fn writer_snapshot(&self) -> Option<WriterSnapshot> {
-        Some(WriterSnapshot::default())
-    }
-
-    fn close(&self) -> Result<(), String> {
-        Ok(())
-    }
+pub fn create_source(cfg: &AudioConfig) -> Result<Arc<dyn AudioSink>, String> {
+    Ok(Arc::new(crate::audio_win::WindowsSource::new(cfg)?))
 }
 
 #[cfg(unix)]
@@ -507,7 +559,7 @@ pub fn available() -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn available() -> Result<(), String> {
-    Err("Windows WASAPI audio is not implemented yet".to_string())
+    crate::audio_win::available()
 }
 
 // ---------------------------------------------------------------------------
@@ -594,7 +646,7 @@ pub fn list_devices() -> Result<Vec<Device>, String> {
 
 #[cfg(windows)]
 pub fn list_devices() -> Result<Vec<Device>, String> {
-    Err("Windows WASAPI audio is not implemented yet".to_string())
+    crate::audio_win::list_devices()
 }
 
 /// Finds the endpoint whose name contains pattern, ignoring case. Active
@@ -859,5 +911,93 @@ mod tests {
         assert_eq!(snap.write_dropped, 1);
         assert_eq!(snap.write_timeouts, 0);
         assert_eq!(snap.bytes_written, 10);
+    }
+
+    #[test]
+    fn render_buffer_copies_pending_and_counts_zero_filled_frames() {
+        // Enough pending data: no silent frames, leftovers stay pending.
+        let mut pending = vec![1u8; 12];
+        let mut out = vec![9u8; 8];
+        assert_eq!(fill_render_buffer(&mut pending, &mut out, 2), 0);
+        assert_eq!(out, vec![1u8; 8]);
+        assert_eq!(pending, vec![1u8; 4]);
+
+        // Short pending data: tail is zero-filled and silent device frames
+        // (2 bytes per mono s16le frame) are counted.
+        let mut pending = vec![5u8; 4];
+        let mut out = vec![9u8; 12];
+        assert_eq!(fill_render_buffer(&mut pending, &mut out, 2), 4);
+        assert_eq!(out[..4], [5, 5, 5, 5]);
+        assert_eq!(out[4..], [0, 0, 0, 0, 0, 0, 0, 0]);
+        assert!(pending.is_empty());
+
+        // Empty pending: every device frame is silent.
+        let mut pending = Vec::new();
+        let mut out = vec![7u8; 10];
+        assert_eq!(fill_render_buffer(&mut pending, &mut out, 2), 5);
+        assert!(out.iter().all(|&b| b == 0));
+
+        // Stereo frame size is honoured.
+        let mut pending = vec![3u8; 8];
+        let mut out = vec![0u8; 16];
+        assert_eq!(fill_render_buffer(&mut pending, &mut out, 4), 2);
+    }
+
+    #[test]
+    fn drain_pending_consumes_queued_frames_and_reports_shortage() {
+        let q = FrameQueue::new(QUEUE_CAPACITY);
+        q.push(vec![1u8; 6]);
+        q.push(vec![2u8; 6]);
+        let mut pending = vec![0u8; 2];
+        drain_pending(&q, &mut pending, 12);
+        assert_eq!(pending.len(), 14);
+        assert_eq!(&pending[..2], &[0, 0]);
+        assert_eq!(q.stats().depth, 0);
+        // Queue is now empty: pending only grows to what was queued.
+        let mut pending2 = Vec::new();
+        drain_pending(&q, &mut pending2, 8);
+        assert!(pending2.is_empty());
+
+        // Combined pump step: two queued 6-byte frames for a 16-byte render
+        // buffer leave 4 zero bytes = 2 silent mono device frames.
+        let q2 = FrameQueue::new(QUEUE_CAPACITY);
+        q2.push(vec![4u8; 6]);
+        q2.push(vec![4u8; 6]);
+        let mut pending = Vec::new();
+        drain_pending(&q2, &mut pending, 16);
+        let mut out = vec![0u8; 16];
+        let silent = fill_render_buffer(&mut pending, &mut out, 2);
+        assert_eq!(silent, 2);
+        assert_eq!(out[..12], [4u8; 12]);
+        assert_eq!(out[12..], [0u8; 4]);
+        assert!(pending.is_empty());
+    }
+
+    #[test]
+    fn audio_diagnostics_json_omits_empty_error_and_roundtrips() {
+        let diag = AudioDiagnostics {
+            engine: "wasapi".into(),
+            buffer_ms: 60,
+            stream_latency_ms: 12.5,
+            underrun_frames: 7,
+            reopen_count: 2,
+            last_error: String::new(),
+            device: "CABLE Input (VB-Audio Virtual Cable)".into(),
+        };
+        let json = diag.to_j().compact();
+        assert!(json.starts_with("{\"engine\":\"wasapi\",\"buffer_ms\":60"));
+        assert!(!json.contains("last_error"));
+        assert!(json.ends_with("\"device\":\"CABLE Input (VB-Audio Virtual Cable)\"}"));
+        let parsed = crate::json::parse(&json).unwrap();
+        let back = AudioDiagnostics::from_json_value(&parsed).unwrap();
+        assert_eq!(back, diag);
+        let with_err = AudioDiagnostics {
+            last_error: "WASAPI error 0x80070005; reopening".into(),
+            ..diag
+        };
+        let json = with_err.to_j().compact();
+        assert!(json.contains("\"last_error\":\"WASAPI error 0x80070005; reopening\""));
+        let back = AudioDiagnostics::from_json_value(&crate::json::parse(&json).unwrap()).unwrap();
+        assert_eq!(back, with_err);
     }
 }

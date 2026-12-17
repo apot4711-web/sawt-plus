@@ -436,6 +436,7 @@ pub fn round_to_second(dur: Duration) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::testutil::ENV_LOCK;
 
     #[test]

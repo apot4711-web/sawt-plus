@@ -4,6 +4,9 @@
 pub mod adb;
 pub mod api;
 pub mod audio;
+#[cfg(windows)]
+#[path = "audio_win.rs"]
+pub mod audio_win;
 #[cfg(unix)]
 pub mod autostart;
 #[cfg(windows)]

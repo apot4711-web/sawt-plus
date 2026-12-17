@@ -3,9 +3,7 @@
 //! audio pipeline, status/JSON, event bus, logs and config persistence.
 
 use crate::adb;
-#[cfg(unix)]
-use crate::audio::PipeWireSource;
-use crate::audio::{AudioSink, WriterSnapshot};
+use crate::audio::{AudioDiagnostics, AudioSink, WriterSnapshot};
 use crate::cancel::Cancel;
 use crate::config::{self, Config, DeviceEntry};
 use crate::discovery;
@@ -187,6 +185,7 @@ pub struct Status {
     pub queue_newest_at: Option<SystemTime>,
     pub queue_oldest_age_ms: Option<i64>,
     pub queue_newest_age_ms: Option<i64>,
+    pub audio_engine: Option<AudioDiagnostics>,
 }
 
 impl Status {
@@ -235,6 +234,9 @@ impl Status {
         }
         if let Some(ms) = self.queue_newest_age_ms {
             add("queue_newest_age_ms", J::Int(ms));
+        }
+        if let Some(diag) = &self.audio_engine {
+            add("audio_engine", diag.to_j());
         }
         J::Obj(fields)
     }
@@ -351,6 +353,9 @@ impl Status {
             queue_newest_at,
             queue_oldest_age_ms: opt_i64("queue_oldest_age_ms"),
             queue_newest_age_ms: opt_i64("queue_newest_age_ms"),
+            audio_engine: obj
+                .get("audio_engine")
+                .and_then(AudioDiagnostics::from_json_value),
         };
         if st.rate == 0 && st.channels == 0 && st.frame_ms == 0 {
             // Preserve zero values from a server as-is (the CLI only formats
@@ -799,6 +804,7 @@ impl Daemon {
             queue_newest_at: None,
             queue_oldest_age_ms: None,
             queue_newest_age_ms: None,
+            audio_engine: None,
         };
         let now_wall = SystemTime::now();
         let now_inst = Instant::now();
@@ -818,6 +824,7 @@ impl Daemon {
                 s.queue_newest_at = Some(wall);
                 s.queue_newest_age_ms = qs.newest_age_ms(now_inst).map(|v| v as i64);
             }
+            s.audio_engine = src.diagnostics();
         }
         s.active = s
             .last_frame_at
@@ -1253,7 +1260,6 @@ impl Daemon {
         cfg.save()
     }
 
-    #[cfg(unix)]
     fn ensure_source(&self) -> Result<Arc<dyn AudioSink>, String> {
         if let Some(existing) = self
             .inner
@@ -1285,9 +1291,8 @@ impl Daemon {
             .unwrap_or_else(|e| e.into_inner())
             .audio
             .clone();
-        let src = Arc::new(PipeWireSource::new(&cfg)?);
-        src.start()?;
-        let src_dyn: Arc<dyn AudioSink> = src;
+        let src_dyn = crate::audio::create_source(&cfg)?;
+        src_dyn.start()?;
         {
             let mut slot = self.inner.source.lock().unwrap_or_else(|e| e.into_inner());
             if slot.is_none() {
@@ -1301,11 +1306,6 @@ impl Daemon {
         }
         self.log("info", format!("audio source ready: {}", src_dyn.name()));
         Ok(src_dyn)
-    }
-
-    #[cfg(windows)]
-    fn ensure_source(&self) -> Result<Arc<dyn AudioSink>, String> {
-        Err("Windows WASAPI audio is not implemented yet".to_string())
     }
 
     fn close_source(&self) {
@@ -2967,6 +2967,7 @@ mod tests {
             queue_newest_at: None,
             queue_oldest_age_ms: None,
             queue_newest_age_ms: None,
+            audio_engine: None,
         };
         let json = st.to_json();
         assert!(json.starts_with("{\"state\":\"idle\",\"device\":\"\",\"device_id\":\"\",\"address\":\"\",\"transport\":\"\",\"source\":\"sawt-plus\",\"rate\":48000"));
@@ -3698,6 +3699,7 @@ mod tests {
             queue_newest_at: None,
             queue_oldest_age_ms: None,
             queue_newest_age_ms: None,
+            audio_engine: None,
         };
         assert!(st.to_json().starts_with("{\"state\":\"reconnecting\""));
         assert!(!st.to_json().contains("\"error\""));

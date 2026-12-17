@@ -5,7 +5,7 @@
 
 use sawt_rust::adb;
 use sawt_rust::api;
-use sawt_rust::audio::{self, AudioSink, PipeWireSource};
+use sawt_rust::audio;
 use sawt_rust::autostart;
 use sawt_rust::browser;
 use sawt_rust::client::Client;
@@ -897,6 +897,26 @@ fn print_status(st: &Status, as_json: bool) {
     );
     println!("{:<11} {}", "queue:", format_queue_status(st));
     println!("{:<11} gain {:.2}x, mute {}", "input:", st.gain, mute);
+    if let Some(diag) = &st.audio_engine {
+        let engine_device = if diag.device.is_empty() {
+            "-"
+        } else {
+            diag.device.as_str()
+        };
+        println!(
+            "{:<11} {} · {} ms buffer · {:.1} ms latency · {} underruns · {} reopens · {}",
+            "audio engine:",
+            diag.engine,
+            diag.buffer_ms,
+            diag.stream_latency_ms,
+            diag.underrun_frames,
+            diag.reopen_count,
+            engine_device
+        );
+        if !diag.last_error.is_empty() {
+            println!("{:<11} {}", "engine error:", diag.last_error);
+        }
+    }
     if !st.error.is_empty() {
         println!("{:<11} {}", "error:", st.error);
     }
@@ -1086,6 +1106,9 @@ fn list_audio_devices(cfg: &Config, as_json: bool) -> i32 {
             return 1;
         }
     };
+    #[cfg(windows)]
+    let pattern = &cfg.audio.device_match;
+    #[cfg(not(windows))]
     let pattern = &cfg.audio.source_name;
     let (matched, have_match) = audio::match_device(&devices, pattern);
     if as_json {
@@ -1110,6 +1133,12 @@ fn list_audio_devices(cfg: &Config, as_json: bool) -> i32 {
         println!("{}", J::Obj(fields).pretty());
         return 0;
     }
+    #[cfg(windows)]
+    println!(
+        "{:<11} {} (WASAPI render endpoint)",
+        "device match:", cfg.audio.device_match
+    );
+    #[cfg(not(windows))]
     println!(
         "{:<11} {} (created on demand)",
         "source:", cfg.audio.source_name
@@ -1159,6 +1188,9 @@ fn set_audio_device(cfg: &Config, name: &str) -> i32 {
         }
     }
     println!("device match: {name}");
+    #[cfg(windows)]
+    println!("device_match selects the WASAPI render endpoint on Windows (default: CABLE Input).");
+    #[cfg(not(windows))]
     println!(
         "device_match is only used on Windows; Linux creates its own PipeWire/PulseAudio source."
     );
@@ -1181,7 +1213,7 @@ fn run_audio_test(cfg: &Config, args: &[String]) -> i32 {
             }
         }
     }
-    let src = match PipeWireSource::new(&cfg.audio) {
+    let src = match audio::create_source(&cfg.audio) {
         Ok(src) => src,
         Err(err) => {
             log_error("audio", &err_attr(err));
@@ -1555,14 +1587,53 @@ fn run_doctor(args: &[String]) -> i32 {
         add("config", "ok", config::dir().to_string_lossy().into_owned());
     }
 
-    add(
-        "audio",
-        "warn",
-        format!(
-            "Windows uses WASAPI with VB-CABLE (CABLE Input, https://www.vb-cable.com); WASAPI capture is not available yet in this build (configured endpoint: {})",
-            cfg.audio.device_match
+    let audio_pattern = if cfg.audio.device_match.trim().is_empty() {
+        audio::DEFAULT_DEVICE_MATCH
+    } else {
+        cfg.audio.device_match.trim()
+    };
+    match audio::list_devices() {
+        Err(err) => add(
+            "audio",
+            "warn",
+            format!(
+                "WASAPI enumeration failed: {err}; install VB-CABLE from https://www.vb-cable.com and reboot (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)"
+            ),
         ),
-    );
+        Ok(devices) => {
+            let (matched, found) = audio::match_device(&devices, audio_pattern);
+            if found && matched.active {
+                add(
+                    "audio",
+                    "ok",
+                    format!(
+                        "WASAPI ready; VB-CABLE endpoint \"{}\" (donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)",
+                        matched.display_name()
+                    ),
+                );
+            } else if found {
+                add(
+                    "audio",
+                    "warn",
+                    format!(
+                        "audio device \"{}\" is {}; enable it in the Windows sound settings; install VB-CABLE from https://www.vb-cable.com (found: {})",
+                        matched.display_name(),
+                        matched.state,
+                        audio::device_names(&devices)
+                    ),
+                );
+            } else {
+                add(
+                    "audio",
+                    "warn",
+                    format!(
+                        "{} (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)",
+                        audio::missing_device_error(audio_pattern, &devices)
+                    ),
+                );
+            }
+        }
+    }
 
     let mut daemon_running = false;
     if let Ok(token) = config::load_api_token() {
