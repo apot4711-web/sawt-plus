@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -18,22 +19,18 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.TextView;
 
-import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
-import androidx.core.view.GravityCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -41,7 +38,6 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.navigation.NavigationView;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -56,24 +52,26 @@ public class MainActivity extends AppCompatActivity {
 
     private TextView statusView;
     private TextView addressView;
+    private View pairingSection;
     private TextView codeView;
+    private TextView pairingExpiryView;
+    private TextView pairingUnavailableView;
     /** Theme row inside the open settings sheet, refreshed on selection. */
     private TextView themeValueView;
-    private TextView clientsView;
+    /** Diagnostics views inside the settings sheet; null while it is closed. */
     private TextView sourceView;
+    private TextView certFingerprintValueView;
     private TextView errorView;
     private MaterialButton startButton;
-    private MaterialButton batteryButton;
     private MaterialButton newCodeButton;
+    private MaterialButton muteButton;
+    private TextView muteLabelView;
     private MaterialSwitch wifiSwitch;
-    private MaterialSwitch muteSwitch;
     private Slider gainSlider;
     private TextView gainValueView;
-    private View batteryCard;
-    private DrawerLayout drawerLayout;
-    private NavigationView navigationView;
-    private ActionBarDrawerToggle drawerToggle;
     private TokenStore tokens;
+    private boolean muteUiReady;
+    private boolean renderedMuted;
 
     private boolean syncingUi;
     private String uiError = "";
@@ -89,6 +87,15 @@ public class MainActivity extends AppCompatActivity {
 
     /** How often the screen re-reads ServiceState while it is visible. */
     private static final long POLL_INTERVAL_MS = 500;
+    /**
+     * The slider shows 0..100% on its first half (0..1 gain) and
+     * 100%..800% on its second half (1..8 gain), so the normal 100% level
+     * sits at the centre of the track in both LTR and RTL layouts.
+     */
+    private static final float GAIN_MAX = 8f;
+    private static final float SLIDER_MID = 2f;
+    private static final float SLIDER_MAX = 4f;
+    private static final float SLIDER_STEP = 0.05f;
     /**
      * Minimum gap between two writes of the frame-counter line. uiautomator's
      * dump waits for one full second without accessibility events, and every
@@ -114,7 +121,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         tokens = new TokenStore(this);
         super.onCreate(savedInstanceState);
-        if (TokenStore.THEME_DYNAMIC.equals(tokens.theme())) {
+        if (tokens.dynamicColors()) {
             DynamicColors.applyToActivityIfAvailable(this);
         }
         tokens.deviceId();
@@ -126,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
         bindViews();
         applyInsets();
         applySystemBarAppearance();
-        setupDrawer();
+        setupToolbar();
         setupListeners();
         ServiceState.muted = tokens.muted();
 
@@ -215,20 +222,18 @@ public class MainActivity extends AppCompatActivity {
     private void bindViews() {
         statusView = findViewById(R.id.statusView);
         addressView = findViewById(R.id.addressView);
+        pairingSection = findViewById(R.id.pairingSection);
         codeView = findViewById(R.id.codeView);
-        clientsView = findViewById(R.id.clientsView);
-        sourceView = findViewById(R.id.sourceView);
+        pairingExpiryView = findViewById(R.id.pairingExpiryView);
+        pairingUnavailableView = findViewById(R.id.pairingUnavailableView);
         errorView = findViewById(R.id.errorView);
         startButton = findViewById(R.id.startButton);
-        batteryButton = findViewById(R.id.batteryButton);
         newCodeButton = findViewById(R.id.newCodeButton);
-        batteryCard = findViewById(R.id.batteryCard);
         wifiSwitch = findViewById(R.id.wifiSwitch);
-        muteSwitch = findViewById(R.id.muteSwitch);
+        muteButton = findViewById(R.id.muteButton);
+        muteLabelView = findViewById(R.id.muteLabelView);
         gainSlider = findViewById(R.id.gainSlider);
         gainValueView = findViewById(R.id.gainValueView);
-        drawerLayout = findViewById(R.id.root);
-        navigationView = findViewById(R.id.navigationView);
         // Streaming always uses ASCII digits, even in Arabic locales.
         codeView.setTextLocale(Locale.US);
     }
@@ -248,7 +253,6 @@ public class MainActivity extends AppCompatActivity {
     private void applyInsets() {
         View root = findViewById(R.id.root);
         View content = findViewById(R.id.content);
-        int margin = Math.round(16 * getResources().getDisplayMetrics().density);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             if (content.getPaddingTop() != bars.top
@@ -256,15 +260,6 @@ public class MainActivity extends AppCompatActivity {
                     || content.getPaddingLeft() != bars.left
                     || content.getPaddingRight() != bars.right) {
                 content.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            }
-            ViewGroup.MarginLayoutParams lp =
-                    (ViewGroup.MarginLayoutParams) navigationView.getLayoutParams();
-            int top = bars.top + margin;
-            int bottom = bars.bottom + margin;
-            if (lp.topMargin != top || lp.bottomMargin != bottom
-                    || lp.leftMargin != 0 || lp.rightMargin != 0) {
-                lp.setMargins(0, top, 0, bottom);
-                navigationView.setLayoutParams(lp);
             }
             return insets;
         });
@@ -296,16 +291,14 @@ public class MainActivity extends AppCompatActivity {
      * never recreated twice.
      */
     private void applyThemeSelection(String theme) {
-        String previous = tokens.theme();
+        String previous = tokens.themeMode();
         if (theme.equals(previous)) {
             return;
         }
-        tokens.setTheme(theme);
-        // The sheet now stays open behind the dialog, so refresh its row right
+        tokens.setThemeMode(theme);
+        // The sheet stays open behind the dialog, so refresh its row right
         // here. Waiting for a recreate would leave the old label on screen and
-        // make the change look ignored (that is exactly why system <-> dark
-        // looked broken on a device whose system mode is dark: the appearance
-        // is identical, so the label is the only feedback).
+        // make the change look ignored.
         if (themeValueView != null) {
             setTextIfChanged(themeValueView, themeLabel(theme));
         }
@@ -313,16 +306,25 @@ public class MainActivity extends AppCompatActivity {
         // Keep the delegate in sync even when nothing is redrawn.
         AppCompatDelegate.setDefaultNightMode(AudioApp.nightMode(theme));
 
-        // A recreate is needed only when something is actually redrawn:
-        // the light/dark mode changed, or the palette changed (dynamic colors
-        // apply from onCreate, so re-creating is what turns them on or off).
-        boolean paletteChange = TokenStore.THEME_DYNAMIC.equals(theme)
-                || TokenStore.THEME_DYNAMIC.equals(previous);
-        boolean modeChange = isDarkNow() != wantsDark(theme);
-        if (!paletteChange && !modeChange) {
+        // A recreate is needed only when the light/dark appearance changes.
+        if (isDarkNow() == wantsDark(theme)) {
             return;
         }
+        reopenAfterChange();
+    }
 
+    /** Toggles the independent device-colors flag and recreates if needed. */
+    private void applyDynamicColorsSelection(boolean enabled) {
+        if (enabled == tokens.dynamicColors()
+                || !DynamicColors.isDynamicColorAvailable()) {
+            return;
+        }
+        tokens.setDynamicColors(enabled);
+        reopenAfterChange();
+    }
+
+    /** Recreates through the safe fallback and reopens the sheet afterwards. */
+    private void reopenAfterChange() {
         reopenSettingsAfterChange = true;
         if (!themeRecreatePosted) {
             themeRecreatePosted = true;
@@ -349,9 +351,9 @@ public class MainActivity extends AppCompatActivity {
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    /** True when the stored theme resolves to dark right now. */
+    /** True when the stored theme mode resolves to dark right now. */
     private boolean wantsDark() {
-        return wantsDark(tokens.theme());
+        return wantsDark(tokens.themeMode());
     }
 
     private boolean wantsDark(String theme) {
@@ -412,20 +414,11 @@ public class MainActivity extends AppCompatActivity {
             applyWifiPreference(isChecked);
         });
 
-        muteSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (syncingUi) {
-                return;
-            }
-            tokens.setMuted(isChecked);
-            ServiceState.muted = isChecked;
-        });
-
-        batteryButton.setOnClickListener(v -> {
-            tokens.setBatteryAcknowledged(true);
-            if (batteryCard != null) {
-                batteryCard.setVisibility(View.GONE);
-            }
-            openBatterySettings();
+        muteButton.setOnClickListener(v -> {
+            boolean muted = !tokens.muted();
+            tokens.setMuted(muted);
+            ServiceState.muted = muted;
+            updateMuteUi();
         });
 
         codeView.setOnLongClickListener(v -> copyPairingCode());
@@ -441,15 +434,19 @@ public class MainActivity extends AppCompatActivity {
                     R.string.code_refreshed, Snackbar.LENGTH_SHORT).show();
         });
 
-        gainSlider.setValue(clampGain(tokens.gain()));
-        updateGainLabel(gainSlider.getValue());
+        // The floating bubble shows the same percentage as the header, always
+        // with ASCII digits and an LTR isolate even in Arabic/RTL.
+        gainSlider.setLabelFormatter(value -> ltr(gainPercentText(sliderToGain(value))));
+        gainSlider.setValue(gainToSlider(tokens.gain()));
+        updateGainLabel(tokens.gain());
         gainSlider.addOnChangeListener((slider, value, fromUser) -> {
-            updateGainLabel(value);
+            float gain = sliderToGain(value);
+            updateGainLabel(gain);
             if (!fromUser) {
                 return;
             }
-            tokens.setGain(value);
-            ServiceState.gain = value;
+            tokens.setGain(gain);
+            ServiceState.gain = gain;
         });
     }
 
@@ -489,29 +486,94 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static float clampGain(float gain) {
-        return Math.max(0f, Math.min(8f, gain));
+        return Math.max(0f, Math.min(GAIN_MAX, gain));
+    }
+
+    /** Maps the stored 0..8 gain onto the centre-normalised 0..4 UI slider. */
+    private static float gainToSlider(float gain) {
+        float clamped = clampGain(gain);
+        float position = clamped <= 1f
+                ? clamped * SLIDER_MID
+                : SLIDER_MID + (clamped - 1f) * ((SLIDER_MAX - SLIDER_MID) / (GAIN_MAX - 1f));
+        return Math.round(position / SLIDER_STEP) * SLIDER_STEP;
+    }
+
+    /** Maps a 0..4 UI slider position back to the stored 0..8 gain. */
+    private static float sliderToGain(float position) {
+        float clamped = Math.max(0f, Math.min(SLIDER_MAX, position));
+        if (clamped <= SLIDER_MID) {
+            return clamped / SLIDER_MID;
+        }
+        return 1f + (clamped - SLIDER_MID) * ((GAIN_MAX - 1f) / (SLIDER_MAX - SLIDER_MID));
+    }
+
+    /** LTR isolate so numbers, codes, addresses and percent keep their order in RTL. */
+    private static String ltr(String value) {
+        return "\u2066" + value + "\u2069";
+    }
+
+    /** ASCII percentage for a gain value, e.g. "0%", "100%", "800%". */
+    private static String gainPercentText(float gain) {
+        return String.format(Locale.US, "%d%%", Math.round(gain * 100f));
     }
 
     private void updateGainLabel(float gain) {
-        setTextIfChanged(gainValueView, String.format(Locale.US, "%.2f×", gain));
+        String percentText = gainPercentText(gain);
+        String text = ltr(percentText);
+        if (!text.contentEquals(gainValueView.getText())) {
+            gainValueView.setText(text);
+        }
+        String description = getString(R.string.input_level) + " " + percentText;
+        if (!TextUtils.equals(description, gainSlider.getContentDescription())) {
+            gainSlider.setContentDescription(description);
+        }
+        if (!TextUtils.equals(percentText, ViewCompat.getStateDescription(gainSlider))) {
+            ViewCompat.setStateDescription(gainSlider, percentText);
+        }
     }
 
-    private void setupDrawer() {
+    /** Renders the single circular mute control from the persisted state. */
+    private void updateMuteUi() {
+        boolean muted = tokens.muted();
+        if (muteUiReady && muted == renderedMuted) {
+            return;
+        }
+        muteUiReady = true;
+        renderedMuted = muted;
+        int bgAttr = muted
+                ? com.google.android.material.R.attr.colorError
+                : com.google.android.material.R.attr.colorSecondaryContainer;
+        int fgAttr = muted
+                ? com.google.android.material.R.attr.colorOnError
+                : com.google.android.material.R.attr.colorOnSecondaryContainer;
+        muteButton.setIconResource(muted
+                ? R.drawable.ic_microphone_off
+                : R.drawable.ic_microphone);
+        muteButton.setBackgroundTintList(ColorStateList.valueOf(
+                MaterialColors.getColor(muteButton, bgAttr)));
+        muteButton.setIconTint(ColorStateList.valueOf(
+                MaterialColors.getColor(muteButton, fgAttr)));
+        muteButton.setContentDescription(getString(muted
+                ? R.string.mute_button_desc_muted
+                : R.string.mute_button_desc_unmuted));
+        setTextIfChanged(muteLabelView, getString(muted
+                ? R.string.mute_button_label_muted
+                : R.string.mute_button_label_unmuted));
+        setColorIfChanged(muteLabelView, MaterialColors.getColor(muteLabelView, muted
+                ? com.google.android.material.R.attr.colorError
+                : com.google.android.material.R.attr.colorOnSurfaceVariant));
+    }
+
+    private void setupToolbar() {
         com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.toolbar);
         allowWrappedSubtitle(toolbar);
-        drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar,
-                R.string.open_menu, R.string.close_menu);
-        drawerLayout.addDrawerListener(drawerToggle);
-        drawerToggle.syncState();
-        navigationView.setNavigationItemSelectedListener(item -> {
-            int id = item.getItemId();
-            drawerLayout.closeDrawer(GravityCompat.START);
-            if (id == R.id.nav_settings) {
+        toolbar.inflateMenu(R.menu.toolbar_menu);
+        toolbar.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == R.id.action_settings) {
                 showSettingsSheet();
-            } else if (id == R.id.nav_about) {
-                showAboutSheet();
+                return true;
             }
-            return true;
+            return false;
         });
     }
 
@@ -551,7 +613,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // ------------------------------------------------------------------
-    // Drawer sheets
+    // Bottom sheets
     // ------------------------------------------------------------------
 
     private void showSettingsSheet() {
@@ -560,21 +622,57 @@ public class MainActivity extends AppCompatActivity {
         TextView themeValue = content.findViewById(R.id.themeValueView);
         TextView deviceNameValue = content.findViewById(R.id.deviceNameValueView);
         TextView pairedDevicesValue = content.findViewById(R.id.pairedDevicesValueView);
-        TextView certFingerprintValue = content.findViewById(R.id.certFingerprintValueView);
         languageValue.setText(languageLabel(tokens.language()));
         themeValueView = themeValue;
-        themeValue.setText(themeLabel(tokens.theme()));
+        themeValue.setText(themeLabel(tokens.themeMode()));
         deviceNameValue.setText(tokens.deviceName());
-        pairedDevicesValue.setText(String.valueOf(tokens.tokens().size()));
-        String fingerprint = ServiceState.certFingerprint;
-        certFingerprintValue.setText(fingerprint.isEmpty() ? "—" : shortFingerprint(fingerprint));
+        pairedDevicesValue.setText(ltr(String.format(Locale.US, "%d", tokens.tokens().size())));
+
+        MaterialSwitch dynamicSwitch = content.findViewById(R.id.dynamicColorsSwitch);
+        TextView dynamicHint = content.findViewById(R.id.dynamicColorsHintView);
+        View dynamicRow = content.findViewById(R.id.rowDynamicColors);
+        boolean dynamicAvailable = DynamicColors.isDynamicColorAvailable();
+        dynamicSwitch.setChecked(dynamicAvailable && tokens.dynamicColors());
+        dynamicHint.setText(dynamicAvailable
+                ? R.string.settings_dynamic_colors_hint
+                : R.string.dynamic_colors_unavailable);
+        dynamicSwitch.setEnabled(dynamicAvailable);
+        dynamicRow.setClickable(dynamicAvailable);
+        dynamicRow.setFocusable(dynamicAvailable);
+        if (!dynamicAvailable) {
+            dynamicRow.setAlpha(0.6f);
+        }
+        dynamicSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+                applyDynamicColorsSelection(isChecked));
+        dynamicRow.setOnClickListener(v -> {
+            if (dynamicAvailable) {
+                dynamicSwitch.toggle();
+            }
+        });
+
+        View diagnosticsContent = content.findViewById(R.id.diagnosticsContent);
+        View diagnosticsArrow = content.findViewById(R.id.diagnosticsExpandIcon);
+        content.findViewById(R.id.rowDiagnostics).setOnClickListener(v -> {
+            boolean open = diagnosticsContent.getVisibility() != View.VISIBLE;
+            diagnosticsContent.setVisibility(open ? View.VISIBLE : View.GONE);
+            diagnosticsArrow.setRotation(open ? 180f : 0f);
+            diagnosticsArrow.setContentDescription(getString(open
+                    ? R.string.action_collapse
+                    : R.string.action_expand));
+            if (open) {
+                renderStats(true);
+            }
+        });
+
+        sourceView = content.findViewById(R.id.sourceView);
+        certFingerprintValueView = content.findViewById(R.id.certFingerprintValueView);
+        renderFingerprint();
+        renderStats(true);
 
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         dialog.setContentView(content);
-        // The picker dialogs float above this sheet instead of replacing it: the
-        // sheet used to be dismissed first, so it vanished and had to be shown
-        // again after the change, which read as a flicker. Only rows that leave
-        // the app (battery settings) close the sheet.
+        // The picker dialogs float above this sheet instead of replacing it; only
+        // rows that leave the app (battery settings, about) close the sheet.
         content.findViewById(R.id.rowLanguage).setOnClickListener(v -> showLanguageDialog());
         content.findViewById(R.id.rowTheme).setOnClickListener(v -> showThemeDialog());
         content.findViewById(R.id.rowDeviceName).setOnClickListener(v -> showDeviceNameDialog());
@@ -582,11 +680,27 @@ public class MainActivity extends AppCompatActivity {
         content.findViewById(R.id.rowCertFingerprint).setOnClickListener(v -> showCertFingerprintDialog());
         content.findViewById(R.id.rowBattery).setOnClickListener(v -> {
             dialog.dismiss();
+            tokens.setBatteryAcknowledged(true);
             openBatterySettings();
+        });
+        content.findViewById(R.id.rowAbout).setOnClickListener(v -> {
+            dialog.dismiss();
+            showAboutSheet();
         });
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             content.findViewById(R.id.rowBattery).setVisibility(View.GONE);
         }
+        dialog.setOnDismissListener(d -> {
+            if (sourceView == content.findViewById(R.id.sourceView)) {
+                sourceView = null;
+            }
+            if (certFingerprintValueView == content.findViewById(R.id.certFingerprintValueView)) {
+                certFingerprintValueView = null;
+            }
+            if (themeValueView == content.findViewById(R.id.themeValueView)) {
+                themeValueView = null;
+            }
+        });
         dialog.show();
     }
 
@@ -621,28 +735,31 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showThemeDialog() {
-        // "System" follows the device light/dark mode with the Sawt+ palette;
-        // "Device colors" additionally takes the device palette (Material You)
-        // and is offered only where the platform supports it.
-        final List<String> values = new ArrayList<>();
-        final List<String> labels = new ArrayList<>();
-        values.add(TokenStore.THEME_SYSTEM);
-        labels.add(getString(R.string.theme_system));
-        values.add(TokenStore.THEME_LIGHT);
-        labels.add(getString(R.string.theme_light));
-        values.add(TokenStore.THEME_DARK);
-        labels.add(getString(R.string.theme_dark));
-        if (DynamicColors.isDynamicColorAvailable()) {
-            values.add(TokenStore.THEME_DYNAMIC);
-            labels.add(getString(R.string.theme_dynamic));
+        // Theme mode only: system, light or dark. Device colors are a separate
+        // switch in the settings sheet and work with every mode.
+        final String[] values = {
+                TokenStore.THEME_SYSTEM,
+                TokenStore.THEME_LIGHT,
+                TokenStore.THEME_DARK
+        };
+        String[] labels = {
+                getString(R.string.theme_system),
+                getString(R.string.theme_light),
+                getString(R.string.theme_dark)
+        };
+        int checked = 0;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(tokens.themeMode())) {
+                checked = i;
+                break;
+            }
         }
-        int checked = Math.max(0, values.indexOf(tokens.theme()));
 
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.settings_theme)
-                .setSingleChoiceItems(labels.toArray(new String[0]), checked, (d, which) -> {
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
                     d.dismiss();
-                    applyThemeSelection(values.get(which));
+                    applyThemeSelection(values[which]);
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -681,9 +798,11 @@ public class MainActivity extends AppCompatActivity {
                     .show();
             return;
         }
+        String countText = ltr(String.format(Locale.US, "%d", count));
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.unpair_all_title)
-                .setMessage(getResources().getQuantityString(R.plurals.unpair_all_message, count, count))
+                .setMessage(getResources().getQuantityString(
+                        R.plurals.unpair_all_message, count, countText))
                 .setPositiveButton(R.string.unpair_all, (d, which) -> {
                     // Revoke here so it also works when the service is
                     // stopped (then there are no live sessions to drop).
@@ -704,7 +823,8 @@ public class MainActivity extends AppCompatActivity {
         }
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.cert_fingerprint_title)
-                .setMessage(getString(R.string.cert_fingerprint_message, formatFingerprint(fingerprint)))
+                .setMessage(getString(R.string.cert_fingerprint_message,
+                        ltr(formatFingerprint(fingerprint))))
                 .setPositiveButton(android.R.string.ok, null)
                 .show();
     }
@@ -746,9 +866,6 @@ public class MainActivity extends AppCompatActivity {
         if (TokenStore.THEME_DARK.equals(theme)) {
             return getString(R.string.theme_dark);
         }
-        if (TokenStore.THEME_DYNAMIC.equals(theme)) {
-            return getString(R.string.theme_dynamic);
-        }
         return getString(R.string.theme_system);
     }
 
@@ -761,40 +878,95 @@ public class MainActivity extends AppCompatActivity {
         } catch (PackageManager.NameNotFoundException e) {
             version = "";
         }
-        versionView.setText(getString(R.string.about_version, version));
+        versionView.setText(getString(R.string.about_version, ltr(version == null ? "" : version)));
+
+        setupCollapsibleHelp(content, R.id.helpHowToHeader, R.id.helpHowToBody,
+                R.id.helpHowToExpand);
+        setupCollapsibleHelp(content, R.id.helpBatteryHeader, R.id.helpBatteryBody,
+                R.id.helpBatteryExpand);
+        setupCollapsibleHelp(content, R.id.helpFirstTimeHeader, R.id.helpFirstTimeBody,
+                R.id.helpFirstTimeExpand);
 
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         dialog.setContentView(content);
         dialog.show();
     }
 
+    /** Wires a closed-by-default help row: header toggles its body and arrow. */
+    private void setupCollapsibleHelp(View content, int headerId, int bodyId, int arrowId) {
+        View body = content.findViewById(bodyId);
+        View arrow = content.findViewById(arrowId);
+        content.findViewById(headerId).setOnClickListener(v -> {
+            boolean open = body.getVisibility() != View.VISIBLE;
+            body.setVisibility(open ? View.VISIBLE : View.GONE);
+            arrow.setRotation(open ? 180f : 0f);
+            arrow.setContentDescription(getString(open
+                    ? R.string.action_collapse
+                    : R.string.action_expand));
+        });
+    }
+
     // ------------------------------------------------------------------
     // State rendering
     // ------------------------------------------------------------------
 
+    private static String formatCount(long count) {
+        return ltr(String.format(Locale.US, "%d", count));
+    }
+
+    /** Human wording for the remaining pairing time, with ASCII digits. */
+    private String minutesText(int minutes) {
+        if (minutes <= 0) {
+            return getString(R.string.minutes_zero);
+        }
+        return getResources().getQuantityString(
+                R.plurals.minutes_left, minutes, formatCount(minutes));
+    }
+
+    private void renderFingerprint() {
+        TextView view = certFingerprintValueView;
+        if (view == null) {
+            return;
+        }
+        String fingerprint = ServiceState.certFingerprint;
+        setTextIfChanged(view, fingerprint.isEmpty()
+                ? "—"
+                : ltr(shortFingerprint(fingerprint)));
+    }
+
     /**
-     * Renders the source/frames/dropped line, but at most once per
-     * {@link #STATS_INTERVAL_MS}. Everything else on the screen still follows
-     * the 500 ms poller; only this counter changes continuously while audio
-     * flows, and writing it every poll kept the window from ever going
-     * accessibility-idle (which breaks `uiautomator dump`).
+     * Renders the source/frames/dropped line in the diagnostics section, but at
+     * most once per {@link #STATS_INTERVAL_MS} unless forced. Everything on the
+     * home screen still follows the 500 ms poller; only this counter changes
+     * continuously while audio flows, and writing it every poll kept the window
+     * from ever going accessibility-idle (which breaks `uiautomator dump`).
+     * The view is null while the settings sheet is closed.
      */
-    private void renderStats() {
+    private void renderStats(boolean force) {
+        TextView view = sourceView;
+        if (view == null) {
+            return;
+        }
         String source = ServiceState.source.isEmpty()
                 ? getString(R.string.source_default)
-                : ServiceState.source;
+                : ltr(ServiceState.source);
         String text = getString(R.string.source_info, source,
-                ServiceState.frames, ServiceState.dropped);
-        if (text.equals(lastStatsText)) {
-            return;
+                formatCount(ServiceState.frames),
+                formatCount(ServiceState.dropped));
+        if (!force) {
+            if (text.equals(lastStatsText)) {
+                return;
+            }
+            long now = SystemClock.uptimeMillis();
+            if (now - lastStatsAt < STATS_INTERVAL_MS) {
+                return;
+            }
+            lastStatsAt = now;
+        } else {
+            lastStatsAt = SystemClock.uptimeMillis();
         }
-        long now = SystemClock.uptimeMillis();
-        if (now - lastStatsAt < STATS_INTERVAL_MS) {
-            return;
-        }
-        lastStatsAt = now;
         lastStatsText = text;
-        sourceView.setText(text);
+        view.setText(text);
     }
 
     private void updateUi() {
@@ -812,25 +984,22 @@ public class MainActivity extends AppCompatActivity {
         int idleColor = MaterialColors.getColor(statusView,
                 com.google.android.material.R.attr.colorOnSurfaceVariant);
 
-        if (running) {
-            if (wifi && !address.isEmpty()) {
-                setTextIfChanged(statusView, getText(R.string.status_ready_wifi));
-            } else if (ServiceState.transport != null && ServiceState.transport.contains("ADB")) {
-                setTextIfChanged(statusView, getText(R.string.status_adb));
-            } else {
-                setTextIfChanged(statusView, getText(R.string.status_running));
-            }
+        if (running && ServiceState.clients > 0) {
+            setTextIfChanged(statusView, getText(R.string.status_connected));
             setColorIfChanged(statusView, onlineColor);
+        } else if (running) {
+            setTextIfChanged(statusView, getText(R.string.status_ready));
+            setColorIfChanged(statusView, idleColor);
         } else {
             setTextIfChanged(statusView, getText(R.string.status_stopped));
             setColorIfChanged(statusView, idleColor);
         }
 
         if (wifi && !address.isEmpty()) {
-            // Left-to-right isolate around "IP:PORT" only (same trick as the
-            // pairing code below): the Arabic sentence keeps its RTL order and
-            // start alignment, while the address itself is not bidi-reversed.
-            setTextIfChanged(addressView, "\u2066" + address + ":" + port + "\u2069");
+            // Left-to-right isolate around "IP:PORT": the address itself is
+            // not bidi-reversed in an RTL layout.
+            setTextIfChanged(addressView,
+                    ltr(address + ":" + String.format(Locale.US, "%d", port)));
         } else if (!wifiPref) {
             setTextIfChanged(addressView, getText(R.string.address_adb));
         } else {
@@ -838,23 +1007,44 @@ public class MainActivity extends AppCompatActivity {
         }
 
         String code = ServiceState.pairingCode;
-        if (wifi && code != null && !code.isEmpty()) {
+        boolean showCode = running && wifi && code != null && !code.isEmpty();
+        if (showCode) {
             // Left-to-right isolate: without it the Arabic (RTL) paragraph
             // reorders the two number runs and "123 456" is shown as
             // "456 123", which no longer matches what copying yields.
             String pretty = code.length() == 6
-                    ? "\u2066" + code.substring(0, 3) + " " + code.substring(3) + "\u2069"
-                    : code;
+                    ? ltr(code.substring(0, 3) + " " + code.substring(3))
+                    : ltr(code);
             setTextIfChanged(codeView, pretty);
             long left = ServiceState.pairingExpiresAt - System.currentTimeMillis();
-            long minutes = Math.max(0, left / 60000);
-            setTextIfChanged(clientsView, getString(R.string.pairing_valid, minutes, ServiceState.clients));
+            int minutes = (int) Math.max(0, left / 60000);
+            setTextIfChanged(pairingExpiryView, minutesText(minutes));
+            if (pairingSection.getVisibility() != View.VISIBLE) {
+                pairingSection.setVisibility(View.VISIBLE);
+            }
+            if (pairingUnavailableView.getVisibility() != View.GONE) {
+                pairingUnavailableView.setVisibility(View.GONE);
+            }
         } else {
-            setTextIfChanged(codeView, getText(R.string.pairing_empty));
-            setTextIfChanged(clientsView, getString(R.string.clients_connected, ServiceState.clients));
+            if (pairingSection.getVisibility() != View.GONE) {
+                pairingSection.setVisibility(View.GONE);
+            }
+            int message;
+            if (!running) {
+                message = R.string.pairing_unavailable_stopped;
+            } else if (!wifiPref) {
+                message = R.string.pairing_unavailable_adb;
+            } else {
+                message = R.string.pairing_unavailable_wifi;
+            }
+            setTextIfChanged(pairingUnavailableView, getText(message));
+            if (pairingUnavailableView.getVisibility() != View.VISIBLE) {
+                pairingUnavailableView.setVisibility(View.VISIBLE);
+            }
         }
 
-        renderStats();
+        renderStats(false);
+        renderFingerprint();
 
         String error = ServiceState.error == null ? "" : ServiceState.error;
         if (error.isEmpty()) {
@@ -880,18 +1070,12 @@ public class MainActivity extends AppCompatActivity {
         if (wifiSwitch.isChecked() != wifiPref) {
             wifiSwitch.setChecked(wifiPref);
         }
-        if (muteSwitch.isChecked() != tokens.muted()) {
-            muteSwitch.setChecked(tokens.muted());
+        updateMuteUi();
+        float sliderValue = gainToSlider(tokens.gain());
+        if (Math.abs(gainSlider.getValue() - sliderValue) > 0.001f) {
+            gainSlider.setValue(sliderValue);
         }
-        if (Math.abs(gainSlider.getValue() - tokens.gain()) > 0.001f) {
-            gainSlider.setValue(clampGain(tokens.gain()));
-        }
-        updateGainLabel(gainSlider.getValue());
-        int batteryVisibility = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                && !tokens.batteryAcknowledged()) ? View.VISIBLE : View.GONE;
-        if (batteryCard.getVisibility() != batteryVisibility) {
-            batteryCard.setVisibility(batteryVisibility);
-        }
+        updateGainLabel(tokens.gain());
         syncingUi = false;
     }
 

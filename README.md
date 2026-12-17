@@ -1,73 +1,27 @@
 <a id="top"></a>
 
 <div align="center" dir="rtl">
-  <img src="assets/banner-ar.svg" alt="صوت+ (Sawt+) — هاتفك لاقط صوت لحاسوبك" width="100%">
-  <h3>هاتفك، لاقط صوت لحاسوبك.</h3>
-  <p>
-يحوّل صوت+ هاتف أندرويد إلى لاقط صوت (ميكروفون) لاسلكي أو سلكي لحاسوب لينكس، عبر شبكة Wi‑Fi المحلية أو كابل USB. لا حساب، ولا سحابة، ولا تعقيد.
-  </p>
-  <p dir="ltr"><a href="README.en.md">English</a> · <b>العربية</b></p>
+  <img src="assets/banner-ar.svg" alt="صوت+ — لاقط صوت لهاتفك" width="100%">
+  <p>هاتفك، لاقط صوت لحاسوبك — عبر شبكة Wi-Fi المحلية أو كابل USB.</p>
+  <h3 dir="ltr"><a href="README.en.md"><b>English</b></a> · <b>العربية</b></h3>
   <p dir="ltr">
-    <a href="https://github.com/apot4711-web/sawt-plus/releases/latest"><img alt="أحدث إصدار" src="https://img.shields.io/github/v/release/apot4711-web/sawt-plus?style=for-the-badge&color=3daee9&label=release"></a>
+    <img alt="الإصدار 3.0.0" src="https://img.shields.io/badge/version-3.0.0-3daee9?style=for-the-badge">
     <img alt="الترخيص: GPLv3" src="https://img.shields.io/badge/license-GPLv3-8a5cd6?style=for-the-badge">
     <img alt="أندرويد 5.0 فأحدث" src="https://img.shields.io/badge/Android-5.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white">
-    <img alt="لينكس" src="https://img.shields.io/badge/Linux-PipeWire-ffbc00?style=for-the-badge&logo=linux&logoColor=black">
-    <img alt="Wi-Fi" src="https://img.shields.io/badge/transport-Wi--Fi-1d99f3?style=for-the-badge&logo=wifi&logoColor=white">
-    <img alt="USB" src="https://img.shields.io/badge/transport-USB%2FADB-3ddc84?style=for-the-badge&logo=usb&logoColor=white">
+    <img alt="لينكس x86_64" src="https://img.shields.io/badge/Linux-x86__64-ffbc00?style=for-the-badge&logo=linux&logoColor=black">
   </p>
   <p>
     <a href="#user-content-start"><b>ابدأ</b></a> ·
-    <a href="#user-content-what"><b>ما هو صوت+؟</b></a> ·
-    <a href="#user-content-features"><b>المزايا</b></a> ·
-    <a href="#user-content-how"><b>كيف يعمل؟</b></a> ·
-    <a href="#user-content-controls"><b>التحكم</b></a> ·
-    <a href="#user-content-faq"><b>الأسئلة الشائعة</b></a> ·
-    <a href="#user-content-advanced"><b>للمتقدّمين</b></a>
+    <a href="#user-content-requirements"><b>المتطلبات</b></a> ·
+    <a href="#user-content-usage"><b>الاستخدام</b></a> ·
+    <a href="#user-content-problems"><b>مشاكل شائعة</b></a> ·
+    <a href="#user-content-privacy"><b>الخصوصية</b></a> ·
+    <a href="#user-content-devs"><b>للمطوّرين</b></a>
   </p>
 </div>
 
-
 > [!NOTE]
-> هذا مشروع شخصي بُني بمساعدة الذكاء الاصطناعي. أنا مبتدئ برمجيًا، وقد طوّرته لاستخدامي الشخصي ثم نشرته على أمل أن يفيد الآخرين. ليس منتجًا تجاريًا، ولا أقدّم له دعمًا رسميًا.
-
----
-
-<a id="start"></a>
-
-## ابدأ في دقيقة
-
-**تحتاج إلى:** لينكس مع PipeWire أو PulseAudio، وهاتف أندرويد 5.0 أو أحدث، وشبكة Wi‑Fi واحدة (أو كابل USB فقط).
-
-1. **ثبّت التطبيق على الهاتف.** نزّل [`sawt-plus.apk`](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-plus.apk) وافتحه؛ اسمح للمتصفح أو مدير الملفات بالتثبيت، واختر **تثبيت على أي حال** إذا ظهر تحذير.
-
-2. **ثبّت برنامج الحاسوب.** في الطرفية:
-
-```bash
-mkdir -p ~/.local/bin
-curl -fL -o ~/.local/bin/sawt \
-  https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
-chmod +x ~/.local/bin/sawt
-~/.local/bin/sawt version
-```
-
-إن ظهر `sawt: command not found` فأضف `~/.local/bin` إلى `PATH` (الأمر موجود في [دليل المتقدّم](docs/advanced.ar.md)).
-
-3. **شغّل البرنامج.** `sawt web` يشغّل الخادم ويفتح الصفحة المحلية على `http://127.0.0.1:8787`.
-
-4. **اربط الهاتف.** افتح التطبيق واضغط **تشغيل الخدمة** (امنح إذن الميكروفون في أول مرة)، ثم اختر الهاتف في الصفحة وأدخل الرمز المكوّن من ٦ أرقام.
-
-5. **اختر المصدر.** في إعدادات الصوت أو تطبيق الاجتماعات اختر **Sawt+** (`sawt-plus`).
-
-> [!TIP]
-> بعد الاقتران الأول يتصل الهاتف تلقائيًا في المرات القادمة. الملف التنفيذي الواحد يكفي؛ لا تحتاج إلى حزم إضافية على الحاسوب.
-
-> [!NOTE]
-> **عن USB:** الكابل لا يحتاج شبكة مشتركة ولا اقتران Wi‑Fi مسبقًا. فعّل «تصحيح USB» على الهاتف واسمح للحاسوب، ثم استخدم `sawt adb run` أو اختر الجهاز الموسوم `USB/ADB`. رمز الاقتران ما زال مطلوبًا فقط للاتصالات القادمة من تطبيق آخر على الهاتف.
-
-> [!IMPORTANT]
-> **إذا كنت تحدّث من 2.0.2 أو أقدم:** حدّث تطبيق الهاتف وبرنامج الحاسوب معاً — فالقديم والجديد لا يتواصلان. إذا رُفض الاقتران بعد التحديث، اضغط **رمز جديد** في التطبيق وأعد المحاولة.
-
-<p align="center"><img src="assets/media/hero.png" alt="تطبيق صوت+ على الهاتف — الوضع الفاتح والداكن" width="360"></p>
+> هذا مشروع شخصي بُني بمساعدة الذكاء الاصطناعي. أنا مبتدئ برمجيًا، طوّرته لاستخدامي الشخصي ثم نشرته على أمل أن يفيد الآخرين. ليس منتجًا تجاريًا، ولا أقدّم له دعمًا رسميًا.
 
 ---
 
@@ -75,135 +29,236 @@ chmod +x ~/.local/bin/sawt
 
 ## ما هو صوت+؟
 
-صوت+ يحوّل هاتف أندرويد إلى لاقط صوت لحاسوب لينكس: يلتقط الصوت من الهاتف ويبثّه عبر شبكة Wi‑Fi المحلية أو كابل USB إلى برنامج صغير على الحاسوب، فيظهر كمصدر باسم `sawt-plus` تختاره في أي تطبيق اجتماعات أو تسجيل.
+صوت+ يحوّل هاتف أندرويد إلى لاقط صوت لحاسوب لينكس: يلتقط الصوت من الهاتف ويرسله عبر شبكة Wi-Fi المحلية أو كابل USB، فيظهر على الحاسوب كمصدر صوت باسم **Sawt+** (<span dir="ltr"><code>sawt-plus</code></span>) تختاره في أي تطبيق اجتماعات أو تسجيل.
 
-المشروع مبني على [`gdzx/audiosource`](https://github.com/gdzx/audiosource)، ويضيف اتصالين متكافئين (Wi‑Fi و USB/ADB) والاقتران والاكتشاف والتحكم في مستوى الصوت وتطبيق أندرويد بتصميم Material 3. مشروع منفصل لا يستبدل التطبيق الأصلي.
-
----
-
-<a id="features"></a>
-
-## المزايا
-
-- **Wi‑Fi محلي مشفّر:** TLS مع تثبيت الشهادة، والصوت يبقى داخل شبكتك.
-- **USB/ADB متكافئ:** كابل بلا شبكة مشتركة ولا اقتران مسبق، واتصال تلقائي عند التوصيل.
-- **اقتران مرة واحدة:** رمز من ٦ أرقام، ثم اتصال تلقائي.
-- **تحكم كامل:** من الهاتف أو الطرفية أو صفحة ويب محلية.
-- **واجهة عربية وإنجليزية** بدعم كامل للاتجاه من اليمين إلى اليسار.
-- **مفتوح المصدر:** GPLv3، يبقى حرًا ومفتوحًا دائمًا.
+**ما تحتاجه:** هاتف أندرويد 5.0 أو أحدث؛ حاسوب لينكس x86_64 مع PipeWire أو PulseAudio ومتصفح ويب؛ وشبكة Wi-Fi محلية مشتركة بين الهاتف والحاسوب (بلا حاجة إلى كابل أو <span dir="ltr"><code>adb</code></span>) أو كابل USB مع تمكين «تصحيح USB» وتثبيت <span dir="ltr"><code>adb</code></span> (بلا حاجة إلى شبكة مشتركة). لا يحتاج صوت+ إلى root ولا إلى حساب ولا إلى إنترنت لنقل الصوت.
 
 ---
 
-<a id="how"></a>
+<a id="start"></a>
 
-## كيف يعمل؟
+## التثبيت وأول استخدام
 
-يلتقط الهاتف الصوت، ويبثّه عبر Wi‑Fi أو USB، فيستقبله الخادم ويحوّله إلى مصدر PipeWire أو PulseAudio يظهر باسم `sawt-plus`.
+### ثبّت تطبيق الهاتف
 
-```text
-Phone microphone
-      |
-      |  Wi-Fi / USB (WebSocket) - PCM 48 kHz
-      v
-Sawt+ daemon on Linux
-      |
-      |  PipeWire / PulseAudio
-      v
-Source: sawt-plus
-      |
-      v
-Meeting and recording apps
+نزّل [ملف التطبيق المباشر](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-plus.apk) (الاسم <span dir="ltr"><code>sawt-plus.apk</code></span>) ثم افتح الملف على الهاتف. اسمح للمتصفح أو مدير الملفات بالتثبيت من هذا المصدر، واختر **تثبيت على أي حال** إذا ظهر تحذير. بعد التثبيت افتح تطبيق **صوت+**.
+
+### ثبّت برنامج الحاسوب
+
+**الطريقة الأولى — الحزمة الجاهزة:** نزّل الحزمة <span dir="ltr"><code>sawt-plus-linux-x86_64.tar.gz</code></span> من [صفحة الإصدارات](https://github.com/apot4711-web/sawt-plus/releases/latest) (أو من رابط المشاركة الذي وصلك)، ثم استخرجها وشغّل المثبّت من داخل مجلدها:
+
+```bash
+tar xf sawt-plus-linux-x86_64.tar.gz
+cd sawt-plus-linux-x86_64
+./install.sh
 ```
 
+المثبّت يثبّت الملفات داخل مجلد المستخدم فقط، بلا root أو sudo، ولا يفعّل التشغيل التلقائي.
+
+**الطريقة الثانية — ملف واحد عبر الطرفية:** يمكنك تنزيل الملف التنفيذي مباشرة ثم تثبيت مدخل قائمة التطبيقات:
+
+```bash
+mkdir -p ~/.local/bin
+curl -fL -o ~/.local/bin/sawt \
+  https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
+chmod +x ~/.local/bin/sawt
+~/.local/bin/sawt desktop install
+```
+
+إن ظهرت <span dir="ltr"><code>sawt: command not found</code></span> فاستخدم <span dir="ltr"><code>~/.local/bin/sawt</code></span> بدلًا من <span dir="ltr"><code>sawt</code></span>، أو أضف <span dir="ltr"><code>~/.local/bin</code></span> إلى <span dir="ltr"><code>PATH</code></span>. الطرفية مطلوبة للتثبيت فقط؛ بعد ذلك افتح **صوت+** (Sawt+) من قائمة التطبيقات، ولا تحتاج إلى الطرفية.
+
+### شغّل تطبيق الهاتف
+
+افتح تطبيق **صوت+** واضغط **تشغيل الخدمة**، ثم اسمح للتطبيق باستخدام لاقط صوت الهاتف، واترك الخدمة تعمل.
+
+### افتح صوت+ على الحاسوب
+
+افتح **صوت+** (Sawt+) من قائمة التطبيقات. أول فتح يشغّل خدمة الحاسوب ويفتح الصفحة المحلية في المتصفح. لا تحتاج إلى الطرفية بعد التثبيت.
+
+### اتصل عبر Wi-Fi أولًا
+
+<div dir="rtl">
+
+1. وصّل الهاتف والحاسوب بشبكة Wi-Fi المحلية نفسها. لا تحتاج إلى كابل أو <span dir="ltr"><code>adb</code></span> لاتصال Wi-Fi.
+2. في الصفحة المحلية اختر الهاتف من قائمة الأجهزة.
+3. أدخل رمز الاقتران المكوّن من 6 أرقام الظاهر في تطبيق الهاتف (أرقام من 0 إلى 9)، ثم اضغط **اقتران**.
+4. بعد الاقتران الأول يتصل الهاتف تلقائيًا في المرات القادمة.
+
+</div>
+
+### اتصل عبر كابل USB
+
+<div dir="rtl">
+
+1. فعّل «تصحيح USB» على الهاتف: **الإعدادات ← حول الهاتف ← اضغط «رقم البناء» 7 مرات ← خيارات المطوّر ← تصحيح USB**.
+2. ثبّت <span dir="ltr"><code>adb</code></span> على الحاسوب إن لم يكن مثبتًا؛ انظر [المتطلبات وأوامر الحزم](#user-content-requirements) بالأسفل.
+3. صِل الهاتف بالحاسوب بكابل USB، واسمح للحاسوب على الهاتف عندما يظهر الطلب.
+4. لا تحتاج إلى شبكة Wi-Fi مشتركة لاتصال USB.
+
+</div>
+
+يفضّل صوت+ تلقائيًا الكابل المصرّح به عند توصيله، ويعود تلقائيًا إلى شبكة Wi-Fi المحفوظة عند فصل الكابل. لا يوجد إعداد لاختيار وسيلة الاتصال. إذا لم تكن خدمة تطبيق الهاتف تعمل، افتح التطبيق واضغط **تشغيل الخدمة**.
+
 ---
 
-<a id="controls"></a>
+<a id="requirements"></a>
 
-## التحكم
+## المتطلبات وأوامر الحزم
 
-- **الهاتف:** تشغيل الخدمة وإيقافها، مستوى الصوت، ورمز اقتران جديد.
-- **الطرفية:** `sawt status`، `sawt connect`، `sawt web`، `sawt disconnect`.
-- **صفحة الويب:** الحالة والأجهزة ومستوى الصوت — اختيارية، محلية، وبلا Node.js.
+يحتاج تشغيل لاقط الصوت إلى PipeWire أو PulseAudio مع الأمر <span dir="ltr"><code>pactl</code></span>، ويحتاج اتصال USB إلى <span dir="ltr"><code>adb</code></span>. الأوامر التالية موثّقة، وقد تختلف أسماء الحزم بين الإصدارات والتوزيعات.
 
-<p align="center"><img src="assets/media/web-ui.png" alt="صفحة صوت+ المحلية — الوضع الفاتح والداكن" width="88%"></p>
+<!-- ملاحظة: ترتيب الأعمدة معكوس في المصدر عمدًا ليظهر عمود التوزيعة على اليمين عند العرض من اليمين إلى اليسار. -->
+
+| أمر تثبيت حزم الصوت | التوزيعة |
+| --- | --- |
+| <span dir="ltr"><code>sudo dnf install pipewire pulseaudio-utils</code></span> | Fedora |
+| <span dir="ltr"><code>sudo apt install pipewire pipewire-pulse pulseaudio-utils</code></span> | Debian / Ubuntu |
+| <span dir="ltr"><code>sudo pacman -S pipewire pipewire-pulse libpulse</code></span> | Arch |
+| <span dir="ltr"><code>sudo zypper install pipewire pipewire-pulseaudio pulseaudio-utils</code></span> | openSUSE |
+| <span dir="ltr"><code>sudo apk add pipewire pipewire-pulse pulseaudio-utils</code></span> | Alpine |
+
+<!-- ملاحظة: ترتيب الأعمدة معكوس في المصدر عمدًا ليظهر عمود التوزيعة على اليمين عند العرض من اليمين إلى اليسار. -->
+
+| أمر تثبيت adb | التوزيعة |
+| --- | --- |
+| <span dir="ltr"><code>sudo dnf install android-tools</code></span> | Fedora |
+| <span dir="ltr"><code>sudo apt install adb</code></span> | Debian / Ubuntu |
+| <span dir="ltr"><code>sudo pacman -S android-tools</code></span> | Arch |
+| <span dir="ltr"><code>sudo zypper install android-tools</code></span> | openSUSE |
+| <span dir="ltr"><code>sudo apk add android-tools-adb</code></span> | Alpine |
+
+أداة <span dir="ltr"><code>avahi-browse</code></span> اختيارية وتساعد على اكتشاف الهاتف (غالبًا ضمن <span dir="ltr"><code>avahi-tools</code></span> على Fedora و<span dir="ltr"><code>avahi-utils</code></span> على Debian وUbuntu).
 
 ---
 
-<a id="troubleshooting"></a>
+<a id="usage"></a>
+
+## كيفية الاستخدام
+
+<div dir="rtl">
+
+- افتح الصفحة المحلية في المتصفح، أو استخدم مدخل **صوت+** من قائمة التطبيقات مرة أخرى لفتحها.
+- من الصفحة اختر الهاتف إن لزم، وتحقّق من الاتصال، واضبط مستوى الصوت، واكتم لاقط الصوت، أو اقطع الاتصال.
+- في تطبيق الاجتماعات أو التسجيل (مثل Zoom أو Meet أو أي تطبيق آخر) اختر مصدر الصوت **Sawt+** (<span dir="ltr"><code>sawt-plus</code></span>).
+- اضبط مستوى الصوت في مكان واحد فقط (الهاتف أو الحاسوب)، لأن المستويين يتضاعفان. ويمكنك الكتم من الواجهة.
+- إغلاق صفحة المتصفح لا يوقف الخدمة. لإيقاف الخدمة استخدم زر الإيقاف في الواجهة (زر الطاقة) أو أوقفها من تطبيق الهاتف.
+- خيار **التشغيل مع الحاسوب** في الإعدادات متوقف افتراضيًا، ويمكنك تفعيله إن أردت.
+
+</div>
+
+---
+
+<a id="problems"></a>
 
 ## مشاكل شائعة
 
-| المشكلة | ما يمكنك تجربته |
+<!-- ملاحظة: ترتيب الأعمدة معكوس في المصدر عمدًا ليظهر عمود المشكلة على اليمين عند العرض من اليمين إلى اليسار. -->
+
+| ما يمكنك تجربته | المشكلة |
 | --- | --- |
-| لا يظهر الهاتف في القائمة | تأكد أن الجهازين على نفس الشبكة، واسمح للمنفذ `8765` في الجدار الناري |
-| لا يظهر `sawt-plus` كمصدر صوت | تأكد أن PipeWire أو PulseAudio يعمل، ثم أعد تشغيل البرنامج |
-| رمز الاقتران مرفوض | اضغط **رمز جديد** في التطبيق، ثم أدخل الرمز الجديد |
-| الصوت متقطع | قرّب الهاتف من الراوتر، أو استخدم شبكة 5GHz إن أمكن |
-| لا يظهر الهاتف عبر USB | تحقق من `adb devices`، وفعّل تصحيح USB ووافق على الحاسوب من الهاتف |
+| تأكد أن الهاتف والحاسوب على شبكة Wi-Fi المحلية نفسها، واسمح للمنفذ <span dir="ltr"><code>8765</code></span> في جدار الحماية، ثم اضغط **بحث في الشبكة** أو أعد فتح الصفحة. | لا يظهر الهاتف في الصفحة |
+| تأكد أن PipeWire أو PulseAudio يعمل، واختر **Sawt+** كمصدر افتراضي من إعدادات الصوت في النظام. | لا يظهر مصدر <span dir="ltr"><code>sawt-plus</code></span> |
+| اضغط **رمز جديد** في تطبيق الهاتف وأدخل الرمز الجديد. | رُفض رمز الاقتران أو انتهت صلاحيته |
+| قرّب الهاتف من الراوتر، أو استخدم شبكة 5 GHz إن أمكن، أو استخدم كابل USB. | الصوت متقطع |
+| فعّل تصحيح USB واسمح للحاسوب على الهاتف، وتحقق من <span dir="ltr"><code>adb devices</code></span>. | الهاتف لا يظهر عبر USB |
+| افتح صوت+ من قائمة التطبيقات، أو شغّل <span dir="ltr"><code>sawt web</code></span> من الطرفية. | الصفحة تطلب رمز الوصول المحلي |
+| أضف <span dir="ltr"><code>~/.local/bin</code></span> إلى <span dir="ltr"><code>PATH</code></span> أو استخدم <span dir="ltr"><code>~/.local/bin/sawt</code></span>. | تظهر <span dir="ltr"><code>sawt: command not found</code></span> (لمن يستخدم الطرفية) |
 
-التفاصيل الكاملة في [دليل المستخدم المتقدّم](docs/advanced.ar.md).
-
----
-
-<a id="faq"></a>
-
-## الأسئلة الشائعة
-
-<details>
-<summary><b>هل يحتاج صوت+ إلى إنترنت؟</b></summary>
-<br>
-لا. يعمل بالكامل داخل شبكتك المحلية، ولا يرسل الصوت إلى أي خدمة خارجية.
-</details>
-
-<details>
-<summary><b>هل يعمل الكابل وحده دون Wi‑Fi؟</b></summary>
-<br>
-نعم. Wi‑Fi وUSB/ADB نقلان متكافئان: بالكابل لا تحتاج شبكة مشتركة ولا اقتران Wi‑Fi مسبقًا. فعّل «تصحيح USB» على الهاتف واسمح للحاسوب، ثم صِل الكابل وابدأ البث. رمز الاقتران يحمي المقبس من أي تطبيق آخر على الهاتف، ولا يلزم إلا لذلك.
-</details>
-
-<details>
-<summary><b>هل يعمل على ويندوز أو ماك؟</b></summary>
-<br>
-برنامج الحاسوب مخصّص للينكس فقط. تطبيق الهاتف يعمل على أندرويد 5.0 أو أحدث.
-</details>
-
-<details>
-<summary><b>هل يحتاج الهاتف إلى روت؟</b></summary>
-<br>
-لا. يكفي منح التطبيق إذن لاقط الصوت عند أول تشغيل.
-</details>
-
-<details>
-<summary><b>هل يعمل مع أي تطبيق؟</b></summary>
-<br>
-نعم. أي تطبيق يستطيع اختيار مصدر صوت من PipeWire أو PulseAudio سيرى `sawt-plus`.
-</details>
+تفاصيل أكثر في [دليل المستخدم المتقدّم](docs/advanced.ar.md).
 
 ---
 
-<a id="advanced"></a>
+<a id="privacy"></a>
 
-## للمتقدّم
+## الخصوصية والأمان
 
-[دليل المستخدم المتقدّم](docs/advanced.ar.md) يغطي التثبيت اليدوي، والجدار الناري، وUSB/ADB، والتحقق من بصمات SHA-256، واختصارات سطح المكتب (`sawt desktop`)، والتشغيل مع الحاسوب (`sawt autostart`).
+<div dir="rtl">
 
----
+- لا حساب ولا سحابة ولا حاجة إلى إنترنت لنقل الصوت.
+- يبقى الصوت على شبكتك المحلية أو على كابل USB.
+- اتصال Wi-Fi مشفّر باستخدام TLS مع تثبيت شهادة الهاتف، ورمز الاقتران يحمي الاتصال.
+- اتصال USB يستخدم ADB المصرّح به من الهاتف.
+- المشروع مفتوح المصدر برخصة GPLv3.
 
-<a id="credits"></a>
-
-## الشكر
-
-- المشروع الأصلي: [`gdzx/audiosource`](https://github.com/gdzx/audiosource).
-- [sndcpy](https://github.com/rom1v/sndcpy) للنهج الأولي في تحويل الصوت.
-
-## الترخيص
-
-GPLv3. راجع [LICENSE](LICENSE).
-
+</div>
 
 ---
 
-<div align="center" dir="rtl">
-  <p>صوت+ — لاقط صوت لاسلكي مفتوح المصدر لحاسوب لينكس.</p>
-  <p><a href="#user-content-top">العودة إلى الأعلى</a></p>
+## الدعم الحالي
+
+يعمل صوت+ حاليًا على Linux x86_64 وأندرويد 5.0 فأحدث. ويندوز قادم لاحقًا. macOS وLinux ARM64 غير مدعومين حاليًا.
+
+---
+
+## أوامر الطرفية (اختيارية)
+
+هذا القسم لمن يستخدم الطرفية فقط. من ثبّت التطبيق يمكنه تجاهله وفتح صوت+ من قائمة التطبيقات.
+
+يثبّت المثبّت الأمر <span dir="ltr"><code>sawt</code></span> في <span dir="ltr"><code>~/.local/bin/sawt</code></span>. قد تحتاج إلى فتح طرفية جديدة أو تسجيل الخروج والدخول ليعمل <span dir="ltr"><code>sawt</code></span> في <span dir="ltr"><code>PATH</code></span>، أو استخدم المسار الكامل <span dir="ltr"><code>~/.local/bin/sawt</code></span>.
+
+<div dir="rtl">
+
+- <span dir="ltr"><code>sawt web</code></span>: يفتح الواجهة المحلية في المتصفح (ويشغّل الخدمة عند الحاجة).
+- <span dir="ltr"><code>sawt status</code></span>: يعرض حالة البث والجهاز.
+- <span dir="ltr"><code>sawt doctor</code></span>: يفحص متطلبات الحاسوب مثل PipeWire أو PulseAudio و<span dir="ltr"><code>adb</code></span> والمتصفح.
+- <span dir="ltr"><code>sawt disconnect</code></span>: يوقف البث.
+- <span dir="ltr"><code>sawt shutdown</code></span>: يوقف خدمة الحاسوب.
+- <span dir="ltr"><code>sawt autostart on|off|status</code></span>: التشغيل مع الحاسوب: تفعيل أو إيقاف أو عرض الحالة، وهو متوقف افتراضيًا.
+- <span dir="ltr"><code>sawt desktop install</code></span>: يثبّت مدخل صوت+ في قائمة التطبيقات.
+- <span dir="ltr"><code>sawt help</code></span>: يعرض كل الأوامر.
+
+</div>
+
+للمزيد من التفاصيل: [دليل المستخدم المتقدّم](docs/advanced.ar.md).
+
+---
+
+<a id="devs"></a>
+
+## للمطوّرين
+
+هذا القسم مخصّص للمطوّرين فقط. بقية المستخدمين لا يحتاجون إليه.
+
+### بناء خادم Rust من المصدر
+
+```bash
+cd daemon
+cargo fmt --check
+cargo clippy --offline --all-targets -- -D warnings
+cargo test --offline
+cargo build --release --offline
+```
+
+### حزمة لينكس الثابتة
+
+يبني <span dir="ltr"><code>scripts/build-linux-static.sh</code></span> ملفًا تنفيذيًا ثابتًا بالكامل للينكس x86_64 (musl مع mbedTLS 3.6.8 ثابت). يحتاج إلى مصادر <span dir="ltr"><code>.toolchain/</code></span> المحلية المعتمدة مع SHA-256 مثبّت (mbedTLS 3.6.8 وrust-std 1.100.0 لهدف musl) وإلى <span dir="ltr"><code>musl-gcc</code></span> و<span dir="ltr"><code>cmake</code></span> مثبتين على النظام. ثم ينتج <span dir="ltr"><code>scripts/package-linux.sh</code></span> الحزمة <span dir="ltr"><code>dist/linux/sawt-plus-linux-x86_64.tar.gz</code></span>. لا يقوم السكربتان بأي تنزيل.
+
+```bash
+./scripts/build-linux-static.sh
+./scripts/package-linux.sh
+```
+
+### بناء تطبيق أندرويد
+
+استخدم <span dir="ltr"><code>source .toolchain/env.sh</code></span> أو اضبط <span dir="ltr"><code>JAVA_HOME</code></span> و<span dir="ltr"><code>ANDROID_HOME</code></span>، ثم:
+
+```bash
+./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
+scripts/check-android-ui.sh
+python3 scripts/check-material3-web.py
+```
+
+إصدار release غير موقّع إلا إذا وُجد إعداد توقيع بمفتاح keystore؛ إصدار debug يستخدم مفتاح debug. سكربت <span dir="ltr"><code>scripts/setup-android.sh</code></span> ينزّل JDK 17 وAndroid SDK داخل <span dir="ltr"><code>.toolchain/</code></span> فقط بعد موافقتك إن كانت مفقودة.
+
+### ملاحظات وترخيص
+
+<div dir="rtl">
+
+- تفاصيل إضافية في [ملاحظات خادم Rust](daemon/README.md).
+- الترخيص: GPLv3، راجع [LICENSE](LICENSE).
+- إشعارات الأطراف الثالثة في [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): mbedTLS 3.6.8 برخصة Apache-2.0 OR GPL-2.0-or-later، ونص الترخيص في [docs/licenses/mbedTLS-LICENSE](docs/licenses/mbedTLS-LICENSE).
+- الشكر للمشروع الأصلي [gdzx/audiosource](https://github.com/gdzx/audiosource) ولـ[sndcpy](https://github.com/rom1v/sndcpy) على النهج الأولي في تحويل الصوت.
+- المستودع على [GitHub](https://github.com/apot4711-web/sawt-plus).
+
 </div>

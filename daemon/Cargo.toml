@@ -1,0 +1,22 @@
+[package]
+name = "sawt-rust"
+version = "3.0.0"
+edition = "2021"
+build = "build.rs"
+
+[lib]
+name = "sawt_rust"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sawt"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

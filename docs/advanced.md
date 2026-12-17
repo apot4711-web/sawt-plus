@@ -16,9 +16,8 @@ Download the ready APK from the Releases page:
 Open the file on the phone and allow the browser or file manager to install apps
 from this source. If Play Protect shows a warning, choose **Install anyway**.
 
-> The APK is debug-signed and intended for manual installation and testing. The
-> app needs no account or internet access, only a local network shared with the
-> computer.
+> The APK is debug-signed and intended for manual installation. The app needs
+> no account or internet access, only a local network shared with the computer.
 
 If you have ADB and the APK saved on the computer:
 
@@ -48,15 +47,24 @@ On Debian/Ubuntu:
 sudo apt install pulseaudio-utils avahi-utils
 ```
 
-Download the ready executable to your local directory:
+Download the Linux x86_64 tarball for version 3.0.0
+(`sawt-plus-linux-x86_64.tar.gz`) from the
+[Releases page](https://github.com/apot4711-web/sawt-plus/releases/latest),
+extract it, and run the user-level installer:
 
 ```bash
-mkdir -p ~/.local/bin
-curl -fL -o ~/.local/bin/sawt \
-  https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
-chmod +x ~/.local/bin/sawt
-sawt version
+tar xf sawt-plus-linux-x86_64.tar.gz
+cd sawt-plus-linux-x86_64
+./install.sh
+~/.local/bin/sawt version
 ```
+
+The tarball contains a fully static Rust daemon built for Linux x86_64 and
+installs under your home directory only (no root or Android SDK needed).
+Alternatively, you can download the single-file `sawt-linux-amd64` asset from
+the Releases page, place it at `~/.local/bin/sawt`, and run
+`~/.local/bin/sawt desktop install`; the [main README](../README.en.md) has the
+full curl commands.
 
 If you get `sawt: command not found`, add the directory to `PATH`:
 
@@ -65,15 +73,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-You do not need Go or the Android SDK to run the program.
-
-Alternative: clone the repository and run the executable directly:
-
-```bash
-git clone https://github.com/apot4711-web/sawt-plus.git
-cd sawt-plus
-./bin/sawt-linux-amd64 version
-```
+Alternative: build the tarball from source using the instructions in
+[daemon/README.md](../daemon/README.md) (`scripts/build-linux-static.sh` and
+`scripts/package-linux.sh`), then extract it and run `./install.sh` as above.
 
 ## Running and pairing
 
@@ -99,7 +101,7 @@ Alternative from the terminal:
 
 ```bash
 sawt discover
-sawt pair 192.168.1.42:8765 123456
+sawt pair PHONE_IP:8765 123456
 ```
 
 Replace the address and code with the ones shown on your devices.
@@ -129,47 +131,55 @@ If the source does not appear, install `pavucontrol` and open it to make sure
 
 ## Desktop shortcuts
 
-`sawt desktop install --desktop` adds two entries to the application menu and
-to the desktop folder:
+`sawt desktop install` adds **one** visible application-menu entry (`sawt-plus.desktop`, `Name=Sawt+`, `Name[ar]=صوت+`, icon `sawt-plus`) with right-click desktop actions:
 
-- **Sawt+ — Start** runs `sawt web --no-open`: the daemon starts in the
-  background and nothing else opens.
-- **Sawt+ — Interface** runs `sawt web`: it starts the daemon when needed and
-  opens the browser.
+- **Open interface** (`sawt web`): starts the daemon only if it is not running, then opens the browser; if it is already running it just opens the UI. The daemon single-instance lock ensures double-launching keeps one daemon.
+- **Stop service** (`sawt shutdown`): stops the running daemon.
+- **Status / doctor** (`sawt doctor`): read-only host/phone diagnostics.
 
-The entries store the absolute path of the binary they were installed from, so
-they work even when `sawt` is not in `PATH`. After moving or replacing the
-binary, run `sawt desktop install` again; `sawt desktop status` lists anything
-missing or outdated. `sawt desktop remove` deletes the two entries and the
-icons and refreshes the menu cache, and nothing else.
+`sawt desktop install --desktop` also places a trusted copy of the same entry on the desktop folder. The entry stores the absolute path of the binary it was installed from, so it works even when `sawt` is not in `PATH`. After moving or replacing the binary, run `sawt desktop install` again; `sawt desktop status` lists anything missing or outdated. `sawt desktop remove` deletes the entry, its desktop copy (if any) and the five icons, and refreshes the menu cache; it does not touch unrelated files. Old two-entry installs (`sawt-plus-start.desktop` / `sawt-plus-ui.desktop`) are migrated only when their content is recognized as Sawt+ entries.
 
-Without `--desktop` only the application menu is updated. The icon is installed
-as 48/64/128/256/512 px PNGs under `~/.local/share/icons/hicolor`, so launchers
-that ignore SVG still show it. GNOME needs its "Desktop Icons" extension for
-icons on the desktop; on tiling window managers without an application menu,
-run `gtk-launch sawt-plus-ui` (or bind it to a key).
+The icon is installed as 48/64/128/256/512 px PNGs under `$XDG_DATA_HOME/icons/hicolor` (default `~/.local/share/icons/hicolor`). GNOME needs its "Desktop Icons" extension for icons on the desktop; on tiling window managers without an application menu, run `gtk-launch sawt-plus` (or bind it to a key). Closing the browser page does not stop the audio capture; use the Stop button in the UI or `sawt shutdown`.
 
 ## Start with the computer
 
-`sawt autostart on` writes one XDG autostart entry,
-`~/.config/autostart/sawt-plus.desktop`, that runs `<sawt> web --no-open` when
-your desktop session starts. It is **off by default**; `sawt autostart off`
-removes it, and `sawt autostart status` reports whether it is enabled and
-whether it still points at the current binary. The same switch is in the web
-panel under **Settings → Computer → Start with the computer**.
+`sawt autostart on` enables **one** startup layer, chosen from your
+environment, and is **off by default**:
+
+- **systemd user** (most distributions, any desktop or compositor): writes
+  `~/.config/systemd/user/sawt-plus.service` and enables it.
+- **OpenRC user services** (Alpine, Gentoo, Artix with OpenRC): writes
+  `~/.config/rc/init.d/sawt-plus` and adds it to the user `default`
+  runlevel. This needs `pam_openrc` in the PAM stack; without it the
+  command falls back to the next option.
+- **dinit user instance** (Chimera, Artix with dinit): writes
+  `~/.config/dinit.d/sawt-plus` and enables it.
+- **XDG autostart** for desktop sessions that read it: writes
+  `~/.config/autostart/sawt-plus.desktop`.
+
+On a bare compositor with no user service manager (Hyprland or Sway
+without a systemd session, for example), nothing is written and the command
+prints the line to add to your startup config instead.
+
+`sawt autostart off` removes every layer this command can create, and
+`sawt autostart status` reports what was detected, what is enabled, whether
+the entry still points at the current binary, and whether a duplicate is
+left over from an earlier desktop or init switch. The same switch is in the
+web panel under **Settings → Computer → Start with the computer**.
 
 The entry stores the absolute path of the binary, so run `sawt autostart on`
-again after moving or replacing it. Only that one file is written or removed.
+again after moving or replacing it. Switching desktop environment or init
+system does not move the entry: run `sawt autostart on` again so the single
+layer matches the new environment.
 
 ## Verifying file integrity
 
-Download all release assets into the same directory, then run:
+The Linux tarball includes a `SHA256SUMS` file covering its contents. After
+extracting it, verify the files from inside the extracted directory:
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
-
-If you cloned the full repository, the same command works from the repo root.
 
 ## CLI reference
 
@@ -203,7 +213,7 @@ Most commands start `sawt daemon` in the background (detached, log at
 
 Discovery tries three layers and merges the results:
 
-1. Go mDNS (`_sawtplus._tcp`).
+1. mDNS (`_sawtplus._tcp`).
 2. `avahi-browse` on systems where it is installed.
 3. An active scan of the local `/24` on TCP port 8765 that confirms a
    WebSocket server before reporting a device.
@@ -212,7 +222,7 @@ Devices connected over USB/ADB are merged into the same list and labeled
 `USB/ADB`; Wi-Fi devices are labeled `Wi-Fi`.
 
 If `discover` finds nothing while `avahi-browse -rt _sawtplus._tcp` sees the
-phone, the desktop firewall is probably dropping mDNS for the Go process.
+phone, the desktop firewall is probably dropping mDNS for the `sawt` process.
 Allow UDP 5353, for example:
 
 ```console
@@ -237,14 +247,24 @@ named "مستوى الصوت" / "Input level" in the UI to avoid the technical t
 
 ## Wired mode: USB/ADB
 
-Wi-Fi and USB/ADB are two equal transports; neither is a fallback for the
-other. Pick whichever suits the moment:
+Sawt+ applies one automatic transport policy; there is no user-selectable
+connection or preference mode:
 
-- **Wireless (Wi-Fi)**: no cable, and any device on the same local network can
-  reach the computer.
-- **Wired (USB/ADB)**: no shared network is needed — the cable alone carries
-  the audio, latency is steadier, and plugging the cable back in reconnects
-  automatically once USB debugging is authorized.
+- **USB/ADB first:** when an authorized USB/ADB cable/phone is present, the
+  daemon uses it with priority. No shared network is needed, latency is
+  steadier, and the existing ADB authorization/UID trust rules apply.
+- **Automatic saved Wi-Fi fallback:** when the cable is unplugged, the daemon
+  switches to a saved paired Wi-Fi device using its saved credentials only —
+  no discovery or new pairing happens during fallback.
+- **Smooth return:** when the cable is plugged back in, the daemon switches
+  back to USB/ADB after a short debounce, without flapping. An explicit user
+  disconnect stays disconnected until a fresh cable event or connect request.
+- **Calm reconnect:** if Wi-Fi is unavailable or disabled in the phone app,
+  the daemon stays in a calm `reconnecting` state (not a red error) and picks
+  the phone up automatically when it becomes available again.
+
+Wireless (Wi-Fi) still needs no cable and works from any device on the same
+local network; USB/ADB carries the audio over the cable alone.
 
 1. Enable USB debugging on the phone, connect the cable, and accept the
    computer's debugging prompt. No prior Wi-Fi pairing is needed: the phone
@@ -254,10 +274,8 @@ other. Pick whichever suits the moment:
 3. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with
    `sawt adb run`, or pick the device labeled `USB/ADB` in the browser device
    list.
-4. Auto-connect preference: `sawt autotransport usb` makes the daemon try the
-   cable first when it starts (falling back to Wi-Fi when no cable is
-   attached). The web panel has the same choice under **Preferred
-   connection**.
+4. No preference needs to be set: auto-connect, hotplug, and the web UI all
+   use the same automatic USB-first-with-saved-Wi-Fi-fallback behavior.
 
 The daemon can launch the app automatically when it is not running. Turn that
 off in **Settings → Auto-connection → Launch the phone app** (USB only) or with
@@ -302,13 +320,14 @@ with the original `audiosource` app.
 
 ## Project layout
 
-- `apk/`: ready-to-install Android APK.
-- `bin/`: prebuilt Linux daemon binary.
-- `cmd/sawt`: CLI entry point.
-- `internal/`: config, protocol, discovery, audio/PipeWire, ADB, daemon, HTTP
-  API, embedded web UI, client.
+- `daemon/`: Rust daemon and CLI source, tests, and build notes.
+- `web/`: dependency-free browser UI (`index.html`, `favicon.svg`), embedded
+  into the daemon.
+- `assets/icons/`: desktop icon PNGs (48/64/128/256/512 px).
 - `app/`: Android app source (Java, Material 3).
-- `internal/web/dist/index.html`: the dependency-free browser UI.
+- `packaging/`: Linux desktop entry and user-level installer files.
+- `scripts/`: static build, packaging, UI checks, Android setup, and
+  performance tools.
 
 ## Protocol
 
