@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 143642);
+    assert_eq!(INDEX_HTML.len(), 157049);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "bf765f57f14a1a5d1cafc7bf525a2e169b7be111fd845439a1d7fdcaaf320aca"
+        "39ca83dad0e3a47d4aef801be2b146b52d5bda26d762b97ae9b3d8bda7f11a1e"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -305,6 +305,17 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
     assert!(html.contains(
         "Closing the page does not stop the service; to stop it, press the Stop button."
     ));
+    // Calm disconnect/reconnecting status and how-to-use help section.
+    assert!(html.contains("state_reconnecting"));
+    assert!(html.contains("connectionLost"));
+    assert!(html.contains("تم فصل الاتصال"));
+    assert!(html.contains("جارٍ إعادة الاتصال"));
+    assert!(html.contains("helpTitle") && html.contains("كيف الاستخدام؟"));
+    assert!(html.contains("How to use?"));
+    assert!(html.contains("sawt.exe audio device"));
+    assert!(html.contains("README.en.md"));
+    assert!(html.contains("help-copy"));
+    assert!(!html.contains("ميكروفون"));
     // Regression: state "ok" must never trigger the ADB alert via usb_interface.
     assert!(!html.contains("hadb.usb_interface"));
     assert!(html.contains("if (hstate === \"ok\") return null;"));
@@ -403,7 +414,7 @@ fn material3_web_contract_is_strict_and_complete() {
     assert!(html
         .contains(".state-chip[data-state=\"streaming\"] { background: var(--primary-container);"));
     assert!(html.contains(
-        ".state-chip[data-state=\"connecting\"],\n    .state-chip[data-state=\"discovering\"] { background: var(--secondary-container);"
+        ".state-chip[data-state=\"connecting\"],\n    .state-chip[data-state=\"discovering\"],\n    .state-chip[data-state=\"reconnecting\"] { background: var(--secondary-container);"
     ));
     assert!(html
         .contains(".state-chip[data-state=\"pairing\"] { background: var(--tertiary-container);"));
@@ -672,7 +683,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("143642"));
+        assert_eq!(r.header("content-length"), Some("157049"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -691,7 +702,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("143642"));
+    assert_eq!(r.header("content-length"), Some("157049"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 

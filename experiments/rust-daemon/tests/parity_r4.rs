@@ -1434,10 +1434,10 @@ fn api_golden_token_cookie_origin_content_type_cap_static_and_no_token_logs() {
     assert_eq!(d.status().gain, 8.0);
 
     // Embedded UI bytes are exact Go assets, hashes and headers match.
-    assert_eq!(INDEX_HTML.len(), 143_642);
+    assert_eq!(INDEX_HTML.len(), 157049);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "bf765f57f14a1a5d1cafc7bf525a2e169b7be111fd845439a1d7fdcaaf320aca"
+        "39ca83dad0e3a47d4aef801be2b146b52d5bda26d762b97ae9b3d8bda7f11a1e"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(

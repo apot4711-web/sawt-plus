@@ -42,13 +42,17 @@ const PAIR_LOCKOUT: Duration = Duration::from_secs(5 * 60);
 const ADB_HOTPLUG_INTERVAL: Duration = Duration::from_secs(3);
 const ADB_HOTPLUG_INITIAL_DELAY: Duration = Duration::from_millis(150);
 const ADB_HOTPLUG_POLL_SLICE: Duration = Duration::from_millis(100);
-const ADB_HOTPLUG_TAKEOVER_INTERVAL: Duration = Duration::from_secs(1);
 const ADB_RECONNECT_BASE_BACKOFF: Duration = Duration::from_secs(1);
 const ADB_RECONNECT_MAX_BACKOFF: Duration = Duration::from_secs(2);
 const ADB_RECONNECT_RESET_AFTER: Duration = Duration::from_secs(5);
 const ADB_SERVICE_RETRY_BASE: Duration = Duration::from_millis(250);
 const ADB_SERVICE_RETRY_MAX: Duration = Duration::from_secs(1);
 const ADB_PRESENCE_CHECK_INTERVAL: Duration = Duration::from_secs(5);
+const WIFI_RECONNECT_BASE_BACKOFF: Duration = Duration::from_millis(500);
+const WIFI_RECONNECT_MAX_BACKOFF: Duration = Duration::from_secs(2);
+const TRANSPORT_FALLBACK_DEBOUNCE: Duration = Duration::from_millis(150);
+const TRANSPORT_TAKEOVER_DEBOUNCE: Duration = Duration::from_millis(250);
+const TRANSPORT_SWITCH_MIN_DWELL: Duration = Duration::from_millis(800);
 const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
 
 fn clamp_retry_after(d: Duration) -> Duration {
@@ -70,6 +74,7 @@ pub enum State {
     Pairing,
     Connecting,
     Streaming,
+    Reconnecting,
     Error,
 }
 
@@ -102,6 +107,33 @@ fn is_adb_conn_reset(err: &std::io::Error) -> bool {
     )
 }
 
+/// True for faults that need user action (missing adb, permission/auth/TLS
+/// errors, protocol/security failures) and must stay a red Error state. Transient
+/// stream ends and unreachable saved phones use the calm Reconnecting state.
+fn error_needs_action(err: &str) -> bool {
+    let l = err.to_ascii_lowercase();
+    const REAL: &[&str] = &[
+        "tls:",
+        "tls handshake",
+        "certificate",
+        "fingerprint",
+        "read limit",
+        "unexpected handshake",
+        "device error:",
+        "adb: adb not found",
+        "adb not found",
+        "unauthorized",
+        "no permissions",
+        "permission denied",
+        "udev",
+        "device offline",
+        "adb auth:",
+        "protocol error",
+        "invalid api token",
+    ];
+    REAL.iter().any(|p| l.contains(p))
+}
+
 impl State {
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -110,6 +142,7 @@ impl State {
             State::Pairing => "pairing",
             State::Connecting => "connecting",
             State::Streaming => "streaming",
+            State::Reconnecting => "reconnecting",
             State::Error => "error",
         }
     }
@@ -260,6 +293,7 @@ impl Status {
             "pairing" => State::Pairing,
             "connecting" => State::Connecting,
             "streaming" => State::Streaming,
+            "reconnecting" => State::Reconnecting,
             "error" => State::Error,
             _ => State::Idle,
         };
@@ -437,6 +471,19 @@ struct Lifecycle {
     threads: Vec<JoinHandle<()>>,
 }
 
+#[derive(Default)]
+struct TransportMonitor {
+    absent_adb_since: Option<Instant>,
+    present_usb: Option<(String, Instant)>,
+}
+
+impl TransportMonitor {
+    fn reset(&mut self) {
+        self.absent_adb_since = None;
+        self.present_usb = None;
+    }
+}
+
 struct Inner {
     cfg: RwLock<Config>,
     status: Mutex<StatusState>,
@@ -455,6 +502,9 @@ struct Inner {
     dropped: AtomicU64,
     rtt: AtomicI64,
     last_target: Mutex<String>,
+    last_wifi_target: Mutex<String>,
+    last_transport_switch: Mutex<Option<Instant>>,
+    failed_adb_serial: Mutex<Option<String>>,
     user_disconnected: AtomicBool,
     log_out: Mutex<Option<Box<dyn Write + Send>>>,
     adb_running_hint: AtomicBool,
@@ -608,6 +658,9 @@ impl Daemon {
             dropped: AtomicU64::new(0),
             rtt: AtomicI64::new(0),
             last_target: Mutex::new(String::new()),
+            last_wifi_target: Mutex::new(String::new()),
+            last_transport_switch: Mutex::new(None),
+            failed_adb_serial: Mutex::new(None),
             user_disconnected: AtomicBool::new(false),
             log_out: Mutex::new(None),
             adb_running_hint: AtomicBool::new(false),
@@ -994,6 +1047,10 @@ impl Daemon {
     }
 
     pub fn start_stream(&self, target: &str) -> Result<(), String> {
+        self.start_stream_inner(target, true)
+    }
+
+    fn start_stream_inner(&self, target: &str, allow_rediscover: bool) -> Result<(), String> {
         let (entry, transport) = self.resolve_device(target)?;
         let _stream_guard = self
             .inner
@@ -1018,6 +1075,13 @@ impl Daemon {
                 .last_target
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()) = entry.address.clone();
+            if transport != "adb" {
+                *self
+                    .inner
+                    .last_wifi_target
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = entry.address.clone();
+            }
             self.inner.user_disconnected.store(false, Ordering::SeqCst);
             if transport != "adb" {
                 let mut st = self.inner.status.lock().unwrap_or_else(|e| e.into_inner());
@@ -1039,7 +1103,7 @@ impl Daemon {
         } else {
             let c = cancel.clone();
             let e = entry.clone();
-            self.spawn_tracked(move |d| d.wifi_loop(c, e))
+            self.spawn_tracked(move |d| d.wifi_loop(c, e, allow_rediscover))
         };
         if !spawned {
             self.take_stream_cancel().cancel();
@@ -1260,8 +1324,30 @@ impl Daemon {
         src.writer_snapshot()
     }
 
-    fn wifi_loop(&self, cancel: Cancel, mut entry: DeviceEntry) {
-        let mut backoff = Duration::from_secs(1);
+    fn set_connecting_if_needed(&self) {
+        let state = self
+            .inner
+            .status
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .state;
+        if state != State::Reconnecting {
+            self.set_state(State::Connecting, None);
+        }
+    }
+
+    fn set_reconnecting(&self) {
+        let (state, has_error) = {
+            let st = self.inner.status.lock().unwrap_or_else(|e| e.into_inner());
+            (st.state, !st.error.is_empty())
+        };
+        if state != State::Reconnecting || has_error {
+            self.set_state(State::Reconnecting, None);
+        }
+    }
+
+    fn wifi_loop(&self, cancel: Cancel, mut entry: DeviceEntry, allow_rediscover: bool) {
+        let mut backoff = WIFI_RECONNECT_BASE_BACKOFF;
         let mut failures: usize = 0;
         loop {
             if cancel.is_cancelled() {
@@ -1271,6 +1357,13 @@ impl Daemon {
             if cancel.is_cancelled() {
                 return;
             }
+            let reconnect = self
+                .inner
+                .cfg
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .daemon
+                .reconnect;
             match res {
                 Err(ref err) if err == ERR_PAIR_REQUIRED => {
                     self.log(
@@ -1285,29 +1378,27 @@ impl Daemon {
                 }
                 Err(err) => {
                     failures += 1;
-                    self.log("error", err.clone());
-                    self.set_state(State::Error, Some(err));
+                    if reconnect && !error_needs_action(&err) {
+                        self.log("info", err.clone());
+                        self.set_reconnecting();
+                    } else {
+                        self.log("error", err.clone());
+                        self.set_state(State::Error, Some(err));
+                    }
                 }
                 Ok(()) => failures = 0,
             }
-            if !self
-                .inner
-                .cfg
-                .read()
-                .unwrap_or_else(|e| e.into_inner())
-                .daemon
-                .reconnect
-            {
+            if !reconnect {
                 return;
             }
-            if failures >= 3 {
-                let should_log = failures == 3 || failures.is_multiple_of(10);
+            if allow_rediscover && failures >= 10 {
+                let should_log = failures.is_multiple_of(10);
                 if self.rediscover(&cancel, &mut entry, should_log) {
                     failures = 0;
-                    backoff = Duration::from_secs(1);
+                    backoff = WIFI_RECONNECT_BASE_BACKOFF;
                     continue;
                 }
-                if failures == 3 {
+                if failures == 10 {
                     let who =
                         first_non_empty(&[entry.name.as_str(), entry.id.as_str(), "the phone"]);
                     self.log(
@@ -1326,14 +1417,12 @@ impl Daemon {
             if cancel.sleep(backoff) {
                 return;
             }
-            if backoff < Duration::from_secs(10) {
-                backoff *= 2;
-            }
+            backoff = backoff.saturating_mul(2).min(WIFI_RECONNECT_MAX_BACKOFF);
         }
     }
 
     fn stream_wifi(&self, cancel: &Cancel, entry: &DeviceEntry) -> Result<(), String> {
-        self.set_state(State::Connecting, None);
+        self.set_connecting_if_needed();
         if !self.inner.power_save_warned.swap(true, Ordering::SeqCst) {
             let warning = powersave::wifi_power_save_warning();
             if !warning.is_empty() {
@@ -2006,7 +2095,131 @@ impl Daemon {
         if user_off || serial.is_empty() || last == format!("adb:{serial}") {
             return false;
         }
-        state == State::Idle || state == State::Error
+        !matches!(state, State::Pairing | State::Discovering)
+    }
+
+    fn saved_wifi_target(&self) -> Option<String> {
+        let last = self
+            .inner
+            .last_wifi_target
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let cfg = self.inner.cfg.read().unwrap_or_else(|e| e.into_inner());
+        let usable = |d: &&DeviceEntry| {
+            !d.token.is_empty() && !d.address.is_empty() && !d.address.starts_with("adb:")
+        };
+        if !last.is_empty() && cfg.devices.iter().any(|d| d.address == last && usable(&d)) {
+            return Some(last);
+        }
+        cfg.devices.iter().find(usable).map(|d| d.address.clone())
+    }
+
+    fn transport_switch_allowed(&self, now: Instant) -> bool {
+        let last = *self
+            .inner
+            .last_transport_switch
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        last.is_none_or(|t| now.duration_since(t) >= TRANSPORT_SWITCH_MIN_DWELL)
+    }
+
+    fn mark_transport_switch(&self, now: Instant) {
+        *self
+            .inner
+            .last_transport_switch
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(now);
+    }
+
+    fn reconcile_transport(
+        &self,
+        cfg: &Config,
+        present: &[String],
+        monitor: &mut TransportMonitor,
+        now: Instant,
+    ) {
+        if !cfg.daemon.auto_connect || cfg.daemon.auto_transport == config::AUTO_TRANSPORT_WIFI {
+            monitor.reset();
+            return;
+        }
+        if self.inner.user_disconnected.load(Ordering::SeqCst) {
+            monitor.reset();
+            return;
+        }
+        let active_target = self
+            .inner
+            .last_target
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let active_is_adb = active_target.starts_with("adb:");
+        if active_is_adb {
+            let serial = active_target.strip_prefix("adb:").unwrap_or("").to_string();
+            let connected = if serial.is_empty() {
+                !present.is_empty()
+            } else {
+                present.iter().any(|s| s == &serial)
+            };
+            if connected {
+                monitor.absent_adb_since = None;
+            } else {
+                let since = *monitor.absent_adb_since.get_or_insert(now);
+                if now.duration_since(since) >= TRANSPORT_FALLBACK_DEBOUNCE
+                    && self.transport_switch_allowed(now)
+                {
+                    if let Some(wifi) = self.saved_wifi_target() {
+                        self.mark_transport_switch(now);
+                        self.log(
+                            "info",
+                            format!("USB disconnected; switching to saved Wi-Fi {wifi}"),
+                        );
+                        if let Err(e) = self.start_stream_inner(&wifi, false) {
+                            self.log("warn", format!("Wi-Fi fallback: {e}"));
+                        }
+                        monitor.reset();
+                        return;
+                    }
+                }
+            }
+        }
+        if present.is_empty() {
+            monitor.present_usb = None;
+            return;
+        }
+        let serial = present[0].clone();
+        let active_adb_connected = active_target
+            .strip_prefix("adb:")
+            .is_some_and(|s| present.iter().any(|p| p == s));
+        let failed = self
+            .inner
+            .failed_adb_serial
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let eligible = active_target != format!("adb:{serial}")
+            && !active_adb_connected
+            && failed.as_deref() != Some(serial.as_str())
+            && self.hotplug_target(&serial).is_some();
+        if !eligible {
+            monitor.present_usb = None;
+            return;
+        }
+        let since = match monitor.present_usb.as_ref() {
+            Some((s, t)) if s == &serial => *t,
+            _ => {
+                monitor.present_usb = Some((serial.clone(), now));
+                now
+            }
+        };
+        if now.duration_since(since) >= TRANSPORT_TAKEOVER_DEBOUNCE
+            && self.transport_switch_allowed(now)
+        {
+            self.mark_transport_switch(now);
+            self.take_over_usb(&serial);
+            monitor.present_usb = None;
+            monitor.absent_adb_since = None;
+        }
     }
 
     fn take_over_usb(&self, serial: &str) {
@@ -2059,23 +2272,42 @@ impl Daemon {
         }
         if !fresh.is_empty() {
             self.inner.user_disconnected.store(false, Ordering::SeqCst);
+            *self
+                .inner
+                .failed_adb_serial
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()) = None;
         }
-        if self.status().state == State::Idle {
-            for serial in &fresh {
-                if let Some(target) = self.hotplug_target(serial) {
-                    self.log(
-                        "info",
-                        format!("USB device {serial} attached; auto-connecting"),
-                    );
-                    if let Err(e) = self.start_stream(&target) {
-                        self.log("warn", format!("adb hotplug auto-connect: {e}"));
-                    }
-                    break;
-                }
+        {
+            let mut failed = self
+                .inner
+                .failed_adb_serial
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if failed
+                .as_ref()
+                .is_some_and(|serial| !present.iter().any(|p| p == serial))
+            {
+                *failed = None;
             }
         }
-        if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB && !present.is_empty() {
-            self.take_over_usb(&present[0]);
+        if self.status().state == State::Idle {
+            let user_off = self.inner.user_disconnected.load(Ordering::SeqCst);
+            if !user_off {
+                for serial in &fresh {
+                    if let Some(target) = self.hotplug_target(serial) {
+                        self.log(
+                            "info",
+                            format!("USB device {serial} attached; auto-connecting"),
+                        );
+                        self.mark_transport_switch(Instant::now());
+                        if let Err(e) = self.start_stream(&target) {
+                            self.log("warn", format!("adb hotplug auto-connect: {e}"));
+                        }
+                        break;
+                    }
+                }
+            }
         }
         present
     }
@@ -2096,7 +2328,7 @@ impl Daemon {
         }
         let mut tracker = adb::TrackDevices::spawn().ok();
         let mut next_fallback = Instant::now() + ADB_HOTPLUG_INTERVAL;
-        let mut next_takeover = Instant::now() + ADB_HOTPLUG_TAKEOVER_INTERVAL;
+        let mut monitor = TransportMonitor::default();
         loop {
             if cancel.is_cancelled() {
                 return;
@@ -2110,10 +2342,7 @@ impl Daemon {
                     Err(TryRecvError::Empty) => {}
                 }
                 if !tracker_dead && !trigger_scan {
-                    let wait = next_takeover
-                        .saturating_duration_since(Instant::now())
-                        .min(ADB_HOTPLUG_POLL_SLICE);
-                    match t.recv_timeout(wait) {
+                    match t.recv_timeout(ADB_HOTPLUG_POLL_SLICE) {
                         Ok(_) => trigger_scan = true,
                         Err(RecvTimeoutError::Timeout) => {}
                         Err(RecvTimeoutError::Disconnected) => tracker_dead = true,
@@ -2147,19 +2376,13 @@ impl Daemon {
             if trigger_scan {
                 present = self.adb_hotplug_scan(&cancel, &mut seen);
             }
-            // While the event-driven tracker is alive we do not spawn periodic
-            // `adb devices` polls, but USB takeover still needs to react when
-            // an already-plugged cable should replace a failed Wi-Fi stream.
-            if Instant::now() >= next_takeover {
-                next_takeover = Instant::now() + ADB_HOTPLUG_TAKEOVER_INTERVAL;
-                let cfg = self.config();
-                if cfg.daemon.auto_connect
-                    && cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB
-                    && !present.is_empty()
-                {
-                    self.take_over_usb(&present[0]);
-                }
+            if cancel.is_cancelled() {
+                return;
             }
+            // Reconcile both transports from the cached device list. Timers
+            // debounce fallback/takeover and avoid flapping between transports.
+            let cfg = self.config();
+            self.reconcile_transport(&cfg, &present, &mut monitor, Instant::now());
         }
     }
 
@@ -2189,18 +2412,31 @@ impl Daemon {
             if cancel.is_cancelled() {
                 return;
             }
-            if let Err(err) = res {
-                self.log("error", format!("adb: {err}"));
-                self.set_state(State::Error, Some(err));
-            }
-            if !self
+            let reconnect = self
                 .inner
                 .cfg
                 .read()
                 .unwrap_or_else(|e| e.into_inner())
                 .daemon
-                .reconnect
-            {
+                .reconnect;
+            if let Err(err) = res {
+                if reconnect && !error_needs_action(&err) {
+                    self.log("info", format!("adb: {err}"));
+                    self.set_reconnecting();
+                } else {
+                    if error_needs_action(&err) {
+                        let mut failed = self
+                            .inner
+                            .failed_adb_serial
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
+                        *failed = Some(serial.clone());
+                    }
+                    self.log("error", format!("adb: {err}"));
+                    self.set_state(State::Error, Some(err));
+                }
+            }
+            if !reconnect {
                 return;
             }
             let elapsed = started.elapsed();
@@ -2222,6 +2458,11 @@ impl Daemon {
 
     fn announce_adb_stream(&self, serial: &str, device_name: &str) {
         self.set_state(State::Streaming, None);
+        *self
+            .inner
+            .failed_adb_serial
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = None;
         {
             let mut st = self.inner.status.lock().unwrap_or_else(|e| e.into_inner());
             st.transport = "adb".to_string();
@@ -2245,7 +2486,7 @@ impl Daemon {
         let token = self.adb_token();
         let mut serial = serial_arg.to_string();
         let m = adb::Manager::new(&serial);
-        self.set_state(State::Connecting, None);
+        self.set_connecting_if_needed();
         self.log(
             "info",
             format!(
@@ -2318,8 +2559,20 @@ impl Daemon {
                         return Err("context canceled".to_string());
                     }
                     if !not_ready_logged {
-                        self.log("error", format!("adb: {err}"));
-                        self.set_state(State::Error, Some(err));
+                        let reconnect = self
+                            .inner
+                            .cfg
+                            .read()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .daemon
+                            .reconnect;
+                        if reconnect && !error_needs_action(&err) {
+                            self.log("info", format!("adb: {err}"));
+                            self.set_reconnecting();
+                        } else {
+                            self.log("error", format!("adb: {err}"));
+                            self.set_state(State::Error, Some(err));
+                        }
                         not_ready_logged = true;
                     }
                     if Instant::now() >= next_presence {
@@ -2358,7 +2611,7 @@ impl Daemon {
             Ok(addr) => addr,
             Err(e) => return AdbStreamOutcome::Ended(Err(format!("resolve {addr}: {e}"))),
         };
-        let mut conn = match TcpStream::connect_timeout(&sock_addr, Duration::from_secs(10)) {
+        let mut conn = match TcpStream::connect_timeout(&sock_addr, Duration::from_secs(2)) {
             Ok(conn) => conn,
             Err(e) => return AdbStreamOutcome::Ended(Err(e.to_string())),
         };
@@ -2467,8 +2720,13 @@ impl Daemon {
         timeout: Duration,
         cancel: &Cancel,
     ) -> Result<Vec<DiscoveryDevice>, String> {
-        let streaming = self.status().state == State::Streaming;
-        if !streaming {
+        let before = self.status();
+        let streaming = before.state == State::Streaming;
+        let preserve = matches!(
+            before.state,
+            State::Error | State::Pairing | State::Connecting | State::Reconnecting
+        );
+        if !streaming && !preserve {
             self.set_state(State::Discovering, None);
         }
         let adb_cancel = cancel.clone();
@@ -2482,7 +2740,7 @@ impl Daemon {
         devices.extend(adb_devices);
         if let Some(err) = net_err {
             if devices.is_empty() {
-                if !streaming {
+                if !streaming && !preserve {
                     self.set_state(State::Error, Some(err.clone()));
                 }
                 return Err(err);
@@ -2496,7 +2754,7 @@ impl Daemon {
             log: None,
             devices: Some(devices.clone()),
         });
-        if !streaming {
+        if !streaming && !preserve {
             self.set_state(State::Idle, None);
         }
         Ok(devices)
@@ -2507,12 +2765,15 @@ impl Daemon {
         if !cfg.daemon.auto_connect {
             return;
         }
-        if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB {
+        if cfg.daemon.auto_transport != config::AUTO_TRANSPORT_WIFI {
             if let Some(serial) = self.first_adb_serial() {
-                self.log("info", format!("auto-connecting to USB device {serial}"));
-                match self.start_stream(&format!("adb:{serial}")) {
-                    Ok(()) => return,
-                    Err(e) => self.log("warn", format!("auto-connect USB: {e}")),
+                if let Some(target) = self.hotplug_target(&serial) {
+                    self.log("info", format!("auto-connecting to USB device {serial}"));
+                    self.mark_transport_switch(Instant::now());
+                    match self.start_stream(&target) {
+                        Ok(()) => return,
+                        Err(e) => self.log("warn", format!("auto-connect USB: {e}")),
+                    }
                 }
             }
         }
@@ -3272,10 +3533,16 @@ mod tests {
             State::Idle,
             "SER"
         ));
-        assert!(!Daemon::should_take_over_usb(
+        assert!(Daemon::should_take_over_usb(
             false,
             "192.168.1.5:8765",
             State::Streaming,
+            "SER"
+        ));
+        assert!(!Daemon::should_take_over_usb(
+            false,
+            "192.168.1.5:8765",
+            State::Pairing,
             "SER"
         ));
         assert!(!Daemon::should_take_over_usb(
@@ -3367,6 +3634,90 @@ mod tests {
         // A session that actually streamed resets the delay to 1 s.
         let (d4, n4) = Daemon::adb_retry_delays(max, ADB_RECONNECT_RESET_AFTER);
         assert_eq!((d4, n4), (base, max));
+    }
+
+    #[test]
+    fn error_classification_and_reconnecting_state_json() {
+        for transient in [
+            "adb: adb stream: EOF",
+            "adb stream: i/o timeout",
+            "adb: adb device SER disappeared",
+            "connect to 127.0.0.1:8765: Connection refused (os error 111)",
+            "stream closed: i/o timeout",
+        ] {
+            assert!(
+                !error_needs_action(transient),
+                "should be transient: {transient}"
+            );
+        }
+        for real in [
+            "adb not found",
+            "adb: adb not found",
+            "adb auth: permission denied",
+            "adb forward tcp:0 localabstract:sawt-plus: error: device unauthorized",
+            "adb: no permissions (udev missing)",
+            "connect to 127.0.0.1:8765: tls: certificate fingerprint mismatch",
+            "websocket: read limit exceeded",
+            "connect to 127.0.0.1:18988: tls handshake: i/o timeout",
+            "device error: invalid token",
+        ] {
+            assert!(error_needs_action(real), "should need action: {real}");
+        }
+        let mut st = Status {
+            state: State::Reconnecting,
+            device: String::new(),
+            device_id: String::new(),
+            address: String::new(),
+            transport: String::new(),
+            source: "sawt-plus".into(),
+            rate: 48_000,
+            channels: 1,
+            frame_ms: 20,
+            clients: 0,
+            rtt_ms: 0,
+            frames: 0,
+            bytes: 0,
+            dropped: 0,
+            gain: 1.0,
+            mute: false,
+            since: UNIX_EPOCH_FOR_TEST,
+            last_frame_at: None,
+            active: false,
+            error: String::new(),
+            queue_depth: 0,
+            queue_max_depth: 0,
+            queue_capacity: 8,
+            queue_dropped: 0,
+            queue_oldest_at: None,
+            queue_newest_at: None,
+            queue_oldest_age_ms: None,
+            queue_newest_age_ms: None,
+        };
+        assert!(st.to_json().starts_with("{\"state\":\"reconnecting\""));
+        assert!(!st.to_json().contains("\"error\""));
+        let parsed = Status::from_json_str(&st.to_json()).unwrap();
+        assert_eq!(parsed.state, State::Reconnecting);
+        assert!(parsed.error.is_empty());
+        st.state = State::Idle;
+    }
+
+    #[test]
+    fn discover_preserves_error_and_reconnecting_states() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = temp_config_dir("discover-preserve");
+        let mut cfg = Config::new_default();
+        cfg.daemon.reconnect = false;
+        let d = test_daemon(cfg);
+        d.set_state(State::Error, Some("certificate fault".to_string()));
+        let cancel = Cancel::new();
+        let _ = d.discover_with_cancel(Duration::from_millis(10), &cancel);
+        assert_eq!(d.status().state, State::Error);
+        assert_eq!(d.status().error, "certificate fault");
+        d.set_state(State::Reconnecting, None);
+        let _ = d.discover_with_cancel(Duration::from_millis(10), &cancel);
+        assert_eq!(d.status().state, State::Reconnecting);
+        d.shutdown();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

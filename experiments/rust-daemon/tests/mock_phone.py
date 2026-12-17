@@ -28,6 +28,7 @@ def parse_args():
     p.add_argument("--cert", required=True)
     p.add_argument("--key", required=True)
     p.add_argument("--port-file", required=True)
+    p.add_argument("--port", type=int, default=0)
     p.add_argument("--events", required=True)
     p.add_argument("--mode", default="ready")
     p.add_argument("--frames", type=int, default=12)
@@ -616,7 +617,7 @@ def handle_ws_oversize(raw):
 def main():
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(("127.0.0.1", 0))
+    srv.bind(("127.0.0.1", ARGS.port))
     srv.listen(16)
     port = srv.getsockname()[1]
     tmp = ARGS.port_file + ".tmp"

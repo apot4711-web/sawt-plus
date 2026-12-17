@@ -23,12 +23,18 @@ Windows sources and the real user daemon/source/phone were not touched.
   - **Wi-Fi WSS**: TLS 1.2 minimum + TLS 1.3, leaf DER SHA-256 pinning/TOFU
     and advertised-fingerprint checks, RFC 6455 client with single deadlines,
     upgrade validation, fragmentation/control frames, read limits; pairing,
-    reconnect backoff (1/2/4/8/16 s), rediscovery, 2 s ping / 30 s read
-    deadline.
+    reconnect backoff (500 ms doubling, capped at 2 s), rediscovery (saved
+    auto-fallback connects directly without discovery/pairing), 2 s ping / 30 s
+    read deadline.
   - **USB/ADB**: exact `adb` argv/timeouts, token-line handshake, frame
     streaming, stale-server recovery, forward cleanup, app launch rules,
-    hotplug polling and USB preference takeover. Both paths create the
-    isolated PipeWire source and clean up only their own FIFO/module.
+    hotplug polling. Both `auto` and `usb` prefer USB/ADB when present, fall
+    back to a saved paired Wi-Fi device when the cable is unplugged (saved
+    credentials only, no discovery/pairing), and take USB back on replug with
+    debounce/hysteresis and explicit-disconnect respect; `auto` only adopts a
+    known/paired phone, `usb` trusts any authorized cable, and `wifi` stays
+    Wi-Fi-only. Both paths create the isolated PipeWire source and clean up
+    only their own FIFO/module.
   - **Discovery** (`src/discovery.rs`): mDNS `_sawtplus._tcp.local.` query and
     DNS parser, `avahi-browse` fallback, active local `/24` probe, ADB merge.
 - **Audio** (`src/audio.rs`, `src/queue.rs`, `src/dsp.rs`): real
@@ -40,7 +46,7 @@ Windows sources and the real user daemon/source/phone were not touched.
   isolated `XDG_CONFIG_HOME/sawt-plus` (`config.toml`, 0600 `api.token`,
   `daemon.lock`, 0600 rotating `daemon.log` up to 4 MiB + `.1`), runtime dir,
   full TOML schema/normalisation, atomic saves, single-instance `flock`,
-  states `idle/discovering/pairing/connecting/streaming/error`, status JSON
+  states `idle/discovering/pairing/connecting/streaming/reconnecting/error`, status JSON
   (Go names/timestamps, 3 s active window, queue diagnostics), pairing
   throttle (2 s doubling to 60 s, 5 min lockout after 8 failures), 300-entry
   log ring, SIGINT/SIGTERM shutdown.
@@ -60,11 +66,14 @@ Windows sources and the real user daemon/source/phone were not touched.
   disconnect/pair/unpair/gain/mute/autostart/shutdown, token stripping and no
   token in logs/errors.
 - **Web UI** (`src/api.rs` embedding `internal/web/dist`): current strict
-  Material 3 `index.html` (143,642 B, sha256
-  `bf765f57f14a1a5d1cafc7bf525a2e169b7be111fd845439a1d7fdcaaf320aca`) and
+  Material 3 `index.html` (157,049 B, sha256
+  `39ca83dad0e3a47d4aef801be2b146b52d5bda26d762b97ae9b3d8bda7f11a1e`) and
   `favicon.svg` (947 B, sha256 `333bac…9340`), RTL Arabic branding, USB/ADB
-  alert with `/api/host` refresh, closing-page note, CSP/security headers, SPA
-  fallback, `HEAD` and static routing parity.
+  alert with `/api/host` refresh, calm disconnect/reconnecting status
+  (`reconnecting` state, no red error for normal cable loss), collapsible
+  «كيف الاستخدام؟» / "How to use?" help with copyable Linux/Windows commands
+  and README link, closing-page note, CSP/security headers, SPA fallback,
+  `HEAD` and static routing parity.
 - **Autostart** (`src/autostart.rs`): detects exactly one layer in order
   systemd user manager → OpenRC user services only with `pam_openrc` → dinit
   user instance → XDG autostart (unless Hyprland/sway/i3/river) → manual;
@@ -117,11 +126,16 @@ cargo build --release --offline
 ```
 
 Current verification: `cargo fmt --check`, clippy `-D warnings`, and release
-build are green; `cargo test --offline` reports **185 passed, 8 ignored**
-(125 lib unit tests including host checks, 3 binary unit tests, and
+build are green; `cargo test --offline` reports **199 passed, 8 ignored**
+(130 lib unit tests including host checks, 3 binary unit tests, and
 integration suites `adb_transport` 1, `api_r2` 10, `cli` 2, `cli_r2` 14,
-`host_r5` 2, `parity_r4` 9, `tls_ws` 11, `web_r3` 8; `manual_r1` 3 ignored +
-`manual_r4` 5 ignored).
+`host_r5` 2, `parity_r4` 9, `tls_ws` 11, `transport_preference` 2,
+`web_r3` 8; `manual_r1` 3 ignored + `manual_r4` 5 ignored).
+`transport_preference` is the deterministic fake-adb/TLS-mock-phone transition
+matrix for `auto`/`usb`/`wifi` (start with cable, unplug fallback, replug
+takeover, Wi-Fi unavailable then enabled, no-cable Wi-Fi, cable flicker and
+explicit user disconnect) plus saved-credentials-only and forward-cleanup
+checks.
 `tests/parity_r4.rs` adds explicit golden coverage for protocol JSON/framing,
 queue/DSP/status keys/3 s window, CLI help/version/usage/exit codes and full
 command/alias set, doctor schema/GOARCH, autostart renders/detection tiers/
