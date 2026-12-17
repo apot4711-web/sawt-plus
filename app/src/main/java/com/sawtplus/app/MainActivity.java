@@ -513,10 +513,10 @@ public class MainActivity extends AppCompatActivity {
             gainValueView.setText(text);
         }
         String description = getString(R.string.input_level) + " " + percentText;
-        if (!description.contentEquals(gainSlider.getContentDescription())) {
+        if (!TextUtils.equals(description, gainSlider.getContentDescription())) {
             gainSlider.setContentDescription(description);
         }
-        if (!percentText.contentEquals(ViewCompat.getStateDescription(gainSlider))) {
+        if (!TextUtils.equals(percentText, ViewCompat.getStateDescription(gainSlider))) {
             ViewCompat.setStateDescription(gainSlider, percentText);
         }
     }
