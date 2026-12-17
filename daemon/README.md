@@ -97,7 +97,7 @@ invocation audit/fix.
   list/device/test, doctor 9-check JSON/GOARCH mapping (config, audio, daemon,
   adb, session, browser, autostart, systemd, runtime) with distro/install
   hints, phone states and closing-page note.
-## TLS decision and license facts
+## TLS implementation and license facts
 
 - TLS is **mbedTLS 3.6.8** through `src/mbedtls_shim.c`; the shim owns
   mbedTLS structs/allocations behind opaque pointers, checks the runtime
@@ -160,7 +160,7 @@ cargo test --release --offline --test manual_r4 \
   -- --ignored --nocapture --test-threads=1
 ```
 
-## Static x86_64 musl build (pre-release, local tarball)
+## Static x86_64 musl build (3.0.0 release tarball)
 
 The self-contained Linux x86_64 build uses musl libc + static mbedTLS 3.6.8
 and links no dynamic interpreter or `NEEDED` libraries (ELF `static-pie`
@@ -211,13 +211,11 @@ the tarball. mbedTLS 3.6 is LTS until **2027-03**; upgrade path: verify and
 pin the next supported mbedTLS release SHA-256, rebuild further with the
 same script, and rerun TLS/ws/parity tests and measurements.
 
-Deferred explicitly by user decision (not claimed tested): ARM64/aarch64
-cross-build/qemu, distribution-container runtime tests (Alpine, Debian,
-Arch, openSUSE, etc.; the static binary was run on the current Fedora glibc
-host only), and actual OpenRC/dinit environment proofs. The tarball contains
-x86_64 only (no ARM64 placeholder) and is a local candidate tarball built
-from the Rust daemon; official release publishing and signing are pending a
-decision.
+Not included in the 3.0.0 release: ARM64/aarch64 cross-build/qemu,
+distribution-container runtime tests (Alpine, Debian, Arch, openSUSE, etc.;
+the static binary was run on the current Fedora glibc host only), and actual
+OpenRC/dinit environment proofs. The release tarball contains x86_64 only (no
+ARM64 placeholder).
 
 ### Static x86_64 measurements (isolated, same harness as R4)
 
@@ -242,7 +240,7 @@ ports, simulated WSS and fake ADB transports):
 Comparison (static musl vs Rust 7fb7b82 glibc R4 documented above vs Go
 documented baseline):
 
-| Metric | Rust 7fb7b82 (glibc, R4 docs) | Static x86_64 musl | Go baseline (2.3.2 docs) |
+| Metric | Rust 7fb7b82 (glibc, R4 docs) | Static x86_64 musl | Go baseline (historical Go docs) |
 | --- | --- | --- | --- |
 | Idle 30 s CPU / RSS | 0.00 % / 4.4 MB | **0.00 % / 1.5 MB (1512 kB)** | USB: 0.00 % / ~15.4 MB |
 | Streaming 60 s CPU / RSS (WSS sim) | 0.52 % / 4.9 MB | **0.72 % / 2.1 MB** | Wi-Fi: 1.30 % / ~18.6 MB |

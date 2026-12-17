@@ -15,8 +15,8 @@
 افتح الملف على الهاتف، واسمح للمتصفح أو مدير الملفات بتثبيت التطبيقات من هذا
 المصدر. إذا ظهر تحذير Play Protect اختر **تثبيت على أي حال**.
 
-> ملف APK موقّع بمفتاح التطوير (debug) وهو مناسب للتثبيت اليدوي والتجربة. لا
-> يحتاج التطبيق إلى حساب أو إنترنت، فقط إلى شبكة محلية مشتركة مع الحاسوب.
+> ملف APK موقّع بمفتاح التطوير (debug) ومخصّص للتثبيت اليدوي. لا يحتاج التطبيق
+> إلى حساب أو إنترنت، فقط إلى شبكة محلية مشتركة مع الحاسوب.
 
 إذا كان لديك ADB وملف APK محفوظ على الحاسوب:
 
@@ -46,19 +46,22 @@ sudo dnf install pulseaudio-utils avahi-tools
 sudo apt install pulseaudio-utils avahi-utils
 ```
 
-نزّل حزمة لينكس x86_64 ‏(`sawt-plus-linux-x86_64.tar.gz`) من صفحة الإصدارات عند
-توفّرها، ثم استخرجها وشغّل المثبّت لمستوى المستخدم:
+نزّل حزمة لينكس x86_64 للإصدار 3.0.0 ‏(`sawt-plus-linux-x86_64.tar.gz`) من
+[صفحة الإصدارات](https://github.com/apot4711-web/sawt-plus/releases/latest)، ثم
+استخرجها وشغّل المثبّت لمستوى المستخدم:
 
 ```bash
 tar xf sawt-plus-linux-x86_64.tar.gz
 cd sawt-plus-linux-x86_64
 ./install.sh
-sawt version
+~/.local/bin/sawt version
 ```
 
-تحتوي الحزمة على خادم Rust ثابت بالكامل مبني للينكس x86_64، ويثبّت داخل
-مجلد المستخدم فقط (بلا root أو Android SDK). نشر الإصدار الرسمي لـRust
-وتوقيعه معلّقان بقرار، لذا فالحزمة حاليًا مرشّح محلي وليست إصدارًا منشورًا.
+تحتوي الحزمة على خادم Rust ثابت بالكامل مبني للينكس x86_64، ويثبّت داخل مجلد
+المستخدم فقط (بلا root أو Android SDK). ويمكنك بدلًا من ذلك تنزيل الملف
+التنفيذي المفرد `sawt-linux-amd64` من صفحة الإصدارات، ووضعه في
+`~/.local/bin/sawt`، ثم تشغيل `~/.local/bin/sawt desktop install`؛ أوامر curl
+الكاملة موجودة في [الملف الرئيسي](../README.md).
 
 إذا ظهر `sawt: command not found` فأضف المجلد إلى `PATH`:
 
@@ -67,7 +70,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-بديل: ابنِ الحزمة المرشّحة من المصدر باتباع تعليمات [خادم Rust](../daemon/README.md)
+بديل: ابنِ الحزمة من المصدر باتباع تعليمات [خادم Rust](../daemon/README.md)
 (`scripts/build-linux-static.sh` و`scripts/package-linux.sh`)، ثم استخرجها وشغّل
 `./install.sh` كما أعلاه.
 
@@ -93,7 +96,7 @@ sawt web
 
 ```bash
 sawt discover
-sawt pair 192.168.1.42:8765 123456
+sawt pair PHONE_IP:8765 123456
 ```
 
 استبدل العنوان والرمز بما يظهر عندك.

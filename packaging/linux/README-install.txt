@@ -1,11 +1,9 @@
-Sawt+ — Linux x86_64 static pre-release tarball
-===============================================
+Sawt+ 3.0.0 — Linux x86_64 static tarball
+=========================================
 
 This tarball contains ONLY an x86_64 fully static binary (musl libc +
-static mbedTLS 3.6.8). ARM64/aarch64 is deferred and NOT included, and
-distribution-container runtime tests (Alpine, etc.) have not been run.
-This is a local candidate tarball built from the Rust daemon, not a published
-GitHub release. Official release publishing and signing are pending a decision.
+static mbedTLS 3.6.8) for Sawt+ 3.0.0. ARM64/aarch64 is not supported yet
+and is NOT included.
 
 Install (no root, user directory only):
   tar xf sawt-plus-linux-x86_64.tar.gz
@@ -29,7 +27,7 @@ Runtime requirements:
       Arch:    sudo pacman -S android-tools pipewire pipewire-pulse libpulse
       openSUSE: sudo zypper install android-tools pipewire pipewire-pulseaudio pulseaudio-utils
       Alpine:  sudo apk add android-tools-adb pipewire pipewire-pulse pulseaudio-utils
-  Check with: sawt doctor
+  Check with: ~/.local/bin/sawt doctor (or `sawt doctor` if ~/.local/bin is in PATH)
 
 Behavior:
   - One visible desktop entry "Sawt+ / صوت+" with right-click actions:

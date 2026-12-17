@@ -16,9 +16,8 @@ Download the ready APK from the Releases page:
 Open the file on the phone and allow the browser or file manager to install apps
 from this source. If Play Protect shows a warning, choose **Install anyway**.
 
-> The APK is debug-signed and intended for manual installation and testing. The
-> app needs no account or internet access, only a local network shared with the
-> computer.
+> The APK is debug-signed and intended for manual installation. The app needs
+> no account or internet access, only a local network shared with the computer.
 
 If you have ADB and the APK saved on the computer:
 
@@ -48,20 +47,24 @@ On Debian/Ubuntu:
 sudo apt install pulseaudio-utils avahi-utils
 ```
 
-Download the Linux x86_64 tarball (`sawt-plus-linux-x86_64.tar.gz`) from the
-Releases page when available, extract it, and run the user-level installer:
+Download the Linux x86_64 tarball for version 3.0.0
+(`sawt-plus-linux-x86_64.tar.gz`) from the
+[Releases page](https://github.com/apot4711-web/sawt-plus/releases/latest),
+extract it, and run the user-level installer:
 
 ```bash
 tar xf sawt-plus-linux-x86_64.tar.gz
 cd sawt-plus-linux-x86_64
 ./install.sh
-sawt version
+~/.local/bin/sawt version
 ```
 
 The tarball contains a fully static Rust daemon built for Linux x86_64 and
 installs under your home directory only (no root or Android SDK needed).
-Official Rust release publishing and signing are pending a decision, so this
-tarball is currently a local candidate rather than a published release.
+Alternatively, you can download the single-file `sawt-linux-amd64` asset from
+the Releases page, place it at `~/.local/bin/sawt`, and run
+`~/.local/bin/sawt desktop install`; the [main README](../README.en.md) has the
+full curl commands.
 
 If you get `sawt: command not found`, add the directory to `PATH`:
 
@@ -70,10 +73,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-Alternative: build the candidate tarball from source using the instructions
-in [daemon/README.md](../daemon/README.md) (`scripts/build-linux-static.sh`
-and `scripts/package-linux.sh`), then extract it and run `./install.sh` as
-above.
+Alternative: build the tarball from source using the instructions in
+[daemon/README.md](../daemon/README.md) (`scripts/build-linux-static.sh` and
+`scripts/package-linux.sh`), then extract it and run `./install.sh` as above.
 
 ## Running and pairing
 
@@ -99,7 +101,7 @@ Alternative from the terminal:
 
 ```bash
 sawt discover
-sawt pair 192.168.1.42:8765 123456
+sawt pair PHONE_IP:8765 123456
 ```
 
 Replace the address and code with the ones shown on your devices.
