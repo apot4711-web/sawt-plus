@@ -3,6 +3,7 @@
 <div align="center" dir="rtl">
   <img src="assets/banner-ar.svg" alt="صوت+ — لاقط صوت لهاتفك" width="100%">
   <p>هاتفك، لاقط صوت لحاسوبك — عبر شبكة Wi-Fi المحلية أو كابل USB.</p>
+  <h3 dir="ltr"><a href="README.en.md"><b>English</b></a> · <b>العربية</b></h3>
   <p dir="ltr">
     <img alt="الإصدار 3.0.0" src="https://img.shields.io/badge/version-3.0.0-3daee9?style=for-the-badge">
     <img alt="الترخيص: GPLv3" src="https://img.shields.io/badge/license-GPLv3-8a5cd6?style=for-the-badge">
@@ -17,7 +18,6 @@
     <a href="#user-content-privacy"><b>الخصوصية</b></a> ·
     <a href="#user-content-devs"><b>للمطوّرين</b></a>
   </p>
-  <p dir="ltr"><a href="README.en.md">English</a> · <b>العربية</b></p>
 </div>
 
 > [!NOTE]

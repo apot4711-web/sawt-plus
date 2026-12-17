@@ -3,6 +3,7 @@
 <div align="center">
   <img src="assets/banner-en.svg" alt="Sawt+ — a microphone for your computer" width="100%">
   <p>Your phone, a microphone for your computer — over your local Wi-Fi network or a USB cable.</p>
+  <h3 dir="ltr"><a href="README.md"><b>العربية</b></a> · <b>English</b></h3>
   <p dir="ltr">
     <img alt="Version 3.0.0" src="https://img.shields.io/badge/version-3.0.0-3daee9?style=for-the-badge">
     <img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-8a5cd6?style=for-the-badge">
@@ -17,7 +18,6 @@
     <a href="#user-content-privacy"><b>Privacy</b></a> ·
     <a href="#user-content-devs"><b>Developers</b></a>
   </p>
-  <p dir="ltr"><b>English</b> · <a href="README.md">العربية</a></p>
 </div>
 
 > [!NOTE]
