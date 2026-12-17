@@ -1,82 +1,47 @@
 <a id="top"></a>
 
 <div align="center">
-  <img src="assets/banner-en.svg" alt="Sawt+ — your phone, a microphone for your computer" width="100%">
+  <img src="assets/banner-en.svg" alt="Sawt+ — a microphone for your computer" width="100%">
   <h3>Your phone, a microphone for your computer.</h3>
-  <p>
-Sawt+ turns an Android phone into a microphone for a Linux computer, over your local Wi-Fi network or a USB cable. No account, no cloud, no extra setup.
-  </p>
+  <p>Sawt+ turns an Android phone into a microphone for a Linux computer over your local Wi-Fi network or a USB cable.</p>
   <p dir="ltr"><b>English</b> · <a href="README.md">العربية</a></p>
-  <p dir="ltr">
-    <a href="https://github.com/apot4711-web/sawt-plus/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/apot4711-web/sawt-plus?style=for-the-badge&color=3daee9&label=release"></a>
-    <img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-8a5cd6?style=for-the-badge">
-    <img alt="Android 5.0+" src="https://img.shields.io/badge/Android-5.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white">
-    <img alt="Linux" src="https://img.shields.io/badge/Linux-PipeWire-ffbc00?style=for-the-badge&logo=linux&logoColor=black">
-    <img alt="Wi-Fi" src="https://img.shields.io/badge/transport-Wi--Fi-1d99f3?style=for-the-badge&logo=wifi&logoColor=white">
-    <img alt="USB" src="https://img.shields.io/badge/transport-USB%2FADB-3ddc84?style=for-the-badge&logo=usb&logoColor=white">
-  </p>
-  <p>
-    <a href="#user-content-start"><b>Get started</b></a> ·
-    <a href="#user-content-what"><b>What is Sawt+?</b></a> ·
-    <a href="#user-content-features"><b>Features</b></a> ·
-    <a href="#user-content-how"><b>How it works</b></a> ·
-    <a href="#user-content-controls"><b>Control</b></a> ·
-    <a href="#user-content-faq"><b>FAQ</b></a> ·
-    <a href="#user-content-advanced"><b>Advanced</b></a>
-  </p>
 </div>
 
-> [!NOTE]
-> This is a personal project built with the help of artificial intelligence. I am a programming beginner and built it for my own use before publishing it in the hope that it helps others. It is not a commercial product, and no official support is provided.
+## What you need
+
+- An Android 5.0+ phone.
+- An x86_64 Linux computer with PipeWire or PulseAudio.
+- A web browser on the computer.
+- For Wi-Fi: the phone and computer on the same local Wi-Fi network; no cable or adb needed.
+- For a USB cable: USB debugging enabled on the phone and `adb` installed on the computer; no shared network needed.
+
+The phone app needs no root and no account, and needs no internet connection for audio.
 
 ---
 
-<a id="start"></a>
+## Installation and first use
 
-## Get started in a minute
+1. **Install the phone app.** Open the [latest release page](https://github.com/apot4711-web/sawt-plus/releases/latest) and download the phone APK. When you open it, allow your browser or file manager to install from this source, and choose **Install anyway** if a warning appears.
 
-**You need:** Linux with PipeWire or PulseAudio, an Android 5.0+ phone, and one Wi-Fi network (or just a USB cable).
-
-1. **Install the app.** Download [`sawt-plus.apk`](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-plus.apk) and open it; allow your browser or file manager to install it, and choose **Install anyway** if a warning appears.
-
-2. **Install the computer program.** In a terminal:
+2. **Install the computer program.** Download `sawt-plus-linux-x86_64.tar.gz` from the [releases page](https://github.com/apot4711-web/sawt-plus/releases/latest) (or from wherever the owner shares the package), then extract it, enter its folder and run the installer:
 
    ```bash
-   mkdir -p ~/.local/bin
-   curl -fL -o ~/.local/bin/sawt \
-     https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
-   chmod +x ~/.local/bin/sawt
-   ~/.local/bin/sawt version
+   tar xf sawt-plus-linux-x86_64.tar.gz
+   cd sawt-plus-linux-x86_64
+   ./install.sh
    ```
 
-If you get `sawt: command not found`, add `~/.local/bin` to your `PATH` (the command is in the [advanced guide](docs/advanced.md)).
+   The installer installs under your home folder only, with no root or sudo, and does not enable autostart.
 
-3. **Start the program.** `sawt web` starts the daemon and opens the local page at `http://127.0.0.1:8787`.
+   If the tarball is not on the releases page yet, the new Rust release has not been published yet (publication is pending the owner's decision). People who can build from source can produce the package by following the developer section below.
 
-4. **Pair the phone.** Open the app and tap **Start service** (grant the microphone permission on the first run), then pick the phone on the page and enter the 6-digit code.
+3. **Start the phone app.** Open the **Sawt+** app and tap **Start service**, allow microphone permission, and keep the service running in the background.
 
-5. **Pick the source.** Choose **Sawt+** (`sawt-plus`) in your audio settings or meeting app.
+4. **Open Sawt+ on the computer.** Open **Sawt+** from the applications menu. No terminal is needed. The first open starts the computer service and opens the local page in your browser. People who installed the app do not need any terminal commands.
 
-> [!TIP]
-> After the first pairing, connections happen automatically. The single executable is all you need; no extra packages are required on the computer.
+### Extra requirements and package commands
 
-> [!NOTE]
-> **About USB:** the cable needs no shared network and no prior Wi-Fi pairing. Enable USB debugging on the phone, authorize the computer, then run `sawt adb run` or pick the device tagged `USB/ADB`. The pairing code is still required only for connections from another app on the phone.
-
-> [!IMPORTANT]
-> **If you are updating from 2.0.2 or older:** update the phone app and the computer program together — old and new versions cannot talk to each other. If pairing is rejected after the update, tap **New code** in the app and try again.
-
-<p align="center"><img src="assets/media/hero-en.png" alt="Sawt+ on the phone — light and dark" width="360"></p>
-
----
-
-<a id="requirements"></a>
-
-## Requirements and packages
-
-**Wi-Fi needs nothing extra on the computer** beyond a browser opener (for example `xdg-utils`). **USB/ADB** needs `adb` (Android platform-tools), USB debugging enabled on the phone, and udev permissions for the phone if your distribution needs them. The virtual microphone source needs **PipeWire or PulseAudio with `pactl`** (usually in `pulseaudio-utils`). `avahi-browse` is optional (a fallback for mDNS discovery).
-
-Verified package commands (Debian/Ubuntu, Arch, openSUSE and Alpine commands are documented; container runtime tests for those distributions are deferred — see the support matrix):
+The default microphone source needs PipeWire or PulseAudio with the `pactl` command, and USB needs `adb`. Documented install commands:
 
 | Distribution | Install command |
 | --- | --- |
@@ -86,174 +51,139 @@ Verified package commands (Debian/Ubuntu, Arch, openSUSE and Alpine commands are
 | openSUSE | `sudo zypper install android-tools pipewire pipewire-pulseaudio pulseaudio-utils` |
 | Alpine | `sudo apk add android-tools-adb pipewire pipewire-pulse pulseaudio-utils` |
 
-Run `sawt doctor` to audit `pactl`/PipeWire/PulseAudio, `adb`, `avahi-browse`, the browser opener and the detected distribution. `sawt doctor --json` keeps its 9-check schema; missing dependencies include an actionable install hint, and the local web UI (`GET /api/host`, authenticated, read-only) shows the same host/phone state to the USB/ADB alert.
+Package names can vary between releases and distributions. These commands are documented, but runtime tests inside distribution containers have not been run yet. `avahi-browse` is optional and helps discovery (usually in `avahi-tools` on Fedora and `avahi-utils` on Debian and Ubuntu).
 
-### Local static tarball (pre-release, x86_64 only)
+### Connect over Wi-Fi (first choice)
 
-The Rust daemon can be built as a fully static x86_64 Linux binary (musl libc + static mbedTLS 3.6.8; no dynamic interpreter or `NEEDED` libraries). `scripts/build-linux-static.sh` reproduces the build from the approved local `.toolchain/` sources (system `musl-gcc`); `scripts/package-linux.sh` creates `dist/linux/sawt-plus-linux-x86_64.tar.gz` with a user-level `install.sh`/`uninstall.sh`, one `.desktop` entry, icons, `SHA256SUMS`, GPLv3 `LICENSE`, and mbedTLS license/notices. It installs under the user's home only (no root, no sudo, autostart not enabled).
+1. Connect the phone and computer to the same local Wi-Fi network.
+2. On the local page, choose the phone from the device list. If it does not appear, press **Scan network**.
+3. Enter the 6-digit pairing code shown in the phone app (digits 0 to 9), then press **Pair**.
+4. After the first pairing, the phone reconnects automatically next time.
 
-This tarball is a **local pre-release artifact, not a published release**. The published **2.3.2** release binaries (including `sawt-linux-amd64`) remain Go builds. ARM64/aarch64 is **deferred** and is not present in the tarball (no placeholder binary).
+### Connect with a USB cable
 
-### Support matrix and evidence status
+1. Enable USB debugging on the phone: Settings, then About phone, then tap Build number 7 times, then Developer options, then USB debugging.
+2. Install `adb` on the computer if it is missing (see the package commands table above).
+3. Connect the phone to the computer with a USB cable, and allow the computer on the phone when prompted.
+4. No shared Wi-Fi network is needed for USB.
 
-| Distribution / family | libc family | Init | Evidence status |
-| --- | --- | --- | --- |
-| Fedora (current host, Fedora 45) | glibc | systemd | Static x86_64 musl binary built and verified on this Fedora glibc host (static link proof, `version`, `doctor`, `status`, web UI root/API with temporary cookie, isolated simulated audio); glibc host tests/fmt/clippy green; systemd user detection and rendered unit/XDG entries verified read-only in isolated temp XDG/HOME; real service untouched |
-| Debian / Ubuntu family | glibc | systemd (and alternatives) | Package commands documented; distro container runtime test deferred by user decision |
-| Arch / Manjaro / Artix | glibc | systemd; Artix may use OpenRC/runit/s6/dinit | Package commands documented; distro container runtime test deferred; OpenRC/dinit environment proof deferred |
-| openSUSE | glibc | systemd | Package commands documented; distro container runtime test deferred |
-| Alpine | musl | OpenRC | Static x86_64 binary is built against musl and intended to run there, but Alpine runtime test was **not run** (no containers by user decision); OpenRC actual environment proof deferred; rendered OpenRC unit is unit-tested |
-| Gentoo / Chimera / Void / Devuan (alternatives) | glibc or musl | OpenRC, dinit, runit, s6, SysVinit | Autostart detection supports systemd/OpenRC(PAM)/dinit/XDG with manual lines for runit/s6/SysVinit; actual environment proof deferred; systemd detection/render verified read-only |
-| ARM64 / aarch64 | — | — | **Deferred by user decision**: no cross-build, no qemu-user test, no binary in the tarball |
-
-The static x86_64 binary was run on the current Fedora host; it was not tested inside distribution containers or on ARM64. No claim is made for those unverified combinations.
-
-### Autostart (opt-in, one layer)
-
-Autostart is opt-in and **off by default**; installing the app, binary or tarball never enables it. `sawt autostart on` enables exactly one detected layer and never two: **systemd user manager** (common), **OpenRC user services** only with `pam_openrc`, **dinit user instance**, then **XDG autostart** fallback (skipped on Hyprland/sway/i3/river), and finally a **manual** startup line. OpenRC, dinit, runit, s6 and SysVinit are alternatives in distributions such as Gentoo, Alpine, Artix, Chimera, Void and Devuan. Ready-to-copy manual lines/steps for runit, s6 and SysVinit are in the [Rust daemon notes](daemon/README.md). Rendered systemd/OpenRC/dinit/XDG files start only the daemon (`daemon`, never `web`) so login/session start never opens a browser. Systemd detection/render is verified; actual OpenRC/dinit environment proofs are deferred.
-
-### One desktop entry and closing the page
-
-New installs create **one** visible desktop entry (`sawt-plus.desktop`, `Name=Sawt+`, `Name[ar]=صوت+`, icon `sawt-plus`) with five hicolor icon sizes and right-click actions: **Open interface**, **Stop service**, and **Status / doctor**. The main click/Open action starts the daemon only if it is not already running and then opens the web UI; the single-instance daemon lock guarantees that launching it twice keeps one daemon and never starts a second service instance. Autostart entries start the daemon only (no browser). Old two-entry installs are migrated by removing `sawt-plus-start.desktop` / `sawt-plus-ui.desktop` **only when their content is recognized as Sawt+ entries**; unrelated user files are never deleted.
-
-Closing the page does not stop the audio capture; use the Stop button in the UI (or `sawt shutdown`) to stop the service.
-
-> **إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا**
+Sawt+ automatically prefers an authorized cable when it is plugged in, and automatically returns to a saved Wi-Fi network when the cable is unplugged. There is no transport-mode setting to choose. If the phone app service is not running, open the app and tap **Start service**.
 
 ---
 
-<a id="what"></a>
+## How to use
 
-## What is Sawt+?
-
-Sawt+ turns an Android phone into a microphone for a Linux computer. The phone captures audio and streams it over your local Wi-Fi or a USB cable to a small daemon on the computer, which exposes it as a `sawt-plus` audio source you can pick in any meeting or recording app.
-
-It is built on [`gdzx/audiosource`](https://github.com/gdzx/audiosource) and adds one automatic transport policy (USB/ADB first when an authorized cable is present, falling back to a saved Wi-Fi pairing when unplugged), pairing, discovery, input-level control and a Material 3 Android app. It is a separate project and does not replace the original app.
-
----
-
-<a id="features"></a>
-
-## Features
-
-- **Encrypted local Wi-Fi:** TLS with a pinned certificate; audio stays on your network.
-- **Automatic USB/ADB priority:** the cable needs no shared network or prior pairing, connects automatically when plugged in, and falls back to saved Wi-Fi when unplugged.
-- **Pair once:** a 6-digit code, then automatic connections.
-- **Full control:** from the phone, the terminal or a local web page.
-- **Arabic and English** with full RTL support.
-- **Open source:** GPLv3, free and open forever.
+- Open the local page in your browser, or use the **Sawt+** entry in the applications menu again to open it.
+- On the page, choose the phone if needed, check the connection, adjust the input level, mute the phone microphone, or disconnect.
+- In your meeting or recording app (such as Zoom, Meet or any other app), choose the audio source **Sawt+** (`sawt-plus`).
+- Adjust the level in only one place (phone or computer), because the two levels multiply. You can mute from the interface.
+- Closing the browser page does not stop the service. To stop it, use the Stop button in the interface (the power button) or stop the service in the phone app.
+- The **Start with computer** option in settings is off by default; you can turn it on if you want.
 
 ---
-
-<a id="how"></a>
-
-## How it works
-
-The phone captures audio and streams it over Wi-Fi or USB. The daemon receives it and exposes it as a PipeWire or PulseAudio source named `sawt-plus`.
-
-```text
-Phone microphone
-      |
-      |  Wi-Fi / USB (WebSocket) - PCM 48 kHz
-      v
-Sawt+ daemon on Linux
-      |
-      |  PipeWire / PulseAudio
-      v
-Source: sawt-plus
-      |
-      v
-Meeting and recording apps
-```
-
----
-
-<a id="controls"></a>
-
-## Control
-
-- **Phone:** start/stop the service, input level, and a new pairing code.
-- **Terminal:** `sawt status`, `sawt connect`, `sawt web`, `sawt disconnect`, `sawt doctor`.
-- **Web page:** status, devices and input level — optional, local, no Node.js.
-
-<p align="center"><img src="assets/media/web-ui-en.png" alt="Sawt+ local web page — light and dark" width="88%"></p>
-
----
-
-<a id="troubleshooting"></a>
 
 ## Common problems
 
 | Problem | What to try |
 | --- | --- |
-| The phone is not listed | Make sure both devices are on the same network and allow port `8765` through the firewall |
-| `sawt-plus` is not a source | Make sure PipeWire or PulseAudio is running, then restart the program |
-| Pairing code rejected | Tap **New code** in the app, then enter the new code |
-| Audio stutters | Move closer to the router, or use a 5 GHz network if possible |
-| USB does not see the phone | Check `adb devices`; enable USB debugging and authorize the computer |
+| The phone is not listed on the page | Make sure the phone and computer are on the same local Wi-Fi network, allow port 8765 through the firewall, then press **Scan network** or reopen the page. |
+| No `sawt-plus` source | Make sure PipeWire or PulseAudio is running, and choose **Sawt+** as the default source in your system sound settings. |
+| Pairing code rejected or expired | Tap **New code** in the phone app and enter the new code. |
+| Audio stutters | Move closer to the router, try a 5 GHz network if possible, or use a USB cable. |
+| The phone is not seen over USB | Enable USB debugging, authorize the computer on the phone, and check `adb devices`. |
+| The page asks for the local access token | Open Sawt+ from the applications menu, or run `sawt web` in a terminal. |
+| `sawt: command not found` (terminal users only) | Add `~/.local/bin` to PATH. |
 
-More detail in the [advanced guide](docs/advanced.md).
-
----
-
-<a id="faq"></a>
-
-## FAQ
-
-<details>
-<summary><b>Does Sawt+ need the internet?</b></summary>
-<br>
-No. It runs entirely on your local network and never sends audio to an outside service.
-</details>
-
-<details>
-<summary><b>Does the cable work without Wi-Fi?</b></summary>
-<br>
-Yes. Sawt+ automatically uses an authorized USB/ADB cable when present and falls back to a saved Wi-Fi pairing when the cable is unplugged. The cable needs no shared network and no prior Wi-Fi pairing: enable USB debugging on the phone, authorize the computer, and plug the cable in. The pairing code still guards the socket against other apps on the phone, and is only needed for that.
-</details>
-
-<details>
-<summary><b>Does it work on Windows or macOS?</b></summary>
-<br>
-The computer program is Linux only. The phone app runs on Android 5.0 or newer.
-</details>
-
-<details>
-<summary><b>Does the phone need root?</b></summary>
-<br>
-No. Granting the microphone permission on first run is enough.
-</details>
-
-<details>
-<summary><b>Does it work with any app?</b></summary>
-<br>
-Yes. Any app that can pick a PipeWire or PulseAudio source will see `sawt-plus`.
-</details>
+More detail in the [advanced user guide](docs/advanced.md).
 
 ---
 
-<a id="advanced"></a>
+## Privacy and security
 
-## Advanced
-
-The [advanced guide](docs/advanced.md) covers manual installation, the firewall, USB/ADB, SHA-256 verification, desktop shortcuts (`sawt desktop`) and starting with the computer (`sawt autostart`).
-
----
-
-<a id="credits"></a>
-
-## Credits
-
-- Original project: [`gdzx/audiosource`](https://github.com/gdzx/audiosource).
-- [sndcpy](https://github.com/rom1v/sndcpy) for the early audio-routing approach.
-
-## License
-
-GPLv3. See [LICENSE](LICENSE).
+- No account and no cloud, and no internet connection is needed to carry audio.
+- Audio stays on your local network or on the USB cable.
+- Wi-Fi is encrypted with TLS and a pinned phone certificate, and the pairing code guards the connection.
+- USB uses ADB authorized from the phone.
+- The project is open source under GPLv3.
 
 ---
 
-<div align="center">
-  <p>Sawt+ — an open-source wireless microphone for your Linux computer.</p>
-  <p><a href="#user-content-top">Back to top</a></p>
-</div>
+## Current support
+
+| Platform | Status |
+| --- | --- |
+| Linux x86_64 | Supported and ready: the Rust implementation is verified on the current Fedora host. The published GitHub release (2.3.2) may still be older until the owner publishes a new release. |
+| Android 5.0+ | Supported. |
+| Windows | Coming later, not ready and not tested in this version. |
+| macOS | Not supported. |
+| Linux ARM64 | Not built yet (deferred). |
+| Other Linux distributions | Package commands are documented, but runtime tests inside distribution containers have not been run. |
+
+Cable and Wi-Fi behavior has been tested on the current hardware only. Moving-phone behavior, absolute latency and battery drain are not claimed to be tested.
+
+---
+
+## Terminal commands (optional)
+
+This section is only for people who use a terminal. People who installed the Sawt+ app can ignore it and open the program from the applications menu.
+
+The installer puts the `sawt` command at `~/.local/bin/sawt`. You may need to log out and back in, or open a new terminal, for `sawt` to work on PATH.
+
+- `sawt web`: opens the local interface in your browser (starts the service if needed).
+- `sawt status`: shows streaming and device status.
+- `sawt doctor`: checks computer requirements such as PipeWire or PulseAudio, `adb` and the browser.
+- `sawt disconnect`: stops streaming.
+- `sawt shutdown`: stops the computer service.
+- `sawt autostart on|off|status`: start with the computer: enable, disable or show status; it is off by default.
+- `sawt desktop install`: installs the Sawt+ entry in the applications menu.
+- `sawt help`: shows all commands.
+
+More detail: [advanced user guide](docs/advanced.md).
+
+---
+
+<a id="developers"></a>
+
+## For developers
+
+This section is for developers only. Other users do not need it.
+
+### Build the Rust daemon from source
+
+```bash
+cd daemon
+cargo fmt --check
+cargo clippy --offline --all-targets -- -D warnings
+cargo test --offline
+cargo build --release --offline
+```
+
+### Static Linux package
+
+`scripts/build-linux-static.sh` builds a fully static x86_64 Linux executable (musl with static mbedTLS 3.6.8). It needs the approved `.toolchain/` sources with pinned SHA-256 checksums (mbedTLS 3.6.8 and rust-std 1.100.0 for the musl target) and system-installed `musl-gcc` and `cmake`. Then `scripts/package-linux.sh` produces `dist/linux/sawt-plus-linux-x86_64.tar.gz`. Neither script downloads anything.
+
+```bash
+./scripts/build-linux-static.sh
+./scripts/package-linux.sh
+```
+
+### Android build
+
+Use `source .toolchain/env.sh` or set `JAVA_HOME` and `ANDROID_HOME`, then:
+
+```bash
+./gradlew :app:assembleDebug
+./gradlew :app:assembleRelease
+scripts/check-android-ui.sh
+python3 scripts/check-material3-web.py
+```
+
+The release build is unsigned unless a keystore signing config exists; the debug build uses the debug key. `scripts/setup-android.sh` downloads JDK 17 and the Android SDK into `.toolchain/` only after your approval (about 800 MB) if they are missing.
+
+### Notes and license
+
+- Detailed notes are in [daemon/README.md](daemon/README.md).
+- License: GPLv3, see [LICENSE](LICENSE).
+- Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): mbedTLS 3.6.8 under Apache-2.0 OR GPL-2.0-or-later, with the license text in [docs/licenses/mbedTLS-LICENSE](docs/licenses/mbedTLS-LICENSE).
+- Thanks to the original project [gdzx/audiosource](https://github.com/gdzx/audiosource) and to [sndcpy](https://github.com/rom1v/sndcpy) for the early audio-routing approach.
+- Repository on [GitHub](https://github.com/apot4711-web/sawt-plus).
