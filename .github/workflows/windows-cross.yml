@@ -1,0 +1,64 @@
+# Manual-only Windows x86_64 cross-build/package workflow.
+# It builds the unsigned release-candidate artifacts on Ubuntu Linux using
+# mingw-w64 + NSIS and uploads them; it does not publish a release.
+# Note: this workflow has not been executed in the repository's local
+# environment (workflow_dispatch only; real Windows/VM validation remains
+# pending and is the owner's responsibility). Ubuntu package versions (e.g.
+# nsis) may differ from the Fedora NSIS 3.12 used for local artifacts.
+name: Windows x86_64 cross-build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-cross:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mingw-w64, NSIS and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-x86-64 \
+            binutils-mingw-w64-x86-64 \
+            nsis \
+            cmake \
+            make \
+            curl \
+            ca-certificates
+
+      - name: Install Rust with the Windows GNU target
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Download pinned official mbedTLS 3.6.8 source
+        run: |
+          set -euo pipefail
+          mkdir -p .toolchain/src
+          curl -fL --retry 3 -o .toolchain/src/mbedtls-3.6.8.tar.bz2 \
+            https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2
+          echo "bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b  .toolchain/src/mbedtls-3.6.8.tar.bz2" | sha256sum -c -
+          tar -xjf .toolchain/src/mbedtls-3.6.8.tar.bz2 -C .toolchain/src
+
+      - name: Build Windows x86_64 binaries offline
+        run: bash scripts/build-windows.sh
+
+      - name: Package NSIS setup, portable ZIP and SHA256SUMS
+        run: bash scripts/package-windows.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sawt-plus-windows-x86_64-rc
+          path: |
+            dist/windows/sawt-plus-windows-x86_64-setup.exe
+            dist/windows/sawt-plus-windows-x86_64-portable.zip
+            dist/windows/sawt.exe
+            dist/windows/sawt-launch.exe
+            dist/windows/sawt-plus.ico
+            dist/windows/SHA256SUMS
+          if-no-files-found: error

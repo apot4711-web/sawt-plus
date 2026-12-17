@@ -9,6 +9,7 @@
     <img alt="License: GPLv3" src="https://img.shields.io/badge/license-GPLv3-8a5cd6?style=for-the-badge">
     <img alt="Android 5.0+" src="https://img.shields.io/badge/Android-5.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white">
     <img alt="Linux x86_64" src="https://img.shields.io/badge/Linux-x86__64-ffbc00?style=for-the-badge&logo=linux&logoColor=black">
+    <img alt="Windows x86_64 (release candidate, pending validation)" src="https://img.shields.io/badge/Windows-x86__64%20RC-0078d4?style=for-the-badge&logo=windows&logoColor=white">
   </p>
   <p>
     <a href="#user-content-start"><b>Get started</b></a> ·
@@ -29,9 +30,9 @@
 
 ## What is Sawt+?
 
-Sawt+ turns an Android phone into a microphone for a Linux computer: it captures audio on the phone and sends it over your local Wi-Fi network or a USB cable, where it appears on the computer as an audio source named **Sawt+** (`sawt-plus`) that you can pick in any meeting or recording app.
+Sawt+ turns an Android phone into a microphone for a Linux or Windows computer: it captures audio on the phone and sends it over your local Wi-Fi network or a USB cable, where it appears on the computer as an audio source named **Sawt+** (`sawt-plus`) on Linux or through **CABLE Output** on Windows, which you can pick in any meeting or recording app. Linux x86_64 is tested and supported. Windows x86_64 is included in this release candidate and awaits owner validation on real Windows or a VM before release; it has not been tested on real Windows yet.
 
-**What you need:** an Android 5.0+ phone; an x86_64 Linux computer with PipeWire or PulseAudio and a web browser; and either a shared local Wi-Fi network (no cable or `adb` needed) or a USB cable with USB debugging enabled and `adb` installed (no shared network needed). Sawt+ needs no root, no account and no internet connection for audio.
+**What you need:** an Android 5.0+ phone and an x86_64 Linux or Windows computer with a web browser. On Linux, the computer needs PipeWire or PulseAudio. On Windows, audio output requires **VB-CABLE** (donationware from VB-Audio), and **Android Platform-Tools** (`adb`) is only needed for USB. Wi-Fi works without `adb` and without an internet connection; the installer's optional requirements download uses the internet only if you proceed from the Requirements page with the options you want left selected. Then you need either a shared local Wi-Fi network (no cable or `adb` needed) or a USB cable with USB debugging enabled and `adb` installed (no shared network needed). On Windows, without VB-CABLE there is no audio output (Sawt+ shows a clear message and does not crash; pairing and Wi-Fi still work). Sawt+ needs no root, no account and no internet connection for audio.
 
 ---
 
@@ -43,7 +44,18 @@ Sawt+ turns an Android phone into a microphone for a Linux computer: it captures
 
 Download the [direct app file](https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-plus.apk) (asset name `sawt-plus.apk`) and open it on the phone. Allow your browser or file manager to install from this source, and choose **Install anyway** if a warning appears. After installation, open the **Sawt+** app.
 
-### Install the computer program
+### Install the computer program (Windows — release candidate)
+
+Windows x86_64 support is included in this release candidate on branch `windows-rust`. It has **not** been tested on real Windows or a VM yet; the owner will validate it on real Windows/a VM before release. The Windows files `sawt-plus-windows-x86_64-setup.exe` and `sawt-plus-windows-x86_64-portable.zip` will be attached to the release after that validation. The installer is unsigned, so SmartScreen may warn "Unknown publisher": choose **More info → Run anyway**. No Sawt+ file has an Authenticode signature.
+
+1. Run `sawt-plus-windows-x86_64-setup.exe` (no terminal needed). Sawt+ installs per-user into `%LOCALAPPDATA%\Programs\SawtPlus` with **no administrator rights**, adds a **Sawt+** Start menu entry (which runs `sawt-launch.exe` and opens the UI, starting the daemon if needed) and does **not** enable autostart. There is no desktop shortcut on Windows.
+2. On the **Requirements** page you can optionally download the requirements from official sources (the two options are pre-checked by default when missing and you can untick them; no download starts until you press Next, and Platform-Tools requires ticking the Android SDK Terms acceptance first): **Platform-Tools** from Google (needed only for USB; USB debugging grants broad permissions) or **VB-CABLE** from VB-Audio (needed for audio output; donationware, Sawt+ is not affiliated). The download contacts Google/VB-Audio servers and reveals your IP address to them. Sawt+ never bundles or redistributes these files. VB-CABLE's own installer shows a visible Windows UAC administrator prompt (Sawt+ never elevates silently); Windows may require a reboot after installing it.
+3. If a download fails, the failure page explains the reason and offers **Manual Installation** (official page link), **Check and complete** (retries only still-missing items) and **Continue installation** (installs Sawt+ anyway). Manual links and steps are also in the Windows requirements section below.
+4. The portable alternative `sawt-plus-windows-x86_64-portable.zip` needs no installer: unzip it and run `sawt-launch.exe` or `sawt.exe` from the folder. It contains an internal `SHA256SUMS` for verification.
+
+Settings, logs, token and lock live in `%LOCALAPPDATA%\sawt-plus` on Windows. Uninstall asks whether to keep or delete settings/pairings.
+
+### Install the computer program (Linux)
 
 **Option 1 — ready-made package:** download `sawt-plus-linux-x86_64.tar.gz` from the [releases page](https://github.com/apot4711-web/sawt-plus/releases/latest) (or from a shared link you received), then extract it and run the installer from inside its folder:
 
@@ -73,7 +85,7 @@ Open the **Sawt+** app and tap **Start service**, then allow the app to use the 
 
 ### Open Sawt+ on the computer
 
-Open **Sawt+** from the applications menu. The first open starts the computer service and opens the local page in your browser. You do not need a terminal after installation.
+On Linux open **Sawt+** from the applications menu; on Windows open **Sawt+ (صوت+)** from the Start menu. The first open starts the computer service and opens the local page in your browser. You do not need a terminal after installation.
 
 ### Connect over Wi-Fi first
 
@@ -97,7 +109,16 @@ Sawt+ automatically prefers an authorized cable when it is plugged in, and autom
 
 ## Requirements and package commands
 
-The microphone source needs PipeWire or PulseAudio with the `pactl` command, and USB needs `adb`. The commands below are documented; package names can vary between releases and distributions.
+### Windows requirements (no package manager commands)
+
+- **VB-CABLE** from VB-Audio is required for any audio output: Sawt+ writes to **CABLE Input**, and meeting/recording apps record from or select **CABLE Output**. It is donationware; donations are optional at <https://shop.vb-audio.com/en/win-apps/11-vb-cable.html>. Sawt+ is not affiliated with VB-Audio. Official page: <https://vb-audio.com/Cable/>. Download and run its installer as administrator, then **reboot Windows** if asked so CABLE Input/CABLE Output appear. Without VB-CABLE there is no audio output; Sawt+ shows a clear message, does not crash, and pairing/Wi-Fi still work.
+- **USB only — Android Platform-Tools (`adb`):** official page <https://developer.android.com/tools/releases/platform-tools>, fixed Windows ZIP <https://dl.google.com/android/repository/platform-tools-latest-windows.zip> (subject to the [Android SDK Terms](https://developer.android.com/studio/terms)). Unzip it and either put it on `PATH` or copy `adb.exe`, `AdbWinApi.dll` and `AdbWinUsbApi.dll` into `%LOCALAPPDATA%\Programs\SawtPlus`. Enable USB debugging on the phone and accept the computer's prompt. Missing `adb`, an unauthorized phone or disabled USB debugging produce clear Arabic messages; adb windows run hidden.
+- **Wi-Fi only** needs neither `adb` nor an internet connection. Windows Firewall port 8765: allow **Sawt+** or TCP port 8765 manually in Windows Firewall settings (Sawt+ never changes firewall rules automatically). If discovery is blocked, use `sawt.exe pair IP:8765 CODE` from a terminal as a fallback.
+- The installer downloads Platform-Tools/VB-CABLE only after explicit consent from official sources; this discloses your IP address to Google/VB-Audio and never redistributes their files.
+
+### Linux requirements
+
+On Linux the microphone source needs PipeWire or PulseAudio with the `pactl` command, and USB needs `adb`. The commands below are documented; package names can vary between releases and distributions.
 
 Audio packages (PipeWire/PulseAudio):
 
@@ -127,12 +148,12 @@ USB (`adb`):
 
 ## How to use
 
-- Open the local page in your browser, or use the **Sawt+** entry in the applications menu again to open it.
+- Open the local page in your browser, or use the **Sawt+** entry in the applications menu on Linux / **Sawt+ (صوت+)** Start menu entry on Windows to open it.
 - On the page, choose the phone if needed, check the connection, adjust the input level, mute the phone microphone, or disconnect.
-- In your meeting or recording app (such as Zoom, Meet or any other app), choose the audio source **Sawt+** (`sawt-plus`).
+- In your meeting or recording app (such as Zoom, Meet or any other app), choose the audio source **Sawt+** (`sawt-plus`) on Linux, or **CABLE Output** on Windows, as the microphone.
 - Adjust the level in only one place (phone or computer), because the two levels multiply. You can mute from the interface.
-- Closing the browser page does not stop the service. To stop it, use the Stop button in the interface (the power button) or stop the service in the phone app.
-- The **Start with computer** option in settings is off by default; you can turn it on if you want.
+- Closing the browser page does not stop the service and no browser opens at login. To stop it, use the Stop button in the interface (the power button) or stop the service in the phone app.
+- The **Start with computer** option in settings is off by default; you can turn it on if you want. On Windows it is an opt-in per-user Registry Run value `Sawt+` (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) running `"sawt-launch.exe" autostart`, with no admin service and no browser at login.
 
 ---
 
@@ -142,13 +163,16 @@ USB (`adb`):
 
 | Problem | What to try |
 | --- | --- |
-| The phone is not listed on the page | Make sure the phone and computer are on the same local Wi-Fi network, allow port 8765 through the firewall, then press **Scan network** or reopen the page. |
-| No `sawt-plus` source | Make sure PipeWire or PulseAudio is running, and choose **Sawt+** as the default source in your system sound settings. |
+| The phone is not listed on the page | Make sure the phone and computer are on the same local Wi-Fi network, allow port 8765 through the firewall, then press **Scan network** or reopen the page. On Windows, allow Sawt+ or TCP port 8765 manually in Windows Firewall, or try `sawt.exe pair IP:8765 CODE`. |
+| No `sawt-plus` source (Linux) | Make sure PipeWire or PulseAudio is running, and choose **Sawt+** as the default source in your system sound settings. |
+| No audio or VB-CABLE/CABLE Input missing (Windows) | Install VB-CABLE from VB-Audio, reboot Windows if asked after installation, and choose **CABLE Output** in the meeting/recording app; see the Windows requirements section. |
 | Pairing code rejected or expired | Tap **New code** in the phone app and enter the new code. |
 | Audio stutters | Move closer to the router, try a 5 GHz network if possible, or use a USB cable. |
-| The phone is not seen over USB | Enable USB debugging, authorize the computer on the phone, and check `adb devices`. |
-| The page asks for the local access token | Open Sawt+ from the applications menu, or run `sawt web` in a terminal. |
+| The phone is not seen over USB | Enable USB debugging, authorize the computer on the phone, and check `adb devices`. On Windows, if adb is missing, unauthorized or USB debugging is off, Sawt+ shows a clear Arabic message; adb windows run hidden. |
+| The page asks for the local access token | Open Sawt+ from the applications menu/Start menu, or run `sawt web` (`sawt.exe web` on Windows) in a terminal. |
 | `sawt: command not found` (terminal users only) | Add `~/.local/bin` to `PATH` or use `~/.local/bin/sawt`. |
+| Windows shows "Unknown publisher" (SmartScreen) | The binaries/installer are unsigned; choose **More info → Run anyway**. |
+| Where are Windows settings and logs? | `%LOCALAPPDATA%\sawt-plus` (`config.toml`, `api.token`, `daemon.log`, `daemon.lock`). |
 
 More detail in the [advanced user guide](docs/advanced.md).
 
@@ -162,13 +186,14 @@ More detail in the [advanced user guide](docs/advanced.md).
 - Audio stays on your local network or on the USB cable.
 - Wi-Fi is encrypted with TLS and a pinned phone certificate, and the pairing code guards the connection.
 - USB uses ADB authorized from the phone.
+- The Windows installer downloads Platform-Tools/VB-CABLE only after explicit consent from official Google/VB-Audio sources (disclosing your IP address to those hosts); it never bundles or redistributes them, and VB-CABLE is donationware from VB-Audio with no affiliation to Sawt+.
 - The project is open source under GPLv3.
 
 ---
 
 ## Current support
 
-Sawt+ currently works on Linux x86_64 and Android 5.0+. Windows is coming later. macOS and Linux ARM64 are not supported yet.
+Sawt+ works on **Linux x86_64** and Android 5.0+. **Windows x86_64** is included in this release candidate and awaits owner validation on real Windows or a VM before release; it has not been tested on real Windows yet. Windows ARM64 is not built and not supported for now. macOS and Linux ARM64 are not supported.
 
 ---
 
@@ -186,6 +211,17 @@ The installer puts the `sawt` command at `~/.local/bin/sawt`. You may need to op
 - `sawt autostart on|off|status`: start with the computer: enable, disable or show status; it is off by default.
 - `sawt desktop install`: installs the Sawt+ entry in the applications menu.
 - `sawt help`: shows all commands.
+
+**Windows terminal commands (optional):** run `sawt.exe` from the install folder (`%LOCALAPPDATA%\Programs\SawtPlus`) or from the extracted portable folder. Settings/logs live in `%LOCALAPPDATA%\sawt-plus` (`config.toml`, `api.token`, `daemon.log`, `daemon.lock`).
+
+- `sawt.exe web`: opens the local interface (starts the daemon if needed).
+- `sawt.exe status`: shows streaming and device status.
+- `sawt.exe doctor`: checks Windows requirements (VB-CABLE, Platform-Tools/adb, firewall, autostart, daemon).
+- `sawt.exe disconnect`: stops streaming.
+- `sawt.exe shutdown`: stops the computer service.
+- `sawt.exe autostart on|off|status`: opt-in Start with Windows via the per-user HKCU Run value `Sawt+`; off by default.
+- `sawt.exe pair IP:8765 CODE`: manual Wi-Fi pairing fallback.
+- `sawt.exe help`: shows all commands.
 
 More detail: [advanced user guide](docs/advanced.md).
 
@@ -216,6 +252,17 @@ cargo build --release --offline
 ./scripts/package-linux.sh
 ```
 
+### Windows cross-build (from Linux)
+
+`scripts/build-windows.sh` builds the Windows x86_64 release binaries (`sawt.exe`, `sawt-launch.exe`) and `scripts/package-windows.sh` produces `dist/windows/sawt-plus-windows-x86_64-setup.exe`, `dist/windows/sawt-plus-windows-x86_64-portable.zip` and `dist/windows/SHA256SUMS`. Neither script downloads anything. From Fedora Linux it needs the system packages `mingw64-gcc`, `mingw32-nsis`, `rust-std-static-x86_64-pc-windows-gnu`, `cmake` and `make`, plus the approved local mbedTLS 3.6.8 source tarball `.toolchain/src/mbedtls-3.6.8.tar.bz2` (SHA-256 `bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`, extracted as `.toolchain/src/mbedtls-3.6.8`). The scripts build static mbedTLS for mingw and run `cargo --offline --release --target x86_64-pc-windows-gnu`.
+
+```bash
+./scripts/build-windows.sh
+./scripts/package-windows.sh
+```
+
+Validation status: Linux tests/checkers and a partial Wine smoke test only. Real Windows/VM validation is still pending (installer custom pages, WASAPI/VB-CABLE audio, UAC, firewall, device change, service restart, etc.); Windows is included in this release candidate and awaits owner validation before release. The web checker passes 58/58 checks and `cargo test --offline` reports 221 passed plus 8 ignored.
+
 ### Android build
 
 Use `source .toolchain/env.sh` or set `JAVA_HOME` and `ANDROID_HOME`, then:
@@ -233,6 +280,6 @@ The release build is unsigned unless a keystore signing config exists; the debug
 
 - Detailed notes are in [daemon/README.md](daemon/README.md).
 - License: GPLv3, see [LICENSE](LICENSE).
-- Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): mbedTLS 3.6.8 under Apache-2.0 OR GPL-2.0-or-later, with the license text in [docs/licenses/mbedTLS-LICENSE](docs/licenses/mbedTLS-LICENSE).
+- Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): mbedTLS 3.6.8 under Apache-2.0 OR GPL-2.0-or-later (Linux and Windows builds), with the license text in [docs/licenses/mbedTLS-LICENSE](docs/licenses/mbedTLS-LICENSE); the NSIS installer runtime license is in [docs/licenses/NSIS-LICENSE.txt](docs/licenses/NSIS-LICENSE.txt).
 - Thanks to the original project [gdzx/audiosource](https://github.com/gdzx/audiosource) and to [sndcpy](https://github.com/rom1v/sndcpy) for the early audio-routing approach.
 - Repository on [GitHub](https://github.com/apot4711-web/sawt-plus).

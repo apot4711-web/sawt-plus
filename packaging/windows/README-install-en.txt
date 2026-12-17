@@ -27,9 +27,10 @@ After the Welcome page, the Requirements page shows two optional items:
   servers and reveals your IP address; VB-CABLE is a product from VB-Audio
   and donations are welcome via shop.vb-audio.com; Sawt+ is not affiliated
   with VB-Audio.
-- Nothing is downloaded until you consent via the checkboxes. An Android SDK
-  terms link opens the official page only when clicked; accepting the terms
-  is required before downloading Platform-Tools.
+- Both optional items are pre-checked by default when missing (and can be
+  unticked); nothing is downloaded until you press Next on the Requirements
+  page. An Android SDK terms link opens the official page only when clicked;
+  ticking the terms acceptance is required before downloading Platform-Tools.
 - Sawt+ never opens a browser automatically. Downloads come only from the
   official hosts dl.google.com and download.vb-audio.com.
 - Installing VB-CABLE shows the official installer's visible Windows

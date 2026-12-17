@@ -1,16 +1,21 @@
-# Sawt+ Rust daemon — Linux implementation + static x86_64 build
+# Sawt+ Rust daemon — Linux and Windows implementation + static x86_64 builds
 
 The Rust crate `sawt-rust` in this directory is the Sawt+ daemon for Linux
-(CLI, daemon, HTTP/WebSocket API, web UI, discovery, audio/PipeWire, ADB
-transport, autostart and desktop integration): zero external crates, offline
+x86_64 and Windows x86_64 (CLI, daemon, HTTP/WebSocket API, web UI, discovery,
+audio/PipeWire on Linux or WASAPI+VB-CABLE on Windows, ADB transport,
+autostart and desktop/Start-menu integration): zero external crates, offline
 builds, mbedTLS via a small C shim (dynamic system library for glibc dev
-builds or a static mbedTLS 3.6.8 for the self-contained musl x86_64 build),
-package `sawt-rust` v3.0.0, binary `sawt` (`sawt 3.0.0`). The golden parity
-tests and measurements cover the transport/audio core, CLI/API/autostart/
-desktop/browser/doctor, the embedded Arabic web UI, and the static x86_64
-musl binary/tarball with one `.desktop` entry with actions and single-instance
-lock checks, `/api/host` + doctor requirements/phone states, and the ADB
-invocation audit/fix.
+builds or a static mbedTLS 3.6.8 for the self-contained Linux musl x86_64
+build and the Windows x86_64 mingw cross-build), package `sawt-rust` v3.0.0,
+binary `sawt` (`sawt 3.0.0`) plus `sawt-launch.exe` on Windows. The golden
+parity tests and measurements cover the transport/audio core, CLI/API/
+autostart/desktop/browser/doctor, the embedded Arabic web UI, and the static
+x86_64 musl binary/tarball with one `.desktop` entry with actions and
+single-instance lock checks, `/api/host` + doctor requirements/phone states,
+the ADB invocation audit/fix, and Windows requirement/setup helper parsing.
+Linux x86_64 is tested/supported; **Windows x86_64 is included in this
+release candidate and awaits owner validation on real Windows/a VM before
+release** (Linux tests and a partial Wine smoke test only so far).
 
 ## Implemented features
 
@@ -71,7 +76,7 @@ invocation audit/fix.
   disconnect/pair/unpair/gain/mute/autostart/shutdown, token stripping and no
   token in logs/errors.
 - **Web UI** (`src/api.rs` embedding `web/`): current strict
-  Material 3 `index.html` (178,724 B, sha256
+  Material 3 `index.html` (179,062 B, sha256
   `b22ad1bb4ddbe98f02c380966c75c89e760099dd089204024b07caa5236aa9ea`) and
   `favicon.svg` (947 B, sha256 `333bac…9340`), RTL Arabic branding, USB/ADB
   alert with `/api/host` refresh and official Platform-Tools/terms/download
@@ -101,6 +106,71 @@ invocation audit/fix.
   list/device/test, doctor 9-check JSON/GOARCH mapping (config, audio, daemon,
   adb, session, browser, autostart, systemd, runtime) with distro/install
   hints, phone states and closing-page note.
+
+## Windows implementation (release candidate)
+
+Windows x86_64 builds from the same crate with zero external Cargo crates and
+a cross-build from Linux (`x86_64-pc-windows-gnu`). Windows support is
+included in this release candidate and has **not** been tested on real
+Windows or a VM yet; the owner will validate it on real Windows/a VM before
+release.
+
+- **WASAPI audio** (`src/audio_win.rs`, `src/win_shim.c`): a small C shim
+  calls WASAPI/COM directly (device enumeration, shared-mode event-driven
+  render into VB-CABLE `CABLE Input`, reopen on device/service change,
+  diagnostics and tone test); no external audio crate. Without VB-CABLE the
+  daemon reports a clear message, does not crash, and pairing/Wi-Fi still
+  work. `sawt audio list|device NAME|test` and `sawt doctor` cover Windows
+  audio diagnostics.
+- **Autostart and launcher** (`src/autostart_windows.rs`, `src/win_autostart.rs`,
+  `src/bin/sawt_launch.rs`, `src/desktop_windows.rs`): opt-in and off by
+  default; `sawt autostart on` writes one per-user `REG_SZ` value `Sawt+` under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` whose command is
+  `"sawt-launch.exe" autostart` (quoted absolute launcher path), with no admin
+  service and no browser at login. The GUI-subsystem `sawt-launch.exe` opens
+  the UI/daemon on Start-menu launch and starts the daemon without a browser
+  with the `autostart` argument. Desktop shortcuts are Linux-only; the Windows
+  installer creates the Start menu entry.
+- **Paths and CLI** (`src/config.rs`, `src/main.rs`): settings/state live in
+  `%LOCALAPPDATA%\sawt-plus` (`config.toml`, 0600 `api.token`, `daemon.log`,
+  `daemon.lock`, runtime dir); only `%LOCALAPPDATA%\Programs\SawtPlus` is the
+  installer's per-user app folder. The Windows binary exposes the same
+  commands as Linux (`daemon`, `shutdown`, `web`, `status`, `logs`, `discover`,
+  `pair`, `unpair`, `connect`, `disconnect`, `gain`, `mute`, `audio`, `doctor`,
+  `autostart`, `autolaunch`, `adb`, `version`, `help`), with Windows doctor
+  checks for VB-CABLE, Platform-Tools/adb, read-only firewall status, HKCU Run
+  autostart, ShellExecuteW browser availability and runtime dir.
+- **Requirements and hidden setup helper** (`src/requirements.rs`,
+  `src/setup.rs`, `src/win_setup.c`, `src/lib.rs`): detection for
+  Platform-Tools/adb (missing/unauthorized/USB-debugging-off messages in
+  Arabic), VB-CABLE states (missing/inactive/reboot-needed/active with
+  VB-Audio official download/donation links and non-affiliation note), and a
+  read-only Windows Firewall check with manual allow guidance and the
+  `sawt pair IP:8765 CODE` fallback. The hidden `sawt setup
+  check|apply|manual-links` helper is internal to the NSIS installer: pure
+  Rust ZIP/DEFLATE/CRC32 and XML/HTML/URL parsing is unit-tested on Linux;
+  `win_setup.c` handles urlmon download, WinVerifyTrust/official signer
+  checks (Google LLC for Platform-Tools, BUREL VINCENT for VB-CABLE) and the
+  vendor's visible UAC launch. Downloads happen only after explicit
+  consent/terms from official hosts; neither Platform-Tools nor VB-CABLE files
+  are bundled or redistributed.
+- **Packaging** (`build.rs`, `packaging/windows/`, `scripts/build-windows.sh`,
+  `scripts/package-windows.sh`): `build.rs` compiles/links the C shims and
+  static mbedTLS for `windows-gnu`, links Windows system libraries, and
+  produces `sawt.exe` + `sawt-launch.exe`; the scripts build static mbedTLS
+  for mingw, run `cargo --offline --release --target
+  x86_64-pc-windows-gnu --bins`, and create the per-user NSIS setup
+  `dist/windows/sawt-plus-windows-x86_64-setup.exe`, the portable
+  `dist/windows/sawt-plus-windows-x86_64-portable.zip` (with internal
+  `SHA256SUMS`) and `dist/windows/SHA256SUMS`. Neither script downloads
+  anything. Binaries/installer are unsigned (SmartScreen "Unknown publisher").
+- **Validation status:** Linux tests/checkers and a partial Wine smoke test
+  only. Real Windows/VM validation is still pending for COM/WASAPI/VB-CABLE,
+  UAC, installer custom pages/layout, firewall, device changes, service
+  restart, smartcard and similar behavior; ARM64 Windows is not built or
+  supported. `cargo test --no-run --target x86_64-pc-windows-gnu`/Wine smoke
+  are partial validation only.
+
 ## TLS implementation and license facts
 
 - TLS is **mbedTLS 3.6.8** through `src/mbedtls_shim.c`; the shim owns
@@ -110,7 +180,10 @@ invocation audit/fix.
   x86_64 musl build sets `SAWT_MBEDTLS_STATIC_DIR` to the verified
   `.toolchain/mbedtls-musl/install` prefix and compiles/links the shim and
   static `libmbedtls.a`/`libmbedx509.a`/`libmbedcrypto.a` (plus
-  `libeverest.a`/`libp256m.a`) with `musl-gcc`/`ar`.
+  `libeverest.a`/`libp256m.a`) with `musl-gcc`/`ar`. The Windows x86_64
+  cross-build builds the same static mbedTLS 3.6.8 for mingw with
+  `x86_64-w64-mingw32-gcc`/`ar` and links it (plus the shims) into
+  `sawt.exe`; no third-party DLLs are imported.
 - Rationale: **zero crates** and fully offline builds; TLS 1.2 + TLS 1.3;
   small footprint; primary-source facts: mbedTLS is dual-licensed
   **Apache-2.0 OR GPL-2.0-or-later**, the **3.6 LTS** branch is maintained
@@ -135,12 +208,13 @@ cargo build --release --offline
 ```
 
 Current verification: `cargo fmt --check`, clippy `-D warnings`, and release
-build are green; `cargo test --offline` reports **201 passed, 8 ignored**
-(131 lib unit tests including host checks, 3 binary unit tests, and
-integration suites `adb_startup` 7, `adb_transport` 1, `api_r2` 10, `cli` 2,
-`cli_r2` 14, `host_r5` 2, `parity_r4` 9, `tls_ws` 11,
-`transport_preference` 3, `web_r3` 8; `manual_r1` 3 ignored +
-`manual_r4` 5 ignored).
+build are green; `cargo test --offline` reports **221 passed, 8 ignored**
+(151 lib unit tests including host/Windows requirements/setup-helper parsing,
+3 binary unit tests, and integration suites `adb_startup` 7,
+`adb_transport` 1, `api_r2` 10, `cli` 2, `cli_r2` 14, `host_r5` 2,
+`parity_r4` 9, `tls_ws` 11, `transport_preference` 3, `web_r3` 8;
+`manual_r1` 3 ignored + `manual_r4` 5 ignored). The Material 3 web checker
+passes **58/58** checks.
 `transport_preference` is the deterministic fake-adb/TLS-mock-phone transition
 matrix for `auto`/`usb`/`wifi` (start with cable, unplug fallback, replug
 takeover, Wi-Fi unavailable then enabled, no-cable Wi-Fi, cable flicker and
@@ -220,6 +294,44 @@ distribution-container runtime tests (Alpine, Debian, Arch, openSUSE, etc.;
 the static binary was run on the current Fedora glibc host only), and actual
 OpenRC/dinit environment proofs. The release tarball contains x86_64 only (no
 ARM64 placeholder).
+
+## Windows x86_64 cross-build (3.0.0 release candidate)
+
+Requirements on the Fedora Linux build host: system `mingw64-gcc`,
+`mingw32-nsis`, `rust-std-static-x86_64-pc-windows-gnu`, `cmake`, `make`; the
+local source tree `.toolchain/src/mbedtls-3.6.8/` extracted from the verified
+`.toolchain/src/mbedtls-3.6.8.tar.bz2` (SHA-256
+`bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`); and
+`cargo`/`rustc` with the `x86_64-pc-windows-gnu` target. Neither script
+downloads anything:
+
+```bash
+./scripts/build-windows.sh
+./scripts/package-windows.sh
+```
+
+`scripts/build-windows.sh` builds static mbedTLS for mingw into ignored
+`.toolchain/mbedtls-mingw/install`, compiles/links the shims, and runs
+`cargo build --offline --release --target x86_64-pc-windows-gnu --bins`
+producing `sawt.exe` and `sawt-launch.exe` under `dist/windows/`.
+`scripts/package-windows.sh` builds `dist/windows/sawt-plus-windows-x86_64-setup.exe`
+(NSIS per-user installer with Requirements page/consent downloads, Start menu
+entry and uninstall keep/delete prompt), `dist/windows/sawt-plus-windows-x86_64-portable.zip`
+(internal `SHA256SUMS`; unzip and run `sawt-launch.exe`/`sawt.exe`) and
+`dist/windows/SHA256SUMS`. Binaries/installer are unsigned; SmartScreen may
+warn "Unknown publisher". See `THIRD_PARTY_NOTICES.md` for mbedTLS, Rust
+std windows-gnu, NSIS and mingw-w64 notices.
+
+### Windows validation status (honest)
+
+Only Linux tests/checkers and a partial Wine smoke test have been run
+(`sawt.exe version`, `help` hiding `setup`, `setup check`/`apply` parsing and
+downloads, silent install/uninstall). Real Windows/VM validation is still
+pending and must cover COM/WASAPI/VB-CABLE audio, device changes, installer
+custom pages/visual layout, UAC/VB-CABLE live install, firewall, service
+restart, smartcard and other platform behavior. Windows ARM64 is not built or
+supported for now. Windows is included in this release candidate and awaits
+owner validation before release.
 
 ### Static x86_64 measurements (isolated, same harness as R4)
 
@@ -341,7 +453,10 @@ prototype (no full CLI/API/UI/autostart/desktop).
 
 ## Caveats
 
-- Linux only; there is no Windows implementation or Windows parity claim.
+- Linux x86_64 is tested/supported. Windows x86_64 is included in this release
+  candidate and awaits owner validation on real Windows/a VM; it has not been
+  tested on real Windows yet (Linux tests + partial Wine smoke only). Windows
+  ARM64 is not built/unsupported for now; macOS is unsupported.
 - Real phone tests over Wi‑Fi and USB/ADB remain separate (manager/user
   session); all R4 measurements use simulated WSS and fake ADB transports.
   Real phone Wi‑Fi/USB tests are performed/recorded in the final session

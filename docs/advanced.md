@@ -77,6 +77,73 @@ Alternative: build the tarball from source using the instructions in
 [daemon/README.md](../daemon/README.md) (`scripts/build-linux-static.sh` and
 `scripts/package-linux.sh`), then extract it and run `./install.sh` as above.
 
+### Windows computer (release candidate)
+
+**Validation status:** Windows x86_64 support is included in this release
+candidate on branch `windows-rust`. It has **not** been tested on real
+Windows or a VM yet and awaits owner validation before release. Linux tests
+and a partial Wine smoke test exist; real Windows/VM validation of installer
+pages, WASAPI/VB-CABLE audio, UAC, firewall, device changes, service restarts
+and similar items is still pending. Windows ARM64 is not built and not
+supported for now.
+
+**Manual requirements (no package manager commands on Windows):**
+
+- **VB-CABLE** from VB-Audio is required for any audio output. Sawt+ writes to
+  `CABLE Input`; meeting/recording apps record from or select `CABLE Output`.
+  VB-CABLE is donationware (donations optional via
+  <https://shop.vb-audio.com/en/win-apps/11-vb-cable.html>); Sawt+ is not
+  affiliated with VB-Audio. Official page:
+  <https://vb-audio.com/Cable/>. Download it, run its installer as
+  administrator, and reboot Windows if asked so CABLE Input/CABLE Output
+  appear. Without VB-CABLE there is no audio output: Sawt+ shows a clear
+  message, does not crash, and pairing/Wi-Fi still work.
+- **Android Platform-Tools (`adb`) — USB only:** official page
+  <https://developer.android.com/tools/releases/platform-tools>, fixed ZIP
+  <https://dl.google.com/android/repository/platform-tools-latest-windows.zip>,
+  subject to the [Android SDK Terms](https://developer.android.com/studio/terms).
+  Unzip and either add it to `PATH` or copy `adb.exe`, `AdbWinApi.dll` and
+  `AdbWinUsbApi.dll` into `%LOCALAPPDATA%\Programs\SawtPlus`. Enable USB
+  debugging on the phone and accept the computer's prompt. Wi-Fi needs neither
+  `adb` nor an internet connection. Missing `adb`, an unauthorized phone or
+  disabled USB debugging produce clear Arabic messages; adb windows run hidden.
+
+**Installer and portable ZIP:**
+
+- The per-user installer `sawt-plus-windows-x86_64-setup.exe` installs into
+  `%LOCALAPPDATA%\Programs\SawtPlus` without administrator rights, adds a
+  **Sawt+ (صوت+)** Start menu entry (which runs `sawt-launch.exe`, starts the
+  daemon if needed and opens the UI), creates no desktop shortcut and leaves
+  autostart off. The binaries and installer are unsigned (no Authenticode
+  signature for Sawt+), so SmartScreen may warn "Unknown publisher": choose
+  **More info → Run anyway**.
+- The optional **Requirements** page offers Platform-Tools (Google; USB only)
+  and VB-CABLE (VB-Audio; audio output) downloads only after you proceed from the Requirements page (the missing optional
+  checkboxes are pre-checked by default and can be unticked; for USB tools you
+  must also tick the Android SDK Terms acceptance before downloading). The downloads
+  contact Google/VB-Audio servers and reveal your IP address to them; Sawt+
+  never bundles or redistributes these files. VB-CABLE's own installer shows a
+  visible Windows UAC administrator prompt (Sawt+ never elevates silently).
+- The installer verifies downloaded Platform-Tools against Google's official
+  repository metadata (stable package size and SHA-1 plus Authenticode signer
+  Google LLC) and VB-CABLE's archive/signer (BUREL VINCENT) before running its
+  visible installer. Sawt+ itself remains unsigned; removing the SmartScreen
+  warning would require a paid trusted code-signing certificate.
+- On failure, the failure page shows a reason and offers **Manual
+  Installation** (opens the official page only on click), **Check and
+  complete** (retries only still-missing items) and **Continue installation**
+  (installs Sawt+ regardless). Manual links and steps are listed under the
+  Windows requirements in the main README. The installer never downloads or
+  installs Platform-Tools or VB-CABLE files as bundled components.
+- The portable ZIP `sawt-plus-windows-x86_64-portable.zip` needs no installer:
+  extract it anywhere and run `sawt-launch.exe` or `sawt.exe` from the folder.
+  It contains an internal `SHA256SUMS` covering its files and creates no Start
+  menu shortcut or uninstall entry. The release candidate deliverables will be
+  attached to the release after owner validation.
+- **Paths on Windows:** settings and state live in `%LOCALAPPDATA%\sawt-plus`
+  (`config.toml`, `api.token`, `daemon.log`, `daemon.lock`); the per-user
+  install folder is `%LOCALAPPDATA%\Programs\SawtPlus`.
+
 ## Running and pairing
 
 1. Open the **Sawt+** app on the phone.
@@ -92,10 +159,15 @@ The browser opens at `http://127.0.0.1:8787`. Select the phone, enter the
 pairing code, and start streaming. After the first pairing, the connection is
 automatic.
 
+On Windows, open **Sawt+ (صوت+)** from the Start menu, or run `sawt.exe web`
+from `%LOCALAPPDATA%\Programs\SawtPlus` (or the extracted portable folder);
+the same local page opens at `http://127.0.0.1:8787`.
+
 To stop the computer daemon from the page itself, use the **power button** in
 the top bar; this closes the daemon and the page only, while the phone keeps
 recording until you stop it in the app or from its notification.
-`sawt shutdown` does the same from the terminal.
+`sawt shutdown` (`sawt.exe shutdown` on Windows) does the same from the
+terminal.
 
 Alternative from the terminal:
 
@@ -104,7 +176,10 @@ sawt discover
 sawt pair PHONE_IP:8765 123456
 ```
 
-Replace the address and code with the ones shown on your devices.
+On Windows use `sawt.exe discover` and `sawt.exe pair IP:8765 CODE`; the
+`pair` command is also the manual fallback when firewall/discovery blocks
+Wi-Fi discovery. Replace the address and code with the ones shown on your
+devices.
 
 ## Select the microphone
 
@@ -120,14 +195,27 @@ sawt mute on
 If the source does not appear, install `pavucontrol` and open it to make sure
 **Sawt+** is selected as the default source.
 
+On Windows the audio chain is **CABLE Input** (written by Sawt+ through
+WASAPI) to **CABLE Output** (selected as the microphone in your
+meeting or recording app). Use the UI **Input level** control or
+`sawt.exe gain 1.5x` / `sawt.exe mute on`. Check devices with
+`sawt.exe audio list`; `sawt.exe audio device "CABLE Input"` selects a
+different render endpoint and `sawt.exe doctor` reports VB-CABLE state.
+
 ## Updating and removal
 
 - **Update the app**: download the latest APK and install it over the current
   version.
 - **Remove the app**: `adb uninstall com.sawtplus.app`, or uninstall it from
   Android settings.
-- **Remove the computer program**: delete `~/.local/bin/sawt` and, optionally,
-  `~/.config/sawt-plus`.
+- **Remove the computer program (Linux)**: delete `~/.local/bin/sawt` and,
+  optionally, `~/.config/sawt-plus`.
+- **Remove the computer program (Windows)**: use Windows Settings → Apps or
+  run `uninstall.exe` in `%LOCALAPPDATA%\Programs\SawtPlus`. Uninstall stops
+  the daemon and removes the shortcut, installed files and uninstall entry; it
+  asks whether to **keep** or **delete** settings and pairings
+  (`%LOCALAPPDATA%\sawt-plus`). For the portable ZIP, delete the extracted
+  folder and optionally `%LOCALAPPDATA%\sawt-plus`.
 
 ## Desktop shortcuts
 
@@ -172,6 +260,21 @@ again after moving or replacing it. Switching desktop environment or init
 system does not move the entry: run `sawt autostart on` again so the single
 layer matches the new environment.
 
+### Windows (per-user Registry Run + launcher)
+
+Windows autostart is opt-in and off by default. `sawt.exe autostart on`
+writes one per-user `REG_SZ` value named `Sawt+` under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` whose command is
+`"sawt-launch.exe" autostart` (the absolute installed launcher path quoted).
+There is no admin service and no browser opens at login: `sawt-launch.exe`
+starts the daemon if needed. `sawt.exe autostart off` removes the value and
+`sawt.exe autostart status` reports whether it is enabled, up to date, and
+where it points; the web **Settings → Start with computer** switch uses the
+same mechanism. Keep `sawt-launch.exe` beside `sawt.exe`, and rerun
+`sawt.exe autostart on` after moving the folder. The Start menu entry also
+runs `sawt-launch.exe` to open the UI; autostart runs it with the `autostart`
+argument without opening a browser.
+
 ## Verifying file integrity
 
 The Linux tarball includes a `SHA256SUMS` file covering its contents. After
@@ -180,6 +283,19 @@ extracting it, verify the files from inside the extracted directory:
 ```bash
 sha256sum -c SHA256SUMS
 ```
+
+The portable Windows ZIP contains an internal `SHA256SUMS` covering its files
+(verify after extraction with the same command on Linux or with PowerShell
+`Get-FileHash`/`certutil` on Windows). The release candidate's
+`dist/windows/SHA256SUMS` (produced by `scripts/package-windows.sh`) covers
+`sawt-plus-windows-x86_64-setup.exe`, `sawt-plus-windows-x86_64-portable.zip`,
+`sawt.exe` and `sawt-launch.exe`. Download verification/signature note: the
+Sawt+ binaries and installer are **unsigned** (no Authenticode signature;
+SmartScreen may say "Unknown publisher" — **More info → Run anyway**), while
+files downloaded by the installer are verified against official metadata and
+their publishers' signatures (Google LLC for Platform-Tools, BUREL VINCENT for
+VB-CABLE) before use. Do not expect an Authenticode signature on Sawt+
+artifacts.
 
 ## CLI reference
 
@@ -209,6 +325,22 @@ Most commands start `sawt daemon` in the background (detached, log at
 `~/.config/sawt-plus/daemon.log`) if the API is not reachable. Set
 `SAWT_NO_AUTOSTART=1` to require an explicit daemon.
 
+### Windows CLI (`sawt.exe`)
+
+Run `sawt.exe` from `%LOCALAPPDATA%\Programs\SawtPlus` (installed) or from
+the extracted portable folder. The same command set is available:
+`daemon`, `shutdown`, `web`, `status`, `logs`, `discover`, `pair`, `unpair`,
+`connect`, `disconnect`, `gain`, `mute`, `audio`, `doctor`, `autostart`,
+`autolaunch`, `adb`, `version` and `help` (aliases and flags match Linux).
+Config, token, log, lock and runtime live in `%LOCALAPPDATA%\sawt-plus`
+(`config.toml`, `api.token`, `daemon.log`, `daemon.lock`). Desktop shortcuts
+are Linux-only; the Windows installer creates the Start menu entry instead.
+The hidden `sawt.exe setup check|apply|manual-links` helper is internal to the
+installer and is not listed in help. Common Windows checks:
+`sawt.exe web`, `sawt.exe status`, `sawt.exe doctor`,
+`sawt.exe disconnect`, `sawt.exe shutdown`,
+`sawt.exe autostart on|off|status`, `sawt.exe help`.
+
 ## Discovery and the firewall
 
 Discovery tries three layers and merges the results:
@@ -236,6 +368,14 @@ $ sudo ufw allow 5353/udp
 
 The active scan works without the mDNS exception, as long as the phone accepts
 connections on port 8765 in the local network.
+
+On Windows discovery uses mDNS multicast plus the local `/24` scan and does
+not use `avahi-browse`. Windows Firewall may block the phone over Wi-Fi:
+allow **Sawt+** or TCP port **8765** manually in Windows Firewall settings
+(Sawt+ never changes firewall rules automatically). `sawt.exe doctor` and the
+web Requirements card report a read-only firewall status. If discovery is
+blocked, use `sawt.exe pair IP:8765 CODE` as the fallback. The web interface
+listens on `127.0.0.1` only.
 
 ## Input level
 
@@ -312,11 +452,29 @@ with the original `audiosource` app.
   both are multipliers.
 - **Stream stops in the background**: disable battery optimization for the app.
 - **ADB not found**: install Android platform tools and re-check `adb devices`.
+- **Windows no audio / VB-CABLE or CABLE Input missing**: install VB-CABLE from
+  VB-Audio, reboot Windows if asked, and select **CABLE Output** in the
+  meeting/recording app. Without VB-CABLE there is no audio output (Sawt+
+  shows a clear message and does not crash; pairing/Wi-Fi still work).
+- **Windows USB issue**: missing Platform-Tools, an unauthorized phone or
+  disabled USB debugging produce clear Arabic messages; adb windows run
+  hidden. Check `sawt.exe doctor` and accept the phone's USB debugging prompt.
+- **Windows firewall**: allow Sawt+ or TCP port 8765 manually, or use
+  `sawt.exe pair IP:8765 CODE`.
+- **Windows SmartScreen "Unknown publisher"**: Sawt+ binaries/installer are
+  unsigned; choose **More info → Run anyway**.
+- **Windows logs/config**: `%LOCALAPPDATA%\sawt-plus` (`config.toml`,
+  `api.token`, `daemon.log`, `daemon.lock`). `sawt.exe logs` shows recent log
+  lines. If the installer's optional requirements download fails, use the
+  failure page's **Manual Installation** / **Check and complete** buttons or
+  the manual official links in the README; requirement failures never block
+  installing Sawt+.
 - **`sawt: command not found`**: add `~/.local/bin` to `PATH`.
 - **The web page says it needs the local access token**: open it with `sawt web`
   (or use the URL printed by `sawt web --no-open`). The token lives in
   `~/.config/sawt-plus/api.token` with mode `0600`; the browser receives it
-  once and keeps it in an HttpOnly cookie.
+  once and keeps it in an HttpOnly cookie. On Windows the token is in
+  `%LOCALAPPDATA%\sawt-plus\api.token`.
 
 ## Project layout
 
@@ -325,9 +483,25 @@ with the original `audiosource` app.
   into the daemon.
 - `assets/icons/`: desktop icon PNGs (48/64/128/256/512 px).
 - `app/`: Android app source (Java, Material 3).
-- `packaging/`: Linux desktop entry and user-level installer files.
-- `scripts/`: static build, packaging, UI checks, Android setup, and
+- `packaging/`: Linux desktop entry and user-level installer files; Windows
+  NSIS installer and Arabic/English install guides under `packaging/windows/`.
+- `scripts/`: static build, Windows cross-build/packaging
+  (`build-windows.sh`, `package-windows.sh`), UI checks, Android setup, and
   performance tools.
+
+### Windows build from Linux (developer note)
+
+`scripts/build-windows.sh` cross-builds the Windows x86_64 binaries with
+mingw (static mbedTLS 3.6.8 built from the verified local source) and
+`scripts/package-windows.sh` creates the NSIS installer, portable ZIP and
+`dist/windows/SHA256SUMS`; neither downloads anything. Requirements for a
+Fedora build host are `mingw64-gcc`, `mingw32-nsis`,
+`rust-std-static-x86_64-pc-windows-gnu`, `cmake` and `make`, plus the approved
+local mbedTLS tarball `.toolchain/src/mbedtls-3.6.8.tar.bz2` (SHA-256
+`bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b`). The
+Windows implementation uses a WASAPI C shim with direct COM calls and zero
+external Cargo crates. Only Linux tests/checkers and a partial Wine smoke test
+have run; real Windows/VM validation remains pending before release.
 
 ## Protocol
 
