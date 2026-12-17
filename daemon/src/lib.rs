@@ -31,6 +31,7 @@ pub mod queue;
 pub mod sys;
 pub mod timefmt;
 pub mod tls;
+pub mod win_autostart;
 pub mod ws;
 
 pub const VERSION: &str = "3.0.0";

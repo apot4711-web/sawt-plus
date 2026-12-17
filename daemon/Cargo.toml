@@ -12,6 +12,10 @@ path = "src/lib.rs"
 name = "sawt"
 path = "src/main.rs"
 
+[[bin]]
+name = "sawt-launch"
+path = "src/bin/sawt_launch.rs"
+
 [dependencies]
 
 [profile.release]

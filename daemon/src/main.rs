@@ -1278,6 +1278,7 @@ fn go_arch() -> String {
     go_arch_from(env::consts::ARCH, cfg!(target_endian = "big"))
 }
 
+#[cfg(not(windows))]
 fn run_doctor(args: &[String]) -> i32 {
     let as_json = has_flag(args, &["--json", "-j"]);
     let cfg_res = config::load();
@@ -1519,6 +1520,179 @@ fn run_doctor(args: &[String]) -> i32 {
     let phone = host::phone_status(Duration::from_secs(2));
     println!("  [info] phone: {}", phone.state);
     println!("  [info] {}", phone.detail);
+    println!("  [info] {}", host::CLOSING_PAGE_EN);
+    println!("  [info] {}", host::CLOSING_PAGE_AR);
+    println!();
+    if failed {
+        println!("some checks failed");
+        1
+    } else {
+        println!("no blocking problems");
+        0
+    }
+}
+
+#[cfg(windows)]
+fn run_doctor(args: &[String]) -> i32 {
+    let as_json = has_flag(args, &["--json", "-j"]);
+    let cfg_res = config::load();
+    let cfg_err = cfg_res.as_ref().err().cloned();
+    let cfg = cfg_res.unwrap_or_else(|_| Config::new_default());
+    let mut checks: Vec<DoctorCheck> = Vec::new();
+    let mut add = |name: &str, status: &str, detail: String| {
+        checks.push(DoctorCheck {
+            name: name.to_string(),
+            status: status.to_string(),
+            detail,
+        });
+    };
+
+    if let Some(err) = &cfg_err {
+        add("config", "fail", err.clone());
+    } else if let Err(err) = config::ensure_private_dir(&config::dir()) {
+        add("config", "fail", err.to_string());
+    } else {
+        add("config", "ok", config::dir().to_string_lossy().into_owned());
+    }
+
+    add(
+        "audio",
+        "warn",
+        format!(
+            "Windows uses WASAPI with VB-CABLE (CABLE Input, https://www.vb-cable.com); WASAPI capture is not available yet in this build (configured endpoint: {})",
+            cfg.audio.device_match
+        ),
+    );
+
+    let mut daemon_running = false;
+    if let Ok(token) = config::load_api_token() {
+        let c = Client::new(&cfg.daemon.web_addr, &token);
+        daemon_running = c.alive();
+    }
+    if daemon_running {
+        add(
+            "daemon",
+            "ok",
+            format!("running on {}", cfg.daemon.web_addr),
+        );
+    } else {
+        add(
+            "daemon",
+            "warn",
+            "not running (sawt daemon, or: sawt status --start)".to_string(),
+        );
+    }
+
+    if let Some(path) = proc::look_path(&proc::adb_program()) {
+        add("adb", "ok", path.to_string_lossy().into_owned());
+    } else {
+        add(
+            "adb",
+            "warn",
+            format!(
+                "not found; {}",
+                host::adb_install_hint(&host::detect_distro())
+            ),
+        );
+    }
+
+    match autostart::status() {
+        Err(err) => add("autostart", "warn", err),
+        Ok(st) => {
+            if st.enabled {
+                let mut status = "ok".to_string();
+                let mut detail = format!("{} · {}", st.layer, st.path);
+                if !st.up_to_date {
+                    status = "warn".to_string();
+                    detail.push_str(" · outdated; run `sawt autostart on`");
+                }
+                add("autostart", &status, detail);
+            } else {
+                add(
+                    "autostart",
+                    "warn",
+                    format!(
+                        "disabled (opt-in) · detected {} · run `sawt autostart on` to add the HKCU Run value",
+                        st.detected
+                    ),
+                );
+            }
+        }
+    }
+
+    if browser::first_browser().is_some() {
+        add(
+            "browser",
+            "ok",
+            "Windows shell (ShellExecuteW) available".to_string(),
+        );
+    } else {
+        add(
+            "browser",
+            "warn",
+            "ShellExecuteW browser launcher unavailable; $BROWSER is invalid (sawt web prints the URL)"
+                .to_string(),
+        );
+    }
+
+    let runtime_dir = config::runtime_dir();
+    if !runtime_dir.as_os_str().is_empty() {
+        match config::ensure_private_dir(&runtime_dir) {
+            Ok(()) => add("runtime", "ok", runtime_dir.to_string_lossy().into_owned()),
+            Err(err) => add("runtime", "fail", err.to_string()),
+        }
+    }
+
+    add(
+        "firewall",
+        "info",
+        "Windows Firewall may ask to allow Sawt+ or port 8765; Sawt+ never changes firewall rules automatically; if the phone cannot connect, allow TCP 8765 for the app or use `sawt pair IP:8765 CODE`"
+            .to_string(),
+    );
+
+    let failed = checks.iter().any(|c| c.status == "fail");
+    if as_json {
+        let checks_j = J::Arr(
+            checks
+                .iter()
+                .map(|c| {
+                    J::Obj(vec![
+                        ("name".to_string(), J::str(&c.name)),
+                        ("status".to_string(), J::str(&c.status)),
+                        ("detail".to_string(), J::str(&c.detail)),
+                    ])
+                })
+                .collect(),
+        );
+        let root = J::Obj(vec![
+            ("version".to_string(), J::str(VERSION)),
+            ("os".to_string(), J::str("windows")),
+            ("arch".to_string(), J::str(go_arch())),
+            ("ok".to_string(), J::Bool(!failed)),
+            ("checks".to_string(), checks_j),
+        ]);
+        println!("{}", root.pretty());
+        return if failed { 1 } else { 0 };
+    }
+
+    println!("{APP} {VERSION} (windows/{})\n", go_arch());
+    for c in &checks {
+        println!("  [{:<4}] {:<7} {}", c.status, c.name, c.detail);
+    }
+    println!(
+        "\n  [info] platform Windows · config {} · log {}",
+        config::path().display(),
+        daemon_log_path().display()
+    );
+    println!(
+        "  [info] optional discovery: mDNS + active local network scan (no avahi-browse needed)"
+    );
+    let phone = host::phone_status(Duration::from_secs(2));
+    println!("  [info] phone: {}", phone.state);
+    println!("  [info] {}", phone.detail);
+    if !phone.detail_ar.is_empty() {
+        println!("  [info] {}", phone.detail_ar);
+    }
     println!("  [info] {}", host::CLOSING_PAGE_EN);
     println!("  [info] {}", host::CLOSING_PAGE_AR);
     println!();
@@ -1780,18 +1954,29 @@ fn run_adb(args: &[String]) -> i32 {
     }
 }
 
+#[cfg(not(windows))]
 fn self_binary() -> Result<String, String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     let exe = fs::canonicalize(&exe).unwrap_or(exe);
     Ok(exe.to_string_lossy().into_owned())
 }
 
+#[cfg(not(windows))]
 fn print_warnings(warnings: &[String]) {
     for w in warnings {
         eprintln!("warning: {w}");
     }
 }
 
+#[cfg(windows)]
+fn run_desktop(_args: &[String]) -> i32 {
+    eprintln!(
+        "sawt desktop: desktop shortcuts are managed by the Windows installer on Windows (this command is Linux-only)"
+    );
+    2
+}
+
+#[cfg(not(windows))]
 fn run_desktop(args: &[String]) -> i32 {
     let action = if !args.is_empty() && !args[0].starts_with('-') {
         args[0].clone()
@@ -1933,7 +2118,7 @@ fn run_install(args: &[String]) -> i32 {
 
 fn run_gradle(task: &str) -> i32 {
     let gradlew = if cfg!(windows) {
-        "./gradlew.bat"
+        "gradlew.bat"
     } else {
         "./gradlew"
     };
@@ -1978,6 +2163,7 @@ fn run_gradle(task: &str) -> i32 {
 // Helpers
 // ---------------------------------------------------------------------------
 
+#[cfg(not(windows))]
 fn print_help() {
     print!(
         r#"Sawt+ - use an Android device as a wireless microphone
@@ -2013,6 +2199,50 @@ Commands:
 Most commands start the headless daemon automatically if it is not running;
 status stays read-only unless you pass --start.
 The daemon log is at ~/.config/sawt-plus/daemon.log.
+
+Environment:
+  SAWT_NO_AUTOSTART         set to 1 to require an explicit daemon
+  ANDROID_SERIAL            ADB serial for the USB/ADB transport
+"#
+    );
+}
+
+#[cfg(windows)]
+fn print_help() {
+    print!(
+        r#"Sawt+ - use an Android device as a wireless microphone
+
+Usage:
+  sawt [command]
+
+Commands:
+  daemon              Run the headless daemon and local web API in this terminal
+  shutdown            Stop a daemon running in the background
+  web [--no-open]     Open the browser interface (starts the daemon if needed)
+  status [--json] [--start]  Show state; --start launches the daemon
+  logs [-n N]         Show recent daemon log lines
+  discover            Scan for Wi-Fi and USB/ADB devices
+  pair TARGET CODE    Pair by host:port and code (also accepts a sawtplus:// URI)
+  pair --no-connect   Pair only, do not start streaming
+  unpair [TARGET]     Forget a saved pairing (default: current device)
+  connect [TARGET]    Connect and stream (target: host:port, name, or adb:SERIAL)
+  disconnect, stop    Stop streaming
+  gain 1.5x           Set input level (0..8, or 0%..800%)
+  mute [on|off]       Mute or unmute the microphone (default: toggle)
+  audio [list]        List host audio devices (Windows: VB-CABLE "CABLE Input")
+  audio device NAME   Choose the Windows playback endpoint to write into
+  audio test [-d N]   Play a short tone to verify the audio path (daemon stopped)
+  doctor [--json]     Check the host: audio, daemon, adb, browser, autostart
+  autostart [on|off]  Start with Windows (Run registry, opt-in)
+  autolaunch [on|off] Launch the phone app over USB when it is not running
+  adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install
+  desktop [action]    Linux-only desktop shortcuts (unavailable on Windows)
+  version             Print the version
+  help                Show this help
+
+Most commands start the headless daemon automatically if it is not running;
+status stays read-only unless you pass --start.
+The daemon log is at %LOCALAPPDATA%\sawt-plus\daemon.log.
 
 Environment:
   SAWT_NO_AUTOSTART         set to 1 to require an explicit daemon

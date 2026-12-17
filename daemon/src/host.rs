@@ -8,12 +8,50 @@ use crate::adb;
 use crate::browser;
 use crate::json::J;
 use crate::proc;
+#[cfg(not(windows))]
 use std::env;
+#[cfg(not(windows))]
 use std::fs;
 use std::time::Duration;
 
 pub const DOCS_URL: &str =
     "https://github.com/apot4711-web/sawt-plus/blob/main/README.en.md#requirements";
+
+pub const WINDOWS_ADB_PAGE_URL: &str =
+    "https://developer.android.com/tools/releases/platform-tools";
+pub const WINDOWS_ADB_DOWNLOAD_URL: &str =
+    "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+pub const WINDOWS_ADB_TERMS_NOTE: &str = "Google Android Platform-Tools (Android SDK terms)";
+
+pub const PHONE_AR_MISSING: &str =
+    "أدوات USB (adb) غير موجودة. نزّل Android Platform-Tools من Google أو استخدم Wi-Fi بدونها.";
+pub const PHONE_AR_UNAUTHORIZED: &str =
+    "الهاتف موصول لكن لم يُصرّح لهذا الحاسوب. افتح الهاتف ووافق على «السماح بتصحيح USB» ثم أعد المحاولة.";
+pub const PHONE_AR_OFFLINE: &str =
+    "الهاتف غير متصل بـ adb. افصل الكابل وأعد توصيله ثم أعد المحاولة.";
+pub const PHONE_AR_USB_DEBUGGING_OFF: &str =
+    "يوجد كابل USB لكن تصحيح USB غير مفعّل أو لم يُقبل التصريح. فعّل خيارات المطوّر ← تصحيح USB ووافق على السماح.";
+pub const PHONE_AR_NOT_CONNECTED: &str = "لا يوجد هاتف USB موصول. Wi-Fi لا يحتاج أدوات إضافية.";
+pub const PHONE_AR_OK_PREFIX: &str = "هاتف USB مصرّح: ";
+pub const PHONE_AR_NO_PERMISSIONS: &str =
+    "لا توجد صلاحية للوصول إلى الهاتف عبر USB. ثبّت مشغّل USB الرسمي للهاتف أو أعد توصيل الكابل ووافق على السماح بتصحيح USB.";
+pub const PHONE_AR_ADB_ERROR_PREFIX: &str = "تعذّر تشغيل adb: ";
+pub const PHONE_AR_ADB_ERROR_SUFFIX: &str =
+    ". تحقق من تثبيت Android Platform-Tools وتوصيل الهاتف ثم أعد المحاولة.";
+
+pub fn platform_name() -> &'static str {
+    if cfg!(windows) {
+        "windows"
+    } else {
+        "linux"
+    }
+}
+
+pub fn windows_adb_hint() -> String {
+    format!(
+        "download Android Platform-Tools from {WINDOWS_ADB_PAGE_URL} (direct: {WINDOWS_ADB_DOWNLOAD_URL}; {WINDOWS_ADB_TERMS_NOTE}); Wi-Fi works without adb"
+    )
+}
 
 pub const INSTALL_FEDORA: &str = "sudo dnf install android-tools pulseaudio-utils pipewire";
 pub const INSTALL_DEBIAN: &str = "sudo apt install adb pipewire pipewire-pulse pulseaudio-utils";
@@ -127,13 +165,26 @@ pub fn distro_from_content(content: &str) -> Distro {
 
 /// Reads `/etc/os-release` (or `SAWT_OS_RELEASE_PATH` for isolated tests).
 pub fn detect_distro() -> Distro {
-    let path = env::var("SAWT_OS_RELEASE_PATH")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .unwrap_or_else(|| "/etc/os-release".to_string());
-    match fs::read_to_string(&path) {
-        Ok(content) => distro_from_content(&content),
-        Err(_) => Distro::default(),
+    #[cfg(windows)]
+    {
+        Distro {
+            id: "windows".to_string(),
+            id_like: String::new(),
+            pretty_name: "Windows".to_string(),
+            family: "windows",
+            install_command: String::new(),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let path = env::var("SAWT_OS_RELEASE_PATH")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "/etc/os-release".to_string());
+        match fs::read_to_string(&path) {
+            Ok(content) => distro_from_content(&content),
+            Err(_) => Distro::default(),
+        }
     }
 }
 
@@ -154,6 +205,9 @@ pub fn common_commands_text() -> String {
 }
 
 pub fn adb_install_hint(distro: &Distro) -> String {
+    if distro.id == "windows" {
+        return windows_adb_hint();
+    }
     if distro.known() {
         format!("install adb with: {}", distro.install_command)
     } else {
@@ -171,9 +225,24 @@ pub struct PhoneState {
     pub unauthorized: bool,
     pub usb_interface: bool,
     pub detail: String,
+    pub detail_ar: String,
 }
 
 pub fn classify_phone(
+    adb_available: bool,
+    adb_path: &str,
+    devices: Result<Vec<adb::Device>, String>,
+    usb_present: bool,
+    distro: &Distro,
+) -> PhoneState {
+    if cfg!(windows) {
+        classify_phone_windows(adb_available, adb_path, devices, usb_present)
+    } else {
+        classify_phone_unix(adb_available, adb_path, devices, usb_present, distro)
+    }
+}
+
+fn classify_phone_unix(
     adb_available: bool,
     adb_path: &str,
     devices: Result<Vec<adb::Device>, String>,
@@ -190,6 +259,7 @@ pub fn classify_phone(
                 "adb not found; USB/ADB needs Android platform-tools. {}. Wi-Fi works without adb.",
                 adb_install_hint(distro)
             ),
+            detail_ar: String::new(),
         };
     }
     match devices {
@@ -208,6 +278,7 @@ pub fn classify_phone(
                 unauthorized: false,
                 usb_interface: usb_present,
                 detail,
+                detail_ar: String::new(),
             }
         }
         Ok(list) => {
@@ -229,6 +300,7 @@ pub fn classify_phone(
                     unauthorized: false,
                     usb_interface: usb_present,
                     detail: format!("authorized USB device(s): {}", names.join(", ")),
+                    detail_ar: String::new(),
                 };
             }
             if list.iter().any(|d| d.state == "unauthorized") {
@@ -238,6 +310,7 @@ pub fn classify_phone(
                     unauthorized: true,
                     usb_interface: usb_present,
                     detail: "Phone is connected but USB debugging is not authorized on this computer yet. Unlock the phone, tap \"Allow USB debugging\" for this computer (check \"Always allow\"), then retry. If the dialog does not appear, unplug/replug the cable or run: adb kill-server && adb devices".to_string(),
+                    detail_ar: String::new(),
                 };
             }
             if list.iter().any(|d| d.state == "offline") {
@@ -247,6 +320,7 @@ pub fn classify_phone(
                     unauthorized: false,
                     usb_interface: usb_present,
                     detail: "Phone is listed as offline by adb. Unplug/replug the USB cable or restart adb: adb kill-server && adb devices".to_string(),
+                    detail_ar: String::new(),
                 };
             }
             if let Some(d) = list
@@ -259,6 +333,7 @@ pub fn classify_phone(
                     unauthorized: false,
                     usb_interface: usb_present,
                     detail: format!("adb has no permission to access {}; install Android udev rules (e.g. android-udev / plugdev group) and replug the cable.", d.serial),
+                    detail_ar: String::new(),
                 };
             }
             if usb_present {
@@ -268,6 +343,7 @@ pub fn classify_phone(
                     unauthorized: false,
                     usb_interface: true,
                     detail: "A USB ADB interface is present but adb lists no usable device. Enable USB debugging on the phone, unlock it, and accept the authorization prompt (check \"Always allow\"). If it is already authorized, unplug/replug the cable or run: adb kill-server && adb devices".to_string(),
+                    detail_ar: String::new(),
                 };
             }
             PhoneState {
@@ -276,6 +352,117 @@ pub fn classify_phone(
                 unauthorized: false,
                 usb_interface: false,
                 detail: "No USB/ADB device connected. Plug the phone in with a data cable and enable USB debugging; Wi-Fi needs nothing extra.".to_string(),
+                detail_ar: String::new(),
+            }
+        }
+    }
+}
+
+/// Windows phone/ADB classification with Arabic user-facing detail and no
+/// Linux/udev wording. Kept compiled on all targets for pure unit tests.
+pub fn classify_phone_windows(
+    adb_available: bool,
+    adb_path: &str,
+    devices: Result<Vec<adb::Device>, String>,
+    usb_present: bool,
+) -> PhoneState {
+    if !adb_available {
+        return PhoneState {
+            state: "missing",
+            missing: true,
+            unauthorized: false,
+            usb_interface: usb_present,
+            detail: format!(
+                "adb not found; USB/ADB needs Android platform-tools. {}",
+                windows_adb_hint()
+            ),
+            detail_ar: PHONE_AR_MISSING.to_string(),
+        };
+    }
+    match devices {
+        Err(err) => PhoneState {
+            state: "error",
+            missing: false,
+            unauthorized: false,
+            usb_interface: usb_present,
+            detail: format!(
+                "adb at {adb_path} failed: {err}. Check that Android Platform-Tools are installed and the USB cable is connected, then retry."
+            ),
+            detail_ar: format!("{PHONE_AR_ADB_ERROR_PREFIX}{err}{PHONE_AR_ADB_ERROR_SUFFIX}"),
+        },
+        Ok(list) => {
+            if list.iter().any(|d| d.state == "device") {
+                let names: Vec<String> = list
+                    .iter()
+                    .filter(|d| d.state == "device")
+                    .map(|d| {
+                        if d.model.is_empty() {
+                            d.serial.clone()
+                        } else {
+                            format!("{} ({})", d.serial, d.model)
+                        }
+                    })
+                    .collect();
+                return PhoneState {
+                    state: "ok",
+                    missing: false,
+                    unauthorized: false,
+                    usb_interface: usb_present,
+                    detail: format!("authorized USB device(s): {}", names.join(", ")),
+                    detail_ar: format!("{PHONE_AR_OK_PREFIX}{}", names.join(", ")),
+                };
+            }
+            if list.iter().any(|d| d.state == "unauthorized") {
+                return PhoneState {
+                    state: "unauthorized",
+                    missing: false,
+                    unauthorized: true,
+                    usb_interface: usb_present,
+                    detail: "Phone is connected but USB debugging is not authorized on this computer yet. Unlock the phone, tap \"Allow USB debugging\" for this computer (check \"Always allow\"), then retry. If the dialog does not appear, unplug/replug the cable or run: adb kill-server && adb devices".to_string(),
+                    detail_ar: PHONE_AR_UNAUTHORIZED.to_string(),
+                };
+            }
+            if list.iter().any(|d| d.state == "offline") {
+                return PhoneState {
+                    state: "offline",
+                    missing: false,
+                    unauthorized: false,
+                    usb_interface: usb_present,
+                    detail: "Phone is listed as offline by adb. Unplug/replug the USB cable or restart adb: adb kill-server && adb devices".to_string(),
+                    detail_ar: PHONE_AR_OFFLINE.to_string(),
+                };
+            }
+            if list.iter().any(|d| {
+                d.state == "no"
+                    || d.state.contains("no permissions")
+                    || d.state.contains("permission")
+            }) {
+                return PhoneState {
+                    state: "no_permissions",
+                    missing: false,
+                    unauthorized: false,
+                    usb_interface: usb_present,
+                    detail: "adb has no permission to access the phone; install the phone vendor's USB driver (or Google USB Driver), accept the USB debugging authorization prompt, and replug the cable.".to_string(),
+                    detail_ar: PHONE_AR_NO_PERMISSIONS.to_string(),
+                };
+            }
+            if usb_present {
+                return PhoneState {
+                    state: "usb_debugging_off",
+                    missing: false,
+                    unauthorized: false,
+                    usb_interface: true,
+                    detail: "A USB ADB interface is present but adb lists no usable device. Enable USB debugging on the phone, unlock it, and accept the authorization prompt (check \"Always allow\"). If it is already authorized, unplug/replug the cable or run: adb kill-server && adb devices".to_string(),
+                    detail_ar: PHONE_AR_USB_DEBUGGING_OFF.to_string(),
+                };
+            }
+            PhoneState {
+                state: "not_connected",
+                missing: false,
+                unauthorized: false,
+                usb_interface: false,
+                detail: "No USB/ADB device connected. Plug the phone in with a data cable and enable USB debugging; Wi-Fi needs nothing extra.".to_string(),
+                detail_ar: PHONE_AR_NOT_CONNECTED.to_string(),
             }
         }
     }
@@ -314,9 +501,18 @@ pub fn phone_state_to_j(phone: &PhoneState, distro: &Distro) -> J {
         ("unauthorized".to_string(), J::Bool(phone.unauthorized)),
         ("usb_interface".to_string(), J::Bool(phone.usb_interface)),
         ("detail".to_string(), J::str(&phone.detail)),
+        ("detail_ar".to_string(), J::str(&phone.detail_ar)),
         (
             "install_command".to_string(),
             J::str(&distro.install_command),
+        ),
+        (
+            "download_url".to_string(),
+            J::str(if cfg!(windows) {
+                WINDOWS_ADB_PAGE_URL
+            } else {
+                ""
+            }),
         ),
     ])
 }
@@ -329,6 +525,18 @@ pub struct AudioHost {
     pub detail: String,
 }
 
+#[cfg(windows)]
+pub fn audio_host() -> AudioHost {
+    AudioHost {
+        pactl: false,
+        server_ok: false,
+        server_kind: "wasapi".to_string(),
+        detail: "Windows audio uses WASAPI with VB-CABLE (CABLE Input, https://www.vb-cable.com)"
+            .to_string(),
+    }
+}
+
+#[cfg(not(windows))]
 pub fn audio_host() -> AudioHost {
     let Some(pactl) = proc::look_path("pactl") else {
         let distro = detect_distro();
@@ -393,8 +601,11 @@ impl HostReport {
         let phone = phone_status(Duration::from_secs(3));
         let audio = audio_host();
         let browser_path = browser::first_browser();
-        let avahi_browse =
-            proc::look_path("avahi-browse").map(|p| p.to_string_lossy().into_owned());
+        let avahi_browse = if cfg!(windows) {
+            None
+        } else {
+            proc::look_path("avahi-browse").map(|p| p.to_string_lossy().into_owned())
+        };
         Self {
             distro,
             phone,
@@ -405,15 +616,33 @@ impl HostReport {
     }
 
     pub fn to_j(&self) -> J {
-        let browser_detail = match &self.browser_path {
-            Some(p) => format!("browser opener available: {p}"),
-            None => "no browser opener found; install xdg-utils or set $BROWSER (sawt web prints the URL)".to_string(),
+        let browser_detail = if cfg!(windows) {
+            match &self.browser_path {
+                Some(p) => {
+                    format!("browser opener available: {p} (Windows Shell via ShellExecuteW)")
+                }
+                None => {
+                    "no usable browser opener found; $BROWSER is invalid (sawt web prints the URL)"
+                        .to_string()
+                }
+            }
+        } else {
+            match &self.browser_path {
+                Some(p) => format!("browser opener available: {p}"),
+                None => "no browser opener found; install xdg-utils or set $BROWSER (sawt web prints the URL)".to_string(),
+            }
         };
-        let discovery_detail = match &self.avahi_browse {
-            Some(p) => format!("avahi-browse available at {p} (optional mDNS discovery fallback)"),
-            None => "avahi-browse not found (optional; mDNS discovery falls back to the active local network probe; install avahi-utils/bind-tools if needed)".to_string(),
+        let discovery_detail = if cfg!(windows) {
+            "mDNS and active local network scan on Windows (ShellExecuteW shell available; no avahi-browse required)".to_string()
+        } else {
+            match &self.avahi_browse {
+                Some(p) => format!("avahi-browse available at {p} (optional mDNS discovery fallback)"),
+                None => "avahi-browse not found (optional; mDNS discovery falls back to the active local network probe; install avahi-utils/bind-tools if needed)".to_string(),
+            }
         };
         J::Obj(vec![
+            ("platform".to_string(), J::str(platform_name())),
+            ("os".to_string(), J::str(platform_name())),
             ("distro".to_string(), self.distro.to_j()),
             (
                 "install_command".to_string(),
@@ -514,6 +743,7 @@ mod tests {
         }
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn phone_states_are_understandable() {
         let d = distro_from_content("ID=fedora\n");
@@ -558,5 +788,128 @@ mod tests {
         assert!(hint.contains("zypper install"));
         assert!(hint.contains("apk add"));
         assert!(hint.contains(DOCS_URL));
+    }
+
+    #[test]
+    fn windows_adb_hint_has_official_urls_and_wifi_note() {
+        let hint = windows_adb_hint();
+        assert!(hint.contains(WINDOWS_ADB_PAGE_URL));
+        assert!(hint.contains(WINDOWS_ADB_DOWNLOAD_URL));
+        assert!(hint.contains("Wi-Fi works without adb"));
+        let win = Distro {
+            id: "windows".to_string(),
+            pretty_name: "Windows".to_string(),
+            family: "windows",
+            ..Default::default()
+        };
+        assert_eq!(adb_install_hint(&win), hint);
+        assert_eq!(
+            platform_name(),
+            if cfg!(windows) { "windows" } else { "linux" }
+        );
+    }
+
+    fn assert_arabic_digits_are_ascii(s: &str) {
+        for c in s.chars() {
+            if c.is_numeric() {
+                assert!(
+                    c.is_ascii_digit(),
+                    "non-ASCII digit {c:?} (U+{:04X}) in {s:?}",
+                    c as u32
+                );
+            }
+        }
+        for c in s.chars() {
+            assert!(
+                !('\u{0660}'..='\u{0669}').contains(&c) && !('\u{06F0}'..='\u{06F9}').contains(&c),
+                "Arabic-Indic digit {c:?} in {s:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn windows_phone_states_have_arabic_details_without_linux_terms() {
+        let unauth = adb::parse_devices_output(
+            "List of devices attached\nSER123\tunauthorized usb:1-1 transport_id:1\n",
+        );
+        let offline = adb::parse_devices_output(
+            "List of devices attached\nSER123\toffline usb:1-1 transport_id:1\n",
+        );
+        let noperm = adb::parse_devices_output(
+            "List of devices attached\nSER123\tno permissions (user in plugdev group; are your udev rules wrong?); see [http://developer.android.com/tools/device.html] usb:1-1 transport_id:1\n",
+        );
+        let okdev = adb::parse_devices_output(
+            "List of devices attached\nSER123\tdevice usb:1-1 model:Pixel_8 transport_id:1\n",
+        );
+        let cases: [(&str, PhoneState); 8] = [
+            (
+                "missing",
+                classify_phone_windows(false, "", Ok(vec![]), false),
+            ),
+            (
+                "error",
+                classify_phone_windows(true, r"C:\adb.exe", Err("boom".into()), false),
+            ),
+            (
+                "ok",
+                classify_phone_windows(true, r"C:\adb.exe", Ok(okdev.clone()), false),
+            ),
+            (
+                "unauthorized",
+                classify_phone_windows(true, r"C:\adb.exe", Ok(unauth.clone()), false),
+            ),
+            (
+                "offline",
+                classify_phone_windows(true, r"C:\adb.exe", Ok(offline.clone()), false),
+            ),
+            (
+                "no_permissions",
+                classify_phone_windows(true, r"C:\adb.exe", Ok(noperm), false),
+            ),
+            (
+                "usb_debugging_off",
+                classify_phone_windows(true, r"C:\adb.exe", Ok(vec![]), true),
+            ),
+            (
+                "not_connected",
+                classify_phone_windows(true, r"C:\adb.exe", Ok(vec![]), false),
+            ),
+        ];
+        for (want, p) in cases {
+            assert_eq!(p.state, want, "detail={}", p.detail);
+            assert!(!p.detail_ar.is_empty(), "missing Arabic detail for {want}");
+            assert_arabic_digits_are_ascii(&p.detail_ar);
+            for text in [&p.detail, &p.detail_ar] {
+                let lower = text.to_lowercase();
+                assert!(!lower.contains("udev"), "udev mentioned in {text}");
+                assert!(!lower.contains("linux"), "Linux mentioned in {text}");
+            }
+        }
+        let missing = classify_phone_windows(false, "", Ok(vec![]), false);
+        assert_eq!(missing.detail_ar, PHONE_AR_MISSING);
+        let unauthorized = classify_phone_windows(true, "adb", Ok(unauth.clone()), false);
+        assert_eq!(unauthorized.detail_ar, PHONE_AR_UNAUTHORIZED);
+        let offline = classify_phone_windows(true, "adb", Ok(offline), false);
+        assert_eq!(offline.detail_ar, PHONE_AR_OFFLINE);
+        let ok = classify_phone_windows(true, "adb", Ok(okdev), false);
+        assert!(ok.detail_ar.starts_with(PHONE_AR_OK_PREFIX));
+        assert!(ok.detail_ar.contains("Pixel_8"));
+        assert_eq!(
+            classify_phone_windows(true, "adb", Ok(unauth), true).detail,
+            "Phone is connected but USB debugging is not authorized on this computer yet. Unlock the phone, tap \"Allow USB debugging\" for this computer (check \"Always allow\"), then retry. If the dialog does not appear, unplug/replug the cable or run: adb kill-server && adb devices"
+        );
+        for s in [
+            PHONE_AR_MISSING,
+            PHONE_AR_UNAUTHORIZED,
+            PHONE_AR_OFFLINE,
+            PHONE_AR_USB_DEBUGGING_OFF,
+            PHONE_AR_NOT_CONNECTED,
+            PHONE_AR_OK_PREFIX,
+            PHONE_AR_NO_PERMISSIONS,
+            PHONE_AR_ADB_ERROR_PREFIX,
+            PHONE_AR_ADB_ERROR_SUFFIX,
+        ] {
+            assert_arabic_digits_are_ascii(s);
+        }
     }
 }

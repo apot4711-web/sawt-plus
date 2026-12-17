@@ -358,7 +358,7 @@ pub fn first_browser() -> Option<String> {
         }
         return None;
     }
-    Some("default browser (ShellExecuteW)".to_string())
+    Some(String::new())
 }
 
 #[cfg(test)]
@@ -438,5 +438,19 @@ mod tests {
         assert!(has_display());
         env::remove_var("WAYLAND_DISPLAY");
         env::remove_var("DISPLAY");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_shell_and_display_available() {
+        assert!(has_display());
+        assert_eq!(
+            split_windows_command("\"C:\\Program Files\\Browser\\browser.exe\" --flag").unwrap(),
+            vec![
+                "C:\\Program Files\\Browser\\browser.exe".to_string(),
+                "--flag".to_string()
+            ]
+        );
+        assert!(split_windows_command("\"unterminated").is_err());
     }
 }
