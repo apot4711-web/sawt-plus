@@ -17,10 +17,9 @@ use std::time::Duration;
 pub const DOCS_URL: &str =
     "https://github.com/apot4711-web/sawt-plus/blob/main/README.en.md#requirements";
 
-pub const WINDOWS_ADB_PAGE_URL: &str =
-    "https://developer.android.com/tools/releases/platform-tools";
-pub const WINDOWS_ADB_DOWNLOAD_URL: &str =
-    "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+pub use crate::requirements::ANDROID_SDK_TERMS_URL as WINDOWS_ADB_TERMS_URL;
+pub use crate::requirements::PLATFORM_TOOLS_DOWNLOAD_URL as WINDOWS_ADB_DOWNLOAD_URL;
+pub use crate::requirements::PLATFORM_TOOLS_PAGE_URL as WINDOWS_ADB_PAGE_URL;
 pub const WINDOWS_ADB_TERMS_NOTE: &str = "Google Android Platform-Tools (Android SDK terms)";
 
 pub const PHONE_AR_MISSING: &str =
@@ -49,7 +48,7 @@ pub fn platform_name() -> &'static str {
 
 pub fn windows_adb_hint() -> String {
     format!(
-        "download Android Platform-Tools from {WINDOWS_ADB_PAGE_URL} (direct: {WINDOWS_ADB_DOWNLOAD_URL}; {WINDOWS_ADB_TERMS_NOTE}); Wi-Fi works without adb"
+        "download Android Platform-Tools from {WINDOWS_ADB_PAGE_URL} (direct: {WINDOWS_ADB_DOWNLOAD_URL}; {WINDOWS_ADB_TERMS_NOTE}: {WINDOWS_ADB_TERMS_URL}); Wi-Fi works without adb"
     )
 }
 
@@ -493,7 +492,7 @@ pub fn phone_state_to_j(phone: &PhoneState, distro: &Distro) -> J {
     let path = proc::look_path(&proc::adb_program())
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
-    J::Obj(vec![
+    let mut fields = vec![
         ("available".to_string(), J::Bool(!phone.missing)),
         ("path".to_string(), J::str(path)),
         ("state".to_string(), J::str(phone.state)),
@@ -509,12 +508,30 @@ pub fn phone_state_to_j(phone: &PhoneState, distro: &Distro) -> J {
         (
             "download_url".to_string(),
             J::str(if cfg!(windows) {
-                WINDOWS_ADB_PAGE_URL
+                crate::requirements::PLATFORM_TOOLS_DOWNLOAD_URL
             } else {
                 ""
             }),
         ),
-    ])
+    ];
+    if cfg!(windows) {
+        fields.push((
+            "docs_url".to_string(),
+            J::str(crate::requirements::PLATFORM_TOOLS_PAGE_URL),
+        ));
+        fields.push((
+            "terms_url".to_string(),
+            J::str(crate::requirements::ANDROID_SDK_TERMS_URL),
+        ));
+        fields.push((
+            "hints".to_string(),
+            J::Arr(vec![
+                J::str(windows_adb_hint()),
+                J::str("Wi-Fi works without adb; USB/ADB uses Android Platform-Tools from Google under the Android SDK terms."),
+            ]),
+        ));
+    }
+    J::Obj(fields)
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -536,16 +553,28 @@ pub fn audio_host() -> AudioHost {
         server_kind: "wasapi".to_string(),
         ..Default::default()
     };
+    let page = crate::requirements::VBCABLE_PAGE_URL;
     match audio::list_devices() {
         Err(err) => {
             host.state = "missing".to_string();
             host.detail = format!(
-                "WASAPI enumeration failed: {err}; install VB-CABLE from https://www.vb-cable.com and reboot (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)"
+                "WASAPI enumeration failed: {err}; install VB-CABLE from {page} and reboot (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)"
             );
-            host.detail_ar = "تعذّر قراءة أجهزة الصوت عبر WASAPI؛ ثبّت كابل VB-CABLE من https://www.vb-cable.com وأعد تشغيل الجهاز".to_string();
+            host.detail_ar = format!(
+                "تعذّر قراءة أجهزة الصوت عبر WASAPI؛ ثبّت كابل VB-CABLE من {page} وأعد تشغيل الجهاز"
+            );
         }
         Ok(devices) => {
-            let (matched, found) = audio::match_device(&devices, DEFAULT_DEVICE_MATCH);
+            let configured = crate::config::load()
+                .map(|c| c.audio.device_match)
+                .unwrap_or_default();
+            let configured = configured.trim();
+            let pattern = if configured.is_empty() {
+                DEFAULT_DEVICE_MATCH
+            } else {
+                configured
+            };
+            let (matched, found) = audio::match_device(&devices, pattern);
             if found && matched.active {
                 let display = matched.display_name();
                 host.available = true;
@@ -564,13 +593,18 @@ pub fn audio_host() -> AudioHost {
                     matched.state
                 );
                 host.detail_ar = format!(
-                    "جهاز الصوت \"{display}\" من كابل VB-CABLE حالته {}؛ فعّله من إعدادات الصوت في Windows",
+                    "جهاز الصوت \"{display}\" من كابل VB-CABLE حالته {}؛ فعّله من إعدادات الصوت في ويندوز",
                     matched.state
                 );
             } else {
                 host.state = "missing".to_string();
-                host.detail = audio::missing_device_error(DEFAULT_DEVICE_MATCH, &devices);
-                host.detail_ar = "لم يتم العثور على CABLE Input من كابل VB-CABLE؛ ثبّت VB-CABLE من https://www.vb-cable.com وأعد تشغيل الجهاز".to_string();
+                host.detail = format!(
+                    "VB-CABLE not found: no playback device matches {pattern:?}; install VB-CABLE from {page} and reboot the computer (found: {}); VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio",
+                    audio::device_names(&devices)
+                );
+                host.detail_ar = format!(
+                    "لم يتم العثور على CABLE Input من كابل VB-CABLE؛ ثبّت VB-CABLE من {page} وأعد تشغيل الجهاز"
+                );
             }
         }
     }
@@ -638,6 +672,7 @@ pub struct HostReport {
     pub audio: AudioHost,
     pub browser_path: Option<String>,
     pub avahi_browse: Option<String>,
+    pub requirements: Option<crate::requirements::RequirementsReport>,
 }
 
 impl HostReport {
@@ -651,23 +686,31 @@ impl HostReport {
         } else {
             proc::look_path("avahi-browse").map(|p| p.to_string_lossy().into_owned())
         };
+        #[cfg(windows)]
+        let requirements = {
+            let device_match = crate::config::load()
+                .map(|c| c.audio.device_match)
+                .unwrap_or_default();
+            Some(crate::requirements::requirements_report(&device_match))
+        };
+        #[cfg(not(windows))]
+        let requirements = None;
         Self {
             distro,
             phone,
             audio,
             browser_path,
             avahi_browse,
+            requirements,
         }
     }
 
     pub fn to_j(&self) -> J {
         let browser_detail = if cfg!(windows) {
             match &self.browser_path {
-                Some(p) => {
-                    format!("browser opener available: {p} (Windows Shell via ShellExecuteW)")
-                }
+                Some(_) => "Windows shell (ShellExecuteW) is available".to_string(),
                 None => {
-                    "no usable browser opener found; $BROWSER is invalid (sawt web prints the URL)"
+                    "Windows shell (ShellExecuteW) unavailable; $BROWSER is invalid (sawt web prints the URL)"
                         .to_string()
                 }
             }
@@ -678,7 +721,7 @@ impl HostReport {
             }
         };
         let discovery_detail = if cfg!(windows) {
-            "mDNS and active local network scan on Windows (ShellExecuteW shell available; no avahi-browse required)".to_string()
+            "mDNS multicast + local /24 scan; avahi-browse is not used on Windows; if discovery is blocked by the network/firewall use sawt pair IP:8765 CODE".to_string()
         } else {
             match &self.avahi_browse {
                 Some(p) => format!("avahi-browse available at {p} (optional mDNS discovery fallback)"),
@@ -754,6 +797,13 @@ impl HostReport {
                     ("ar".to_string(), J::str(CLOSING_PAGE_AR)),
                     ("en".to_string(), J::str(CLOSING_PAGE_EN)),
                 ]),
+            ),
+            (
+                "requirements".to_string(),
+                match &self.requirements {
+                    Some(req) => req.to_j(),
+                    None => J::Null,
+                },
             ),
         ])
     }

@@ -1588,52 +1588,22 @@ fn run_doctor(args: &[String]) -> i32 {
     }
 
     let audio_pattern = if cfg.audio.device_match.trim().is_empty() {
-        audio::DEFAULT_DEVICE_MATCH
+        audio::DEFAULT_DEVICE_MATCH.to_string()
     } else {
-        cfg.audio.device_match.trim()
+        cfg.audio.device_match.trim().to_string()
     };
-    match audio::list_devices() {
-        Err(err) => add(
-            "audio",
-            "warn",
-            format!(
-                "WASAPI enumeration failed: {err}; install VB-CABLE from https://www.vb-cable.com and reboot (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)"
-            ),
-        ),
-        Ok(devices) => {
-            let (matched, found) = audio::match_device(&devices, audio_pattern);
-            if found && matched.active {
-                add(
-                    "audio",
-                    "ok",
-                    format!(
-                        "WASAPI ready; VB-CABLE endpoint \"{}\" (donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)",
-                        matched.display_name()
-                    ),
-                );
-            } else if found {
-                add(
-                    "audio",
-                    "warn",
-                    format!(
-                        "audio device \"{}\" is {}; enable it in the Windows sound settings; install VB-CABLE from https://www.vb-cable.com (found: {})",
-                        matched.display_name(),
-                        matched.state,
-                        audio::device_names(&devices)
-                    ),
-                );
-            } else {
-                add(
-                    "audio",
-                    "warn",
-                    format!(
-                        "{} (VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio)",
-                        audio::missing_device_error(audio_pattern, &devices)
-                    ),
-                );
-            }
-        }
-    }
+    let req = sawt_rust::requirements::requirements_report(&audio_pattern);
+
+    let audio_status = if req.vbcable.state == "active" {
+        "ok"
+    } else {
+        "warn"
+    };
+    add(
+        "audio",
+        audio_status,
+        format!("{} · {}", req.vbcable.detail_en, req.vbcable.detail_ar),
+    );
 
     let mut daemon_running = false;
     if let Ok(token) = config::load_api_token() {
@@ -1654,15 +1624,36 @@ fn run_doctor(args: &[String]) -> i32 {
         );
     }
 
-    if let Some(path) = proc::look_path(&proc::adb_program()) {
-        add("adb", "ok", path.to_string_lossy().into_owned());
+    let phone = host::phone_status(Duration::from_secs(2));
+    let pt = &req.platform_tools;
+    if pt.present {
+        let mut detail = pt.path.clone();
+        if !pt.method.is_empty() {
+            detail.push_str(&format!(" ({})", pt.method));
+        }
+        detail.push_str(&format!(" · {} · {}", pt.detail_en, pt.detail_ar));
+        let phone_problem = matches!(
+            phone.state,
+            "unauthorized" | "offline" | "usb_debugging_off" | "no_permissions" | "error"
+        );
+        if phone_problem {
+            detail.push_str(&format!(" · {} · {}", phone.detail, phone.detail_ar));
+            add("adb", "warn", detail);
+        } else {
+            if !phone.detail_ar.is_empty() {
+                detail.push_str(&format!(" · {}", phone.detail_ar));
+            }
+            add("adb", "ok", detail);
+        }
     } else {
         add(
             "adb",
             "warn",
             format!(
-                "not found; {}",
-                host::adb_install_hint(&host::detect_distro())
+                "{} · {} · {}",
+                pt.detail_en,
+                pt.detail_ar,
+                host::windows_adb_hint()
             ),
         );
     }
@@ -1714,11 +1705,17 @@ fn run_doctor(args: &[String]) -> i32 {
         }
     }
 
+    let firewall_status = if req.firewall.needs_attention {
+        "warn"
+    } else if req.firewall.supported {
+        "ok"
+    } else {
+        "info"
+    };
     add(
         "firewall",
-        "info",
-        "Windows Firewall may ask to allow Sawt+ or port 8765; Sawt+ never changes firewall rules automatically; if the phone cannot connect, allow TCP 8765 for the app or use `sawt pair IP:8765 CODE`"
-            .to_string(),
+        firewall_status,
+        format!("{} · {}", req.firewall.detail_en, req.firewall.detail_ar),
     );
 
     let failed = checks.iter().any(|c| c.status == "fail");
@@ -1737,10 +1734,12 @@ fn run_doctor(args: &[String]) -> i32 {
         );
         let root = J::Obj(vec![
             ("version".to_string(), J::str(VERSION)),
+            ("platform".to_string(), J::str("windows")),
             ("os".to_string(), J::str("windows")),
             ("arch".to_string(), J::str(go_arch())),
             ("ok".to_string(), J::Bool(!failed)),
             ("checks".to_string(), checks_j),
+            ("requirements".to_string(), req.to_j()),
         ]);
         println!("{}", root.pretty());
         return if failed { 1 } else { 0 };
@@ -1756,9 +1755,44 @@ fn run_doctor(args: &[String]) -> i32 {
         daemon_log_path().display()
     );
     println!(
-        "  [info] optional discovery: mDNS + active local network scan (no avahi-browse needed)"
+        "  [info] requirements all ok: {} · platform_tools present={} · VB-CABLE state={} present={} active={} · firewall needs_attention={}",
+        req.all_ok,
+        req.platform_tools.present,
+        req.vbcable.state,
+        req.vbcable.present,
+        req.vbcable.active,
+        req.firewall.needs_attention
     );
-    let phone = host::phone_status(Duration::from_secs(2));
+    if req.platform_tools.present {
+        println!(
+            "  [info] platform tools: present at {} ({})",
+            req.platform_tools.path, req.platform_tools.method
+        );
+    } else {
+        println!(
+            "  [info] platform tools: missing (USB/ADB needs Android Platform-Tools; Wi-Fi works without it)"
+        );
+    }
+    println!("  [info] platform tools: {}", req.platform_tools.detail_ar);
+    println!(
+        "  [info] VB-CABLE: {} · {}",
+        req.vbcable.detail_en, req.vbcable.detail_ar
+    );
+    println!(
+        "  [info] links: Platform-Tools {} · download {} · terms {}",
+        sawt_rust::requirements::PLATFORM_TOOLS_PAGE_URL,
+        sawt_rust::requirements::PLATFORM_TOOLS_DOWNLOAD_URL,
+        sawt_rust::requirements::ANDROID_SDK_TERMS_URL
+    );
+    println!(
+        "  [info] VB-CABLE page {} · donation {} · origin {} (Sawt+ is not affiliated with VB-Audio)",
+        sawt_rust::requirements::VBCABLE_PAGE_URL,
+        sawt_rust::requirements::VBCABLE_DONATION_URL,
+        sawt_rust::requirements::VB_AUDIO_ORIGIN_URL
+    );
+    println!(
+        "  [info] optional discovery: mDNS multicast + local /24 scan; avahi-browse is not used on Windows (if blocked use sawt pair IP:8765 CODE)"
+    );
     println!("  [info] phone: {}", phone.state);
     println!("  [info] {}", phone.detail);
     if !phone.detail_ar.is_empty() {

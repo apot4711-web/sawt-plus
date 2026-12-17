@@ -6,10 +6,14 @@
 #define INITGUID
 #include <windows.h>
 #include <objbase.h>
+#include <oleauto.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <propsys.h>
 #include <functiondiscoverykeys_devpkey.h>
+#include <netfw.h>
+#include <wchar.h>
+#include <wctype.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -300,6 +304,316 @@ int sawt_com_init(void)
 void sawt_com_uninit(void)
 {
     CoUninitialize();
+}
+
+/* --- Read-only Windows Firewall (INetFwPolicy2) inspection -----------------
+ * Never modifies rules. Caller must have COM initialized on this thread. */
+
+static int port_list_has(const wchar_t *list, int port)
+{
+    if (!list || list[0] == L'\0') {
+        return 1; /* empty LocalPorts means any port */
+    }
+    const wchar_t *p = list;
+    while (*p) {
+        while (*p == L' ' || *p == L'\t' || *p == L',') {
+            p++;
+        }
+        if (!*p) {
+            break;
+        }
+        const wchar_t *start = p;
+        while (*p && *p != L',') {
+            p++;
+        }
+        const wchar_t *end = p;
+        while (end > start && (end[-1] == L' ' || end[-1] == L'\t')) {
+            end--;
+        }
+        if (end - start == 1 && start[0] == L'*') {
+            return 1;
+        }
+        long a = -1;
+        long b = -1;
+        int phase = 0;
+        int digits = 0;
+        for (const wchar_t *q = start; q < end; q++) {
+            wchar_t c = *q;
+            if (c >= L'0' && c <= L'9') {
+                long d = (long)(c - L'0');
+                if (phase == 0) {
+                    if (a < 0) {
+                        a = 0;
+                    }
+                    a = a * 10 + d;
+                    if (a > 65535) {
+                        a = 65535;
+                    }
+                } else {
+                    if (b < 0) {
+                        b = 0;
+                    }
+                    b = b * 10 + d;
+                    if (b > 65535) {
+                        b = 65535;
+                    }
+                }
+                digits = 1;
+            } else if (c == L'-' && phase == 0) {
+                phase = 1;
+                digits = 0;
+            } else {
+                a = -1;
+                b = -1;
+                break;
+            }
+        }
+        if (a >= 0 && (phase == 0 || (phase == 1 && digits))) {
+            if (phase == 1) {
+                if (b < 0) {
+                    b = a;
+                }
+            } else {
+                b = a;
+            }
+            if ((long)port >= a && (long)port <= b) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static int wide_path_eq_ignore_case(BSTR bstr, const wchar_t *path)
+{
+    if (!bstr || !path) {
+        return 0;
+    }
+    UINT len = SysStringLen(bstr);
+    UINT i = 0;
+    for (; i < len && path[i] != L'\0'; i++) {
+        wint_t a = towlower((wint_t)bstr[i]);
+        wint_t b = towlower((wint_t)path[i]);
+        if (a != b) {
+            return 0;
+        }
+    }
+    return i == len && path[i] == L'\0';
+}
+
+static int firewall_rule_matches(INetFwRule *rule, int port, const wchar_t *exe_path,
+                                  LONG active_profiles)
+{
+    VARIANT_BOOL enabled = VARIANT_FALSE;
+    if (FAILED(INetFwRule_get_Enabled(rule, &enabled)) || enabled == VARIANT_FALSE) {
+        return 0;
+    }
+    NET_FW_RULE_DIRECTION dir = NET_FW_RULE_DIR_MAX;
+    if (FAILED(INetFwRule_get_Direction(rule, &dir)) || dir != NET_FW_RULE_DIR_IN) {
+        return 0;
+    }
+    NET_FW_ACTION action = NET_FW_ACTION_MAX;
+    if (FAILED(INetFwRule_get_Action(rule, &action)) || action != NET_FW_ACTION_ALLOW) {
+        return 0;
+    }
+    LONG rule_profiles = 0;
+    if (FAILED(INetFwRule_get_Profiles(rule, &rule_profiles))) {
+        return 0;
+    }
+    /* A rule with no profile bits applies everywhere; otherwise it must
+     * intersect the currently active profiles whose firewall is enabled. */
+    if (rule_profiles != 0 && (rule_profiles & active_profiles) == 0) {
+        return 0;
+    }
+    LONG proto = -1;
+    /* 6 = TCP, 256 = ANY (NET_FW_IP_PROTOCOL_ANY). */
+    if (FAILED(INetFwRule_get_Protocol(rule, &proto)) || (proto != 6 && proto != 256)) {
+        return 0;
+    }
+    BSTR ports = NULL;
+    if (FAILED(INetFwRule_get_LocalPorts(rule, &ports))) {
+        return 0;
+    }
+    int ports_ok = 1;
+    if (ports) {
+        ports_ok = port_list_has(ports, port);
+        SysFreeString(ports);
+    }
+    if (!ports_ok) {
+        return 0;
+    }
+    BSTR app = NULL;
+    if (FAILED(INetFwRule_get_ApplicationName(rule, &app))) {
+        return 0;
+    }
+    int app_ok = 1;
+    if (app && SysStringLen(app) > 0) {
+        if (!exe_path || exe_path[0] == L'\0') {
+            app_ok = 0;
+        } else {
+            app_ok = wide_path_eq_ignore_case(app, exe_path);
+        }
+    }
+    if (app) {
+        SysFreeString(app);
+    }
+    return app_ok;
+}
+
+int sawt_firewall_check(int port, const wchar_t *exe_path, int *supported, int *enabled,
+                        int *allowed, char *detail, size_t detail_len)
+{
+    if (supported) {
+        *supported = 0;
+    }
+    if (enabled) {
+        *enabled = 0;
+    }
+    if (allowed) {
+        *allowed = -1;
+    }
+    if (detail && detail_len > 0) {
+        detail[0] = '\0';
+    }
+    if (!supported || !enabled || !allowed) {
+        return 0;
+    }
+
+    INetFwPolicy2 *policy = NULL;
+    INetFwRules *rules = NULL;
+    IUnknown *unknown = NULL;
+    IEnumVARIANT *iter = NULL;
+    HRESULT hr = S_OK;
+
+    hr = CoCreateInstance(&CLSID_NetFwPolicy2, NULL, CLSCTX_INPROC_SERVER,
+                          &IID_INetFwPolicy2, (void **)&policy);
+    if (FAILED(hr) || !policy) {
+        set_error_hr(detail, detail_len, "create firewall policy object", hr);
+        return 0;
+    }
+
+    LONG profiles = 0;
+    hr = INetFwPolicy2_get_CurrentProfileTypes(policy, &profiles);
+    if (FAILED(hr)) {
+        goto fail;
+    }
+    static const NET_FW_PROFILE_TYPE2 profile_list[3] = {
+        NET_FW_PROFILE2_DOMAIN,
+        NET_FW_PROFILE2_PRIVATE,
+        NET_FW_PROFILE2_PUBLIC,
+    };
+    int any_enabled = 0;
+    int queried = 0;
+    LONG active_profiles = 0;
+    for (int i = 0; i < 3; i++) {
+        if ((profiles & (LONG)profile_list[i]) == 0) {
+            continue;
+        }
+        VARIANT_BOOL profile_enabled = VARIANT_FALSE;
+        hr = INetFwPolicy2_get_FirewallEnabled(policy, profile_list[i], &profile_enabled);
+        if (FAILED(hr)) {
+            continue;
+        }
+        queried = 1;
+        if (profile_enabled != VARIANT_FALSE) {
+            any_enabled = 1;
+            active_profiles |= (LONG)profile_list[i];
+        }
+    }
+    if (!queried) {
+        hr = E_FAIL;
+        goto fail;
+    }
+    if (!any_enabled) {
+        INetFwPolicy2_Release(policy);
+        *supported = 1;
+        *enabled = 0;
+        *allowed = 1;
+        set_error_text(detail, detail_len, "firewall off");
+        return 0;
+    }
+
+    hr = INetFwPolicy2_get_Rules(policy, &rules);
+    if (FAILED(hr) || !rules) {
+        goto fail;
+    }
+    hr = INetFwRules_get__NewEnum(rules, &unknown);
+    if (FAILED(hr) || !unknown) {
+        goto fail;
+    }
+    hr = unknown->lpVtbl->QueryInterface(unknown, &IID_IEnumVARIANT, (void **)&iter);
+    unknown->lpVtbl->Release(unknown);
+    unknown = NULL;
+    if (FAILED(hr) || !iter) {
+        goto fail;
+    }
+
+    int matched = 0;
+    long checked = 0;
+    while (checked < 10000) {
+        VARIANT var;
+        VariantInit(&var);
+        ULONG fetched = 0;
+        hr = iter->lpVtbl->Next(iter, 1, &var, &fetched);
+        if (FAILED(hr)) {
+            VariantClear(&var);
+            goto fail;
+        }
+        if (fetched == 0) {
+            VariantClear(&var);
+            break;
+        }
+        checked++;
+        int rule_ok = 0;
+        if (var.vt == VT_DISPATCH && var.pdispVal) {
+            INetFwRule *rule = NULL;
+            HRESULT rhr = var.pdispVal->lpVtbl->QueryInterface(
+                var.pdispVal, &IID_INetFwRule, (void **)&rule);
+            if (SUCCEEDED(rhr) && rule) {
+                rule_ok = firewall_rule_matches(rule, port, exe_path, active_profiles);
+                INetFwRule_Release(rule);
+            }
+        }
+        VariantClear(&var);
+        if (rule_ok) {
+            matched = 1;
+            break;
+        }
+    }
+
+    iter->lpVtbl->Release(iter);
+    iter = NULL;
+    INetFwRules_Release(rules);
+    rules = NULL;
+    INetFwPolicy2_Release(policy);
+    policy = NULL;
+    *supported = 1;
+    *enabled = 1;
+    *allowed = matched ? 1 : 0;
+    if (detail && detail_len > 0) {
+        snprintf(detail, detail_len, matched ? "matching inbound allow rule found"
+                                             : "no matching inbound allow rule");
+    }
+    return 0;
+
+fail:
+    if (iter) {
+        iter->lpVtbl->Release(iter);
+    }
+    if (unknown) {
+        unknown->lpVtbl->Release(unknown);
+    }
+    if (rules) {
+        INetFwRules_Release(rules);
+    }
+    if (policy) {
+        INetFwPolicy2_Release(policy);
+    }
+    *supported = 0;
+    *enabled = 0;
+    *allowed = -1;
+    set_error_hr(detail, detail_len, "firewall query failed", hr);
+    return 0;
 }
 
 int sawt_wasapi_list(sawt_audio_device *out, int max_count)
