@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 136739);
+    assert_eq!(INDEX_HTML.len(), 137385);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "c265ce0fae9a7bff40a9044b8986832e065f8dcfe65adaf01521bb0911bbfafe"
+        "ee4633442278950b3fc96b1ef5df749b6fa5fde4e57333ffbeb5b4f8ae729a74"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -301,9 +301,9 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
     assert!(html.contains("هاتفك لاقط صوت لحاسوبك"));
     assert!(html.contains("Sawt+"));
     assert!(html.contains("closePageNote"));
-    assert!(html.contains("إغلاق الصفحة لا يوقف لاقط الصوت؛ للإيقاف استخدم زر الإيقاف هنا"));
+    assert!(html.contains("إغلاق الصفحة لا يوقف الخدمة؛ لإيقافها اضغط زر الإيقاف"));
     assert!(html.contains(
-        "Closing the page does not stop the audio capture; use the Stop button here to stop it"
+        "Closing the page does not stop the service; to stop it, press the Stop button."
     ));
     // Regression: state "ok" must never trigger the ADB alert via usb_interface.
     assert!(!html.contains("hadb.usb_interface"));
@@ -462,6 +462,7 @@ fn material3_web_contract_is_strict_and_complete() {
     assert!(btn.contains("border-radius: 999px;"));
     let device = rule(html, ".device");
     assert!(device.contains("border-bottom: 1px solid var(--outline-variant);"));
+    assert!(device.contains("border-radius: 12px;"));
     assert!(!device.contains("border-radius: 4px"));
     let pref = rule(html, ".pref-row");
     assert!(pref.contains("border-bottom: 1px solid var(--outline-variant);"));
@@ -498,11 +499,20 @@ fn material3_web_contract_is_strict_and_complete() {
     assert!(!html.contains("scale("));
 
     // 5. Slider, switch, outlined field, shadows, dialog actions.
-    assert!(rule(html, ".slider-track").contains("background: var(--outline-variant);"));
+    assert!(rule(html, ".slider-track").contains("background: var(--secondary-container);"));
     assert!(rule(html, ".slider-active").contains("background: var(--primary);"));
-    assert!(rule(html, ".slider-thumb").contains("width: 20px;"));
+    assert!(rule(html, ".slider-track::before").contains("radial-gradient"));
+    assert!(rule(html, ".slider-active::after").contains("radial-gradient"));
+    assert!(!html.contains("repeating-linear-gradient"));
+    let thumb = rule(html, ".slider-thumb");
+    assert!(thumb.contains("width: 4px;"));
+    assert!(thumb.contains("height: 44px;"));
+    assert!(thumb.contains("box-shadow: 0 0 0 4px var(--surface-container-low);"));
     let ind = rule(html, ".slider-indicator");
     assert!(ind.contains("top: -34px;"));
+    assert!(ind.contains("opacity: 0;"));
+    assert!(html.contains(".slider[data-dragged=\"true\"] .slider-indicator"));
+    assert!(html.contains(".slider:has(.m3-slider:focus-visible) .slider-indicator"));
     assert!(!ind.contains("inset-inline-start"));
     assert!(
         rule(html, "html[dir=\"ltr\"] .slider-indicator").contains("left: calc(var(--pct) * 1%);")
@@ -662,7 +672,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("136739"));
+        assert_eq!(r.header("content-length"), Some("137385"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -681,7 +691,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("136739"));
+    assert_eq!(r.header("content-length"), Some("137385"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 

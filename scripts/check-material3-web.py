@@ -171,15 +171,16 @@ def main() -> int:
     device = block(css, ".device")
     pref = block(css, ".pref-row")
     dg = block(css, ".device-group")
+    device_radius = px_value(device, "border-radius")
     flat_ok = (
         has_decl(device, "border-bottom", r"1px solid var\(--outline-variant\)")
-        and "border-radius" not in device.replace("border-radius: 0;", "").replace("border-radius: 0", "")
+        and device_radius == [12.0]
         and has_decl(pref, "border-bottom", r"1px solid var\(--outline-variant\)")
         and "border-radius" not in pref.replace("border-radius: 0;", "").replace("border-radius: 0", "")
         and "border-radius" not in dg
         and "background" not in dg
     )
-    check("flat lists/settings rows", "1px outline-variant separators, no nested card boxes", f"device={'yes' if device else 'no'} pref={'yes' if pref else 'no'}", flat_ok, css_line(".pref-row {"))
+    check("flat lists/settings rows", "1px outline-variant separators, device state-layer radius 12px, no nested card boxes", f"device={'yes' if device else 'no'} radius={device_radius} pref={'yes' if pref else 'no'}", flat_ok, css_line(".pref-row {"))
     appbar = block(css, ".app-bar")
     appbar_ok = has_decl(appbar, "background", r"var\(--surface\)") and "transparent" not in appbar and "color-mix" not in appbar and "backdrop" not in appbar
     check("top bar solid surface", "background var(--surface), no glass", f"block={'yes' if appbar else 'no'}", appbar_ok, css_line(".app-bar {"))
@@ -253,11 +254,19 @@ def main() -> int:
         and has_decl(thumb_rtl, "transform", r"translate\(50%, -50%\)")
         and has_decl(block(css, ".m3-slider"), "direction", r"inherit")
     )
+    slider_track_dots = block(css, ".slider-track::before")
+    slider_active_dots = block(css, ".slider-active::after")
     slider_ok = (
         slider_css_ok
         and slider_physical
-        and has_decl(block(css, ".slider-track"), "background", r"var\(--outline-variant\)")
+        and has_decl(block(css, ".slider-track"), "background", r"var\(--secondary-container\)")
         and has_decl(block(css, ".slider-active"), "background", r"var\(--primary\)")
+        and "radial-gradient" in slider_track_dots
+        and "radial-gradient" in slider_active_dots
+        and "repeating-linear-gradient" not in css
+        and "opacity: 0" in ind_base
+        and ".slider[data-dragged=\"true\"] .slider-indicator" in css
+        and ".slider:has(.m3-slider:focus-visible) .slider-indicator" in css
         and "--pct" in css
         and 'id="gainRange"' in body
         and 'id="gainOut"' in body
@@ -267,7 +276,7 @@ def main() -> int:
         and 'addEventListener("input", updateGainSlider)' in body
         and "updateGainSlider();" in body
     )
-    check("M3 slider", "track active/inactive + thumb + indicator bubble, physical LTR/RTL alignment, JS follows value", f"selectors={slider_css_ok} physical={slider_physical}", slider_ok, css_line(".slider {"))
+    check("M3 slider", "expressive track active/inactive dots + thin gap-ringed thumb + drag/focus indicator bubble, physical LTR/RTL alignment, JS follows value", f"selectors={slider_css_ok} physical={slider_physical} dots={'yes' if ('radial-gradient' in slider_track_dots and 'radial-gradient' in slider_active_dots) else 'no'}", slider_ok, css_line(".slider {"))
     dragged_ok = (
         ".slider-thumb::after" in css
         and "var(--state-dragged)" in block(css, '.slider[data-dragged="true"] .slider-thumb::after')
