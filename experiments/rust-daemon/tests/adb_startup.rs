@@ -143,7 +143,6 @@ fn toml_config(source_audio: &str) -> String {
 [daemon]
   web_addr = "127.0.0.1:8787"
   auto_connect = true
-  auto_transport = "usb"
   launch_app = true
   reconnect = true
 [ui]

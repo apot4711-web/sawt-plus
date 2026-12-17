@@ -1244,7 +1244,6 @@ impl Daemon {
         }
         cfg.audio = incoming.audio;
         cfg.daemon.auto_connect = incoming.daemon.auto_connect;
-        cfg.daemon.auto_transport = incoming.daemon.auto_transport;
         cfg.daemon.launch_app = incoming.daemon.launch_app;
         cfg.daemon.reconnect = incoming.daemon.reconnect;
         cfg.ui = incoming.ui;
@@ -2083,12 +2082,14 @@ impl Daemon {
     }
 
     fn hotplug_target(&self, serial: &str) -> Option<String> {
-        let cfg = self.inner.cfg.read().unwrap_or_else(|e| e.into_inner());
-        if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_USB {
-            return Some(format!("adb:{serial}"));
+        // Unified policy: any authorized USB/ADB device in `adb devices`
+        // state "device" has priority, matching the previous USB-first mode
+        // and keeping the existing ADB authorization/UID trust semantics.
+        if serial.is_empty() {
+            None
+        } else {
+            Some(format!("adb:{serial}"))
         }
-        drop(cfg);
-        self.paired_adb_target(serial)
     }
 
     fn should_take_over_usb(user_off: bool, last: &str, state: State, serial: &str) -> bool {
@@ -2139,7 +2140,7 @@ impl Daemon {
         monitor: &mut TransportMonitor,
         now: Instant,
     ) {
-        if !cfg.daemon.auto_connect || cfg.daemon.auto_transport == config::AUTO_TRANSPORT_WIFI {
+        if !cfg.daemon.auto_connect {
             monitor.reset();
             return;
         }
@@ -2265,9 +2266,6 @@ impl Daemon {
         let fresh = Self::fresh_hotplug_serials(seen, &present);
         let cfg = self.config();
         if !cfg.daemon.auto_connect {
-            return present;
-        }
-        if cfg.daemon.auto_transport == config::AUTO_TRANSPORT_WIFI {
             return present;
         }
         if !fresh.is_empty() {
@@ -2765,15 +2763,13 @@ impl Daemon {
         if !cfg.daemon.auto_connect {
             return;
         }
-        if cfg.daemon.auto_transport != config::AUTO_TRANSPORT_WIFI {
-            if let Some(serial) = self.first_adb_serial() {
-                if let Some(target) = self.hotplug_target(&serial) {
-                    self.log("info", format!("auto-connecting to USB device {serial}"));
-                    self.mark_transport_switch(Instant::now());
-                    match self.start_stream(&target) {
-                        Ok(()) => return,
-                        Err(e) => self.log("warn", format!("auto-connect USB: {e}")),
-                    }
+        if let Some(serial) = self.first_adb_serial() {
+            if let Some(target) = self.hotplug_target(&serial) {
+                self.log("info", format!("auto-connecting to USB device {serial}"));
+                self.mark_transport_switch(Instant::now());
+                match self.start_stream(&target) {
+                    Ok(()) => return,
+                    Err(e) => self.log("warn", format!("auto-connect USB: {e}")),
                 }
             }
         }

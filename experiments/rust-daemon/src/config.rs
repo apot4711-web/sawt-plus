@@ -14,10 +14,6 @@ use std::time::Duration;
 
 pub const ERR_DAEMON_RUNNING: &str = "another sawt daemon is already running";
 
-pub const AUTO_TRANSPORT_AUTO: &str = "auto";
-pub const AUTO_TRANSPORT_USB: &str = "usb";
-pub const AUTO_TRANSPORT_WIFI: &str = "wifi";
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AudioConfig {
     pub rate: i32,
@@ -36,7 +32,6 @@ pub struct AudioConfig {
 pub struct DaemonConfig {
     pub web_addr: String,
     pub auto_connect: bool,
-    pub auto_transport: String,
     pub launch_app: bool,
     pub reconnect: bool,
 }
@@ -87,7 +82,6 @@ impl Config {
             daemon: DaemonConfig {
                 web_addr: "127.0.0.1:8787".to_string(),
                 auto_connect: true,
-                auto_transport: AUTO_TRANSPORT_AUTO.to_string(),
                 launch_app: true,
                 reconnect: true,
             },
@@ -126,10 +120,6 @@ impl Config {
         }
         if self.daemon.web_addr.is_empty() {
             self.daemon.web_addr = def.daemon.web_addr;
-        }
-        match self.daemon.auto_transport.as_str() {
-            AUTO_TRANSPORT_AUTO | AUTO_TRANSPORT_USB | AUTO_TRANSPORT_WIFI => {}
-            _ => self.daemon.auto_transport = def.daemon.auto_transport,
         }
         if self.ui.theme.is_empty() {
             self.ui.theme = def.ui.theme;
@@ -411,7 +401,11 @@ fn decode_toml(text: &str, cfg: &mut Config) -> Result<(), String> {
             Section::Daemon => match key {
                 "web_addr" => cfg.daemon.web_addr = parse_string(&value, line_no)?,
                 "auto_connect" => cfg.daemon.auto_connect = parse_bool(&value)?,
-                "auto_transport" => cfg.daemon.auto_transport = parse_string(&value, line_no)?,
+                // Legacy migration: old configs may still contain
+                // auto_transport = "auto"|"usb"|"wifi"|...; the preference
+                // was removed and the daemon now always uses the single
+                // USB-first + saved Wi-Fi fallback policy. Ignore the key.
+                "auto_transport" => {}
                 "launch_app" => cfg.daemon.launch_app = parse_bool(&value)?,
                 "reconnect" => cfg.daemon.reconnect = parse_bool(&value)?,
                 _ => {}
@@ -649,10 +643,6 @@ fn encode_toml(cfg: &Config) -> String {
         toml_quote(&cfg.daemon.web_addr)
     ));
     out.push_str(&format!("  auto_connect = {}\n", cfg.daemon.auto_connect));
-    out.push_str(&format!(
-        "  auto_transport = {}\n",
-        toml_quote(&cfg.daemon.auto_transport)
-    ));
     out.push_str(&format!("  launch_app = {}\n", cfg.daemon.launch_app));
     out.push_str(&format!("  reconnect = {}\n", cfg.daemon.reconnect));
     out.push('\n');
@@ -1062,10 +1052,6 @@ pub fn config_to_json(cfg: &Config, strip_tokens: bool) -> String {
     let daemon = J::Obj(vec![
         ("WebAddr".to_string(), J::str(&cfg.daemon.web_addr)),
         ("AutoConnect".to_string(), J::Bool(cfg.daemon.auto_connect)),
-        (
-            "AutoTransport".to_string(),
-            J::str(&cfg.daemon.auto_transport),
-        ),
         ("LaunchApp".to_string(), J::Bool(cfg.daemon.launch_app)),
         ("Reconnect".to_string(), J::Bool(cfg.daemon.reconnect)),
     ]);
@@ -1133,9 +1119,6 @@ pub fn config_from_json_value(value: &crate::json::Value) -> Result<Config, Stri
             }
             if let Some(v) = get_ci(d, "AutoConnect") {
                 cfg.daemon.auto_connect = json_bool(v, "Daemon.AutoConnect")?;
-            }
-            if let Some(v) = get_ci(d, "AutoTransport") {
-                cfg.daemon.auto_transport = json_str(v, "Daemon.AutoTransport")?;
             }
             if let Some(v) = get_ci(d, "LaunchApp") {
                 cfg.daemon.launch_app = json_bool(v, "Daemon.LaunchApp")?;
@@ -1265,20 +1248,6 @@ mod tests {
 
     #[test]
     fn normalize_rules() {
-        let cfg = Config::new_default();
-        assert_eq!(cfg.daemon.auto_transport, AUTO_TRANSPORT_AUTO);
-        for mode in [AUTO_TRANSPORT_AUTO, AUTO_TRANSPORT_USB, AUTO_TRANSPORT_WIFI] {
-            let mut c = Config::new_default();
-            c.daemon.auto_transport = mode.into();
-            c.normalize();
-            assert_eq!(c.daemon.auto_transport, mode);
-        }
-        for bad in ["", "usb2", "WiFi"] {
-            let mut c = Config::new_default();
-            c.daemon.auto_transport = bad.into();
-            c.normalize();
-            assert_eq!(c.daemon.auto_transport, AUTO_TRANSPORT_AUTO);
-        }
         let mut c = Config::new_default();
         c.audio.gain = 0.0;
         c.normalize();
@@ -1348,7 +1317,6 @@ mod tests {
         assert!(cfg.audio.mute);
         assert_eq!(cfg.audio.source_name, "sawt-test");
         assert!(!cfg.daemon.auto_connect);
-        assert_eq!(cfg.daemon.auto_transport, "usb");
         assert_eq!(cfg.ui.theme, "light");
         assert_eq!(cfg.devices.len(), 1);
         assert_eq!(cfg.devices[0].id, "id1");
@@ -1411,7 +1379,6 @@ mod tests {
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let mut cfg = Config::new_default();
         cfg.audio.gain = 2.5;
-        cfg.daemon.auto_transport = "wifi".into();
         cfg.devices.push(DeviceEntry {
             id: "d1".into(),
             name: "Phone".into(),
@@ -1512,6 +1479,71 @@ mod tests {
             Some(v) => std::env::set_var("XDG_RUNTIME_DIR", v),
             None => std::env::remove_var("XDG_RUNTIME_DIR"),
         }
+    }
+
+    #[test]
+    fn legacy_auto_transport_values_are_migrated_and_pairing_preserved() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let base = std::env::temp_dir().join(format!(
+            "sawt-legacy-transport-{}-{}",
+            std::process::id(),
+            crate::timefmt::now_unix_millis()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let device = DeviceEntry {
+            id: "legacy-dev".into(),
+            name: "Legacy Phone".into(),
+            address: "192.168.1.44:8765".into(),
+            token: "legacy-token-0123456789abcdef".into(),
+            cert_sha256: "ab".repeat(32),
+        };
+        for (i, legacy) in ["auto", "usb", "wifi", "auto ", "USB", "legacy-unknown", ""]
+            .iter()
+            .enumerate()
+        {
+            let text = format!(
+                "[audio]\n  source_name = \"legacy-sink\"\n[daemon]\n  auto_connect = true\n  auto_transport = \"{legacy}\"\n  launch_app = false\n  reconnect = true\n[ui]\n  theme = \"dark\"\n[[devices]]\n  id = \"{}\"\n  name = \"{}\"\n  address = \"{}\"\n  token = \"{}\"\n  cert_sha256 = \"{}\"\n",
+                device.id, device.name, device.address, device.token, device.cert_sha256
+            );
+            let path = base.join(format!("legacy-{i}.toml"));
+            fs::write(&path, &text).unwrap();
+            let loaded = load_from_path(&path).unwrap();
+            assert_eq!(loaded.devices, vec![device.clone()], "value {legacy:?}");
+            assert!(loaded.daemon.auto_connect);
+            assert!(!loaded.daemon.launch_app);
+            assert_eq!(loaded.audio.source_name, "legacy-sink");
+            // The removed preference is omitted when saving again.
+            let saved = encode_toml(&loaded);
+            assert!(!saved.contains("auto_transport"), "{saved}");
+            assert_eq!(saved.matches("[[devices]]").count(), 1);
+            assert!(saved.contains(&device.token));
+            assert!(saved.contains(&device.cert_sha256));
+            // All legacy values normalize to the same in-memory config.
+            let mut expected = Config::new_default();
+            expected.audio.source_name = "legacy-sink".into();
+            expected.daemon.launch_app = false;
+            expected.ui.theme = "dark".into();
+            expected.devices = vec![device.clone()];
+            assert_eq!(loaded, expected, "value {legacy:?}");
+        }
+        // Legacy JSON configs (Go API shape) also drop AutoTransport while
+        // preserving saved pairing entries exactly.
+        let legacy_json = format!(
+            r#"{{"Audio":{{"Rate":48000,"Channels":1,"FrameMS":20,"Gain":1.0,"Mute":false,"KeepSource":true,"SourceName":"sawt-plus","DeviceMatch":"CABLE Input","Description":"Android Microphone","PipeSize":8192}},"Daemon":{{"WebAddr":"127.0.0.1:8700","AutoConnect":true,"AutoTransport":"wifi","LaunchApp":true,"Reconnect":true}},"UI":{{"Theme":"auto"}},"Devices":[{{"ID":"{}","Name":"{}","Address":"{}","Token":"{}","CertSHA256":"{}"}}]}}"#,
+            device.id, device.name, device.address, device.token, device.cert_sha256
+        );
+        for mode in ["auto", "usb", "wifi", "other"] {
+            let val = crate::json::parse(&legacy_json.replace("\"wifi\"", &format!("\"{mode}\"")))
+                .unwrap();
+            let loaded = config_from_json_value(&val).unwrap();
+            assert_eq!(loaded.devices, vec![device.clone()], "json mode {mode}");
+            let out = config_to_json(&loaded, false);
+            assert!(!out.contains("AutoTransport"), "{out}");
+            assert!(out.contains(&device.token));
+            assert!(out.contains(&device.cert_sha256));
+        }
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

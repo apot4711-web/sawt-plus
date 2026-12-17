@@ -459,8 +459,18 @@ fn api_config_public_strip_tokens_and_preserve_on_put() {
     assert_eq!(cfg_val.get("Devices").unwrap().get("0"), None);
     // Go field names are capitalized.
     assert!(cfg_val.get("Audio").is_some());
+    assert!(
+        cfg_val
+            .get("Daemon")
+            .unwrap()
+            .get("AutoTransport")
+            .is_none(),
+        "removed AutoTransport must not be exposed"
+    );
+    assert!(!text.contains("AutoTransport"), "{text}");
 
-    // PUT roundtrip changes allowed fields and ignores Devices/tokens.
+    // PUT roundtrip changes allowed fields and ignores Devices/tokens; a
+    // legacy AutoTransport field is ignored rather than stored.
     let put_body = r#"{"Audio":{"Rate":48000,"Channels":1,"FrameMS":20,"Gain":1.25,"Mute":true,"KeepSource":true,"SourceName":"sawt-plus","DeviceMatch":"CABLE Input","Description":"Android Microphone","PipeSize":8192},"Daemon":{"WebAddr":"127.0.0.1:9999","AutoConnect":false,"AutoTransport":"wifi","LaunchApp":true,"Reconnect":false},"UI":{"Theme":"dark"},"Devices":[{"ID":"evil","Name":"X","Address":"x:1","Token":"hijack","CertSHA256":""}]}"#;
     let r = http_request(
         port,
@@ -476,8 +486,8 @@ fn api_config_public_strip_tokens_and_preserve_on_put() {
     let saved = d.config();
     assert_eq!(saved.audio.gain, 1.25);
     assert!(saved.audio.mute);
-    assert_eq!(saved.daemon.auto_transport, "wifi");
     assert!(saved.daemon.launch_app);
+    assert!(!r.text().contains("AutoTransport"), "{}", r.text());
     assert_eq!(saved.ui.theme, "dark");
     assert_eq!(saved.devices.len(), 1);
     assert_eq!(saved.devices[0].token, "secret-device-token");

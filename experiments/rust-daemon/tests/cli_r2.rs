@@ -57,7 +57,7 @@ impl TestEnv {
         let dir = self.config_dir();
         fs::create_dir_all(&dir).unwrap();
         let body = format!(
-            "[audio]\n  source_name = \"{source_name}\"\n  description = \"Sawt+ Test\"\n[daemon]\n  web_addr = \"{web_addr}\"\n  auto_connect = false\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n"
+            "[audio]\n  source_name = \"{source_name}\"\n  description = \"Sawt+ Test\"\n[daemon]\n  web_addr = \"{web_addr}\"\n  auto_connect = false\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n"
         );
         fs::write(dir.join("config.toml"), body).unwrap();
         if let Some(token) = token {
@@ -539,17 +539,17 @@ fn auto_start_shutdown_status_gain_mute_logs_transport_launch() {
     assert_eq!(code(&mute_bad), 2);
     assert_eq!(stderr(&mute_bad), "usage: sawt mute [on|off|toggle]\n");
 
-    let auto = env.cli(&["autotransport", "usb"], &[]);
-    assert_eq!(code(&auto), 0, "{}", stderr(&auto));
-    assert_eq!(stdout(&auto), "auto transport set to usb\n");
-    let auto = env.cli(&["autotransport"], &[]);
-    assert_eq!(stdout(&auto), "usb\n");
-    let auto_bad = env.cli(&["autotransport", "bogus"], &[]);
-    assert_eq!(code(&auto_bad), 2);
-    assert_eq!(
-        stderr(&auto_bad),
-        "usage: sawt autotransport [auto|usb|wifi]\n"
-    );
+    for alias in ["autotransport", "auto-transport"] {
+        let removed = env.cli(&[alias], &[]);
+        assert_eq!(code(&removed), 2, "{alias}");
+        assert!(
+            stderr(&removed).contains("autotransport command was removed"),
+            "{alias}: {}",
+            stderr(&removed)
+        );
+    }
+    let help = env.cli(&["help"], &[]);
+    assert!(!stdout(&help).contains("autotransport"));
 
     let launch = env.cli(&["autolaunch", "off"], &[]);
     assert_eq!(code(&launch), 0);
@@ -1572,12 +1572,10 @@ exit 1
         .unwrap();
     assert_eq!(audio_check.get("status").unwrap().as_str(), Some("ok"));
 
-    // Auto transport / auto launch roundtrip.
+    // Auto launch roundtrip (transport preference command was removed).
     let out = env.cli(&["autotransport", "usb"], &[]);
-    assert_eq!(code(&out), 0);
-    assert_eq!(stdout(&out), "auto transport set to usb\n");
-    let out = env.cli(&["autotransport"], &[]);
-    assert_eq!(stdout(&out), "usb\n");
+    assert_eq!(code(&out), 2);
+    assert!(stderr(&out).contains("autotransport command was removed"));
     let out = env.cli(&["autolaunch", "off"], &[]);
     assert_eq!(code(&out), 0);
     assert_eq!(stdout(&out), "USB auto-launch disabled\n");

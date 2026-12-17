@@ -59,7 +59,6 @@ fn toml_config(
     reconnect: bool,
     launch_app: bool,
     auto_connect: bool,
-    auto_transport: &str,
 ) -> String {
     let mut out = String::new();
     out.push_str("[audio]\n");
@@ -67,7 +66,6 @@ fn toml_config(
     out.push_str("[daemon]\n");
     out.push_str("  web_addr = \"127.0.0.1:8787\"\n");
     out.push_str(&format!("  auto_connect = {auto_connect}\n"));
-    out.push_str(&format!("  auto_transport = \"{auto_transport}\"\n"));
     out.push_str(&format!("  launch_app = {launch_app}\n"));
     out.push_str(&format!("  reconnect = {reconnect}\n"));
     out.push_str("[ui]\n  theme = \"auto\"\n");
@@ -180,7 +178,6 @@ fn adb_transport_token_frames_reconnect_launch_and_ambiguous_token() {
             true,
             true,
             false,
-            "auto",
         ),
     )
     .unwrap();
@@ -324,7 +321,6 @@ fn adb_transport_token_frames_reconnect_launch_and_ambiguous_token() {
             false,
             true,
             false,
-            "auto",
         ),
     )
     .unwrap();
@@ -445,7 +441,6 @@ fn adb_transport_token_frames_reconnect_launch_and_ambiguous_token() {
             false,
             false,
             true,
-            "auto",
         ),
     )
     .unwrap();
@@ -559,7 +554,6 @@ fn adb_transport_token_frames_reconnect_launch_and_ambiguous_token() {
             false,
             false,
             true,
-            "usb",
         ),
     )
     .unwrap();

@@ -28,13 +28,16 @@ Windows sources and the real user daemon/source/phone were not touched.
     read deadline.
   - **USB/ADB**: exact `adb` argv/timeouts, token-line handshake, frame
     streaming, stale-server recovery, forward cleanup, app launch rules,
-    hotplug polling. Both `auto` and `usb` prefer USB/ADB when present, fall
-    back to a saved paired Wi-Fi device when the cable is unplugged (saved
-    credentials only, no discovery/pairing), and take USB back on replug with
-    debounce/hysteresis and explicit-disconnect respect; `auto` only adopts a
-    known/paired phone, `usb` trusts any authorized cable, and `wifi` stays
-    Wi-Fi-only. Both paths create the isolated PipeWire source and clean up
-    only their own FIFO/module.
+    hotplug polling. One unified automatic policy with no user-selectable
+    transport mode: an authorized USB/ADB cable (keeping the existing ADB
+    authorization/UID trust rules) has priority; unplugging falls back to a
+    saved paired Wi-Fi device using saved credentials only (no
+    discovery/pairing); replugging returns to USB/ADB with debounce/hysteresis
+    and explicit-disconnect respect; unavailable Wi-Fi stays in calm
+    `reconnecting`. Both paths create the isolated PipeWire source and clean up
+    only their own FIFO/module. Legacy configs with an old transport-preference
+    key load normally, drop the preference in memory, preserve all saved
+    pairings/tokens/cert pins/device entries, and omit it when saving.
   - **Discovery** (`src/discovery.rs`): mDNS `_sawtplus._tcp.local.` query and
     DNS parser, `avahi-browse` fallback, active local `/24` probe, ADB merge.
 - **Audio** (`src/audio.rs`, `src/queue.rs`, `src/dsp.rs`): real
@@ -45,7 +48,8 @@ Windows sources and the real user daemon/source/phone were not touched.
 - **Config/lifecycle** (`src/config.rs`, `src/main.rs`, `src/daemon.rs`):
   isolated `XDG_CONFIG_HOME/sawt-plus` (`config.toml`, 0600 `api.token`,
   `daemon.lock`, 0600 rotating `daemon.log` up to 4 MiB + `.1`), runtime dir,
-  full TOML schema/normalisation, atomic saves, single-instance `flock`,
+  full TOML schema/normalisation (legacy transport-preference key ignored on
+  load and omitted on save), atomic saves, single-instance `flock`,
   states `idle/discovering/pairing/connecting/streaming/reconnecting/error`, status JSON
   (Go names/timestamps, 3 s active window, queue diagnostics), pairing
   throttle (2 s doubling to 60 s, 5 min lockout after 8 failures), 300-entry
@@ -53,10 +57,11 @@ Windows sources and the real user daemon/source/phone were not touched.
 - **CLI** (`src/main.rs`): full command set and aliases — `daemon`/`serve`,
   `shutdown`/`quit`, `web`, `discover`/`scan`/`ls`, `pair`, `unpair`/`forget`,
   `connect`/`run`, `disconnect`/`stop`, `status`, `logs`/`log`, `gain`,
-  `mute`, `audio`, `doctor`, `autotransport`/`auto-transport`, `autostart`,
-  `autolaunch`/`auto-launch`, `adb`, `desktop`, `build`, `install`,
-  `version`/`--version`/`-v`, `help`/`--help`/`-h`. Exact help/version text,
-  usage lines and exit codes (0/1/2), stopped status human/JSON.
+  `mute`, `audio`, `doctor`, `autostart`, `autolaunch`/`auto-launch`, `adb`,
+  `desktop`, `build`, `install`, `version`/`--version`/`-v`,
+  `help`/`--help`/`-h`. Exact help/version text, usage lines and exit codes
+  (0/1/2), stopped status human/JSON. The removed per-transport preference
+  command is rejected cleanly as removed and is absent from help/usage.
 - **HTTP/WebSocket API** (`src/api.rs`, `src/client.rs`): token exchange
   (303 + `HttpOnly; SameSite=Strict` cookie), Bearer/cookie auth, same-origin
   check, JSON content-type rule for mutating requests, 1 MiB body cap,
@@ -66,14 +71,17 @@ Windows sources and the real user daemon/source/phone were not touched.
   disconnect/pair/unpair/gain/mute/autostart/shutdown, token stripping and no
   token in logs/errors.
 - **Web UI** (`src/api.rs` embedding `internal/web/dist`): current strict
-  Material 3 `index.html` (157,049 B, sha256
-  `39ca83dad0e3a47d4aef801be2b146b52d5bda26d762b97ae9b3d8bda7f11a1e`) and
+  Material 3 `index.html` (157,150 B, sha256
+  `1d5730e058f63ef65c5396da3afaf4666498fa04a9e306f6eb939dbea575789a`) and
   `favicon.svg` (947 B, sha256 `333bac…9340`), RTL Arabic branding, USB/ADB
   alert with `/api/host` refresh, calm disconnect/reconnecting status
   (`reconnecting` state, no red error for normal cable loss), collapsible
-  «كيف الاستخدام؟» / "How to use?" help with copyable Linux/Windows commands
-  and README link, closing-page note, CSP/security headers, SPA fallback,
-  `HEAD` and static routing parity.
+  «كيفية الاستخدام» / "How to use" help (terminal CLI note, open the app
+  from the applications/Start menu without a terminal, Windows steps start
+  with the Start menu, optional copyable commands, README link), centered
+  active-device pulse ring with `prefers-reduced-motion` static fallback,
+  closing-page note, CSP/security headers, SPA fallback, `HEAD` and static
+  routing parity.
 - **Autostart** (`src/autostart.rs`): detects exactly one layer in order
   systemd user manager → OpenRC user services only with `pam_openrc` → dinit
   user instance → XDG autostart (unless Hyprland/sway/i3/river) → manual;

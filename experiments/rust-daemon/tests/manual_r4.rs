@@ -267,12 +267,11 @@ fn write_config(
     web_port: u16,
     auto_connect: bool,
     reconnect: bool,
-    auto_transport: &str,
     device: Option<&DeviceCfg<'_>>,
 ) {
     fs::create_dir_all(cfg_dir).unwrap();
     let mut body = format!(
-        "[audio]\n  rate = 48000\n  channels = 1\n  frame_ms = 20\n  gain = 1.0\n  mute = false\n  keep_source = true\n  source_name = \"{source_name}\"\n  device_match = \"CABLE Input\"\n  description = \"Sawt R4 Manual Test\"\n  pipe_size = 8192\n[daemon]\n  web_addr = \"127.0.0.1:{web_port}\"\n  auto_connect = {auto_connect}\n  auto_transport = \"{auto_transport}\"\n  launch_app = false\n  reconnect = {reconnect}\n[ui]\n  theme = \"auto\"\n"
+        "[audio]\n  rate = 48000\n  channels = 1\n  frame_ms = 20\n  gain = 1.0\n  mute = false\n  keep_source = true\n  source_name = \"{source_name}\"\n  device_match = \"CABLE Input\"\n  description = \"Sawt R4 Manual Test\"\n  pipe_size = 8192\n[daemon]\n  web_addr = \"127.0.0.1:{web_port}\"\n  auto_connect = {auto_connect}\n  launch_app = false\n  reconnect = {reconnect}\n[ui]\n  theme = \"auto\"\n"
     );
     if let Some(d) = device {
         body.push_str(&format!(
@@ -563,7 +562,7 @@ fn manual_r4_idle_30s_rss_cpu() {
     let cfg_home = tmp.path.join("xdg-config");
     let cfg_dir = cfg_home.join("sawt-plus");
     let web_port = free_local_port();
-    write_config(&cfg_dir, &source_name, web_port, false, false, "auto", None);
+    write_config(&cfg_dir, &source_name, web_port, false, false, None);
     let bin_dir = prepare_bin_dir(&tmp.path, None);
     let child = spawn_daemon(&tmp.path, &cfg_home, &bin_dir, &[]);
     let mut daemon = DaemonGuard::new(child);
@@ -650,15 +649,7 @@ fn manual_r4_streaming_wss_60s() {
         token: "manual-token",
         cert_sha256: &fp,
     };
-    write_config(
-        &cfg_dir,
-        &source_name,
-        web_port,
-        true,
-        false,
-        "auto",
-        Some(&device),
-    );
+    write_config(&cfg_dir, &source_name, web_port, true, false, Some(&device));
     let child = spawn_daemon(&tmp.path, &cfg_home, &bin_dir, &[]);
     let mut daemon = DaemonGuard::new(child);
     assert!(
@@ -916,15 +907,7 @@ fn manual_r4_streaming_adb_60s() {
     let mut server = AdbServer::start(None, 1500);
     let bin_dir = prepare_bin_dir(&tmp.path, Some(fake_adb_script()));
     let device = adb_device("adb:SERIAL1");
-    write_config(
-        &cfg_dir,
-        &source_name,
-        web_port,
-        true,
-        false,
-        "usb",
-        Some(&device),
-    );
+    write_config(&cfg_dir, &source_name, web_port, true, false, Some(&device));
     let port_s = server.port.to_string();
     let child = spawn_daemon(
         &tmp.path,
@@ -1037,7 +1020,7 @@ fn manual_r4_startup_5_timings() {
         let cfg_home = run_dir.join("xdg-config");
         let cfg_dir = cfg_home.join("sawt-plus");
         let web_port = free_local_port();
-        write_config(&cfg_dir, &source_name, web_port, false, false, "auto", None);
+        write_config(&cfg_dir, &source_name, web_port, false, false, None);
         let start = Instant::now();
         let child = spawn_daemon(&run_dir, &cfg_home, &bin_dir, &[]);
         let mut daemon = DaemonGuard::new(child);
@@ -1088,15 +1071,7 @@ fn manual_r4_reconnect_resumes_frames() {
     let mut server = AdbServer::start(Some(50), 1000);
     let bin_dir = prepare_bin_dir(&tmp.path, Some(fake_adb_script()));
     let device = adb_device("adb:SERIAL1");
-    write_config(
-        &cfg_dir,
-        &source_name,
-        web_port,
-        true,
-        true,
-        "usb",
-        Some(&device),
-    );
+    write_config(&cfg_dir, &source_name, web_port, true, true, Some(&device));
     let port_s = server.port.to_string();
     let child = spawn_daemon(
         &tmp.path,

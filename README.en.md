@@ -128,7 +128,7 @@ Closing the page does not stop the audio capture; use the Stop button in the UI 
 
 Sawt+ turns an Android phone into a microphone for a Linux computer. The phone captures audio and streams it over your local Wi-Fi or a USB cable to a small daemon on the computer, which exposes it as a `sawt-plus` audio source you can pick in any meeting or recording app.
 
-It is built on [`gdzx/audiosource`](https://github.com/gdzx/audiosource) and adds two equal transports (Wi-Fi and USB/ADB), pairing, discovery, input-level control and a Material 3 Android app. It is a separate project and does not replace the original app.
+It is built on [`gdzx/audiosource`](https://github.com/gdzx/audiosource) and adds one automatic transport policy (USB/ADB first when an authorized cable is present, falling back to a saved Wi-Fi pairing when unplugged), pairing, discovery, input-level control and a Material 3 Android app. It is a separate project and does not replace the original app.
 
 ---
 
@@ -137,7 +137,7 @@ It is built on [`gdzx/audiosource`](https://github.com/gdzx/audiosource) and add
 ## Features
 
 - **Encrypted local Wi-Fi:** TLS with a pinned certificate; audio stays on your network.
-- **Equal USB/ADB:** the cable needs no shared network or prior pairing, and connects automatically when plugged in.
+- **Automatic USB/ADB priority:** the cable needs no shared network or prior pairing, connects automatically when plugged in, and falls back to saved Wi-Fi when unplugged.
 - **Pair once:** a 6-digit code, then automatic connections.
 - **Full control:** from the phone, the terminal or a local web page.
 - **Arabic and English** with full RTL support.
@@ -209,7 +209,7 @@ No. It runs entirely on your local network and never sends audio to an outside s
 <details>
 <summary><b>Does the cable work without Wi-Fi?</b></summary>
 <br>
-Yes. Wi-Fi and USB/ADB are equal transports: the cable needs no shared network and no prior Wi-Fi pairing. Enable USB debugging on the phone, authorize the computer, plug the cable in and start streaming. The pairing code still guards the socket against other apps on the phone, and is only needed for that.
+Yes. Sawt+ automatically uses an authorized USB/ADB cable when present and falls back to a saved Wi-Fi pairing when the cable is unplugged. The cable needs no shared network and no prior Wi-Fi pairing: enable USB debugging on the phone, authorize the computer, and plug the cable in. The pairing code still guards the socket against other apps on the phone, and is only needed for that.
 </details>
 
 <details>

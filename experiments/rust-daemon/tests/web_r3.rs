@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 157049);
+    assert_eq!(INDEX_HTML.len(), 157150);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "39ca83dad0e3a47d4aef801be2b146b52d5bda26d762b97ae9b3d8bda7f11a1e"
+        "1d5730e058f63ef65c5396da3afaf4666498fa04a9e306f6eb939dbea575789a"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -310,11 +310,21 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
     assert!(html.contains("connectionLost"));
     assert!(html.contains("تم فصل الاتصال"));
     assert!(html.contains("جارٍ إعادة الاتصال"));
-    assert!(html.contains("helpTitle") && html.contains("كيف الاستخدام؟"));
-    assert!(html.contains("How to use?"));
+    assert!(html.contains("helpTitle") && html.contains("كيفية الاستخدام"));
+    assert!(html.contains("How to use\""));
+    assert!(!html.contains("كيف الاستخدام؟"));
+    assert!(!html.contains("How to use?"));
+    assert!(html.contains("helpIntro") && html.contains("helpCliLabel"));
+    assert!(html.contains("افتح تطبيق صوت+ من قائمة ابدأ."));
+    assert!(html.contains("Open the Sawt+ app from the Start menu."));
+    assert!(html.contains("Android Platform-Tools"));
     assert!(html.contains("sawt.exe audio device"));
     assert!(html.contains("README.en.md"));
     assert!(html.contains("help-copy"));
+    assert!(!html.contains("autoTransport") && !html.contains("AutoTransport"));
+    assert!(!html.contains("Preferred connection") && !html.contains("تفضيل الاتصال"));
+    assert!(html.contains("id=\"autoConnectRow\"") && html.contains("id=\"launchAppRow\""));
+    assert!(!html.contains("id=\"autoTransportRow\""));
     assert!(!html.contains("ميكروفون"));
     // Regression: state "ok" must never trigger the ADB alert via usb_interface.
     assert!(!html.contains("hadb.usb_interface"));
@@ -507,7 +517,30 @@ fn material3_web_contract_is_strict_and_complete() {
     assert!(html.contains("data-dragged=\"true\""));
     assert!(html.contains("outline: 3px solid var(--primary)"));
     assert!(html.contains("opacity: 0.38") && html.contains("cursor: not-allowed"));
-    assert!(!html.contains("scale("));
+    // Centered active-device pulse ring (only scale usage) + static reduced motion.
+    assert!(rule(html, ".device-icon").contains("position: relative;"));
+    let pulse = rule(
+        html,
+        ".device[data-state=\"streaming\"] .device-icon.active::after",
+    );
+    assert!(pulse.contains("content: \"\";"));
+    assert!(pulse.contains("position: absolute;"));
+    assert!(pulse.contains("inset: -2px;"));
+    assert!(pulse.contains("border-radius: 50%;"));
+    assert!(pulse.contains("transform-origin: center;"));
+    assert!(pulse.contains("animation: device-pulse 1.8s ease-out infinite;"));
+    let pulse_keyframes_start = html.find("@keyframes device-pulse").unwrap();
+    let pulse_keyframes = &html[pulse_keyframes_start..pulse_keyframes_start + 220];
+    assert!(pulse_keyframes.contains("transform: scale(1);"));
+    assert!(pulse_keyframes.contains("transform: scale(1.4);"));
+    assert_eq!(html.matches("scale(").count(), 2);
+    let reduced_start = html
+        .find("@media (prefers-reduced-motion: reduce)")
+        .unwrap();
+    let reduced = &html[reduced_start..reduced_start + 520];
+    assert!(reduced.contains(".device[data-state=\"streaming\"] .device-icon.active::after"));
+    assert!(reduced.contains("animation: none !important;"));
+    assert!(reduced.contains("transform: none;"));
 
     // 5. Slider, switch, outlined field, shadows, dialog actions.
     assert!(rule(html, ".slider-track").contains("background: var(--secondary-container);"));
@@ -637,7 +670,6 @@ fn material3_web_contract_is_strict_and_complete() {
         "alternatives",
         "docs_url",
         "adb_docs_url",
-        "AutoTransport",
         "function adbContext",
     ] {
         assert!(html.contains(needle), "ADB alert contract missing {needle}");
@@ -683,7 +715,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("157049"));
+        assert_eq!(r.header("content-length"), Some("157150"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -702,7 +734,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("157049"));
+    assert_eq!(r.header("content-length"), Some("157150"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 
@@ -1137,7 +1169,8 @@ fn ui_endpoint_json_shapes_match_browser_contract() {
     let daemon = cfg_json.get("Daemon").expect("Daemon");
     assert!(daemon.get("WebAddr").unwrap().as_str().is_some());
     assert!(daemon.get("AutoConnect").unwrap().as_bool().is_some());
-    assert!(daemon.get("AutoTransport").unwrap().as_str().is_some());
+    assert!(daemon.get("AutoTransport").is_none());
+    assert!(!r.text().contains("AutoTransport"));
     assert!(daemon.get("LaunchApp").unwrap().as_bool().is_some());
     assert!(daemon.get("Reconnect").unwrap().as_bool().is_some());
     assert!(cfg_json
@@ -1159,7 +1192,8 @@ fn ui_endpoint_json_shapes_match_browser_contract() {
     assert_eq!(dev.get("Token").unwrap().as_str(), Some(""));
     assert!(dev.get("CertSHA256").unwrap().as_str().is_some());
 
-    // UI settings PUT (setAutoTransport) round-trips and keeps saved devices.
+    // UI settings PUT round-trips and keeps saved devices; a legacy
+    // AutoTransport field is ignored and never exposed or saved.
     let put_body = r#"{"Audio":{"Rate":48000,"Channels":1,"FrameMS":20,"Gain":1.0,"Mute":false,"KeepSource":true,"SourceName":"sawt-plus","DeviceMatch":"CABLE Input","Description":"Android Microphone","PipeSize":8192},"Daemon":{"WebAddr":"127.0.0.1:1","AutoConnect":false,"AutoTransport":"usb","LaunchApp":true,"Reconnect":false},"UI":{"Theme":"light"},"Devices":[]}"#;
     let r = http_request(
         port,
@@ -1173,15 +1207,12 @@ fn ui_endpoint_json_shapes_match_browser_contract() {
     );
     assert_eq!(r.status, 200, "{}", r.text());
     let updated = r.json();
-    assert_eq!(
-        updated
-            .get("Daemon")
-            .unwrap()
-            .get("AutoTransport")
-            .unwrap()
-            .as_str(),
-        Some("usb")
-    );
+    assert!(updated
+        .get("Daemon")
+        .unwrap()
+        .get("AutoTransport")
+        .is_none());
+    assert!(!r.text().contains("AutoTransport"), "{}", r.text());
     assert_eq!(
         updated
             .get("Daemon")
@@ -1196,7 +1227,8 @@ fn ui_endpoint_json_shapes_match_browser_contract() {
         Some("light")
     );
     assert_eq!(as_array(updated.get("Devices").unwrap()).len(), 1);
-    assert_eq!(d.config().daemon.auto_transport, "usb");
+    assert_eq!(d.config().devices.len(), 1);
+    assert_eq!(d.config().devices[0].token, phone_token);
 
     // /api/saved: exact UI fields, no pairing token.
     let r = http_request(port, "GET", "/api/saved", &[("Authorization", &auth)], None);
@@ -1356,7 +1388,7 @@ fn web_no_open_escapes_unsafe_token_and_exchange_succeeds() {
     fs::write(
         config_dir.join("config.toml"),
         format!(
-            "[audio]\n  source_name = \"sawt-plus-r3-web\"\n  description = \"Sawt+ R3 Web\"\n[daemon]\n  web_addr = \"127.0.0.1:{port}\"\n  auto_connect = false\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n"
+            "[audio]\n  source_name = \"sawt-plus-r3-web\"\n  description = \"Sawt+ R3 Web\"\n[daemon]\n  web_addr = \"127.0.0.1:{port}\"\n  auto_connect = false\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n"
         ),
     )
     .unwrap();

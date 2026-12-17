@@ -68,7 +68,14 @@ fn run(args: &[String]) -> i32 {
         "mute" => run_mute(rest),
         "audio" => run_audio(rest),
         "doctor" => run_doctor(rest),
-        "autotransport" | "auto-transport" => run_auto_transport(rest),
+        // Migration: the old per-transport preference command was removed.
+        // Sawt+ now always prefers USB/ADB and falls back to saved Wi-Fi.
+        "autotransport" | "auto-transport" => {
+            eprintln!(
+                "the autotransport command was removed; Sawt+ now always prefers USB/ADB and falls back to saved Wi-Fi automatically"
+            );
+            2
+        }
         "autostart" => run_autostart(rest),
         "autolaunch" | "auto-launch" => run_auto_launch(rest),
         "adb" => run_adb(rest),
@@ -1514,43 +1521,6 @@ fn run_doctor(args: &[String]) -> i32 {
     }
 }
 
-fn run_auto_transport(args: &[String]) -> i32 {
-    let (c, _cfg) = match ensure_daemon() {
-        Ok(v) => v,
-        Err(err) => {
-            log_error("daemon", &err_attr(err));
-            return 1;
-        }
-    };
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut cfg = match remaining_client(&c, deadline).config() {
-        Ok(cfg) => cfg,
-        Err(err) => {
-            log_error("config", &err_attr(err));
-            return 1;
-        }
-    };
-    if args.is_empty() {
-        println!("{}", cfg.daemon.auto_transport);
-        return 0;
-    }
-    let mode = args[0].to_lowercase();
-    match mode.as_str() {
-        config::AUTO_TRANSPORT_AUTO | config::AUTO_TRANSPORT_USB | config::AUTO_TRANSPORT_WIFI => {}
-        _ => {
-            eprintln!("usage: sawt autotransport [auto|usb|wifi]");
-            return 2;
-        }
-    }
-    cfg.daemon.auto_transport = mode.clone();
-    if let Err(err) = remaining_client(&c, deadline).set_config(&cfg) {
-        log_error("autotransport", &err_attr(err));
-        return 1;
-    }
-    println!("auto transport set to {mode}");
-    0
-}
-
 fn run_auto_launch(args: &[String]) -> i32 {
     let (c, _cfg) = match ensure_daemon() {
         Ok(v) => v,
@@ -2011,7 +1981,6 @@ Commands:
   audio device NAME   Choose the Windows playback endpoint to write into
   audio test [-d N]   Play a short tone to verify the audio path (daemon stopped)
   doctor [--json]     Check the host: audio, daemon, adb, browser, session, autostart
-  autotransport MODE  Auto-connect preference: auto, usb, or wifi
   autostart [on|off]  Start the daemon with the desktop session (XDG autostart)
   autolaunch [on|off] Launch the phone app over USB when it is not running
   adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install

@@ -49,7 +49,6 @@ Commands:
   audio device NAME   Choose the Windows playback endpoint to write into
   audio test [-d N]   Play a short tone to verify the audio path (daemon stopped)
   doctor [--json]     Check the host: audio, daemon, adb, browser, session, autostart
-  autotransport MODE  Auto-connect preference: auto, usb, or wifi
   autostart [on|off]  Start the daemon with the desktop session (XDG autostart)
   autolaunch [on|off] Launch the phone app over USB when it is not running
   adb <cmd>           USB/ADB: devices, pair, connect, disconnect, run, install
@@ -806,7 +805,7 @@ impl CliEnv {
         let dir = self.config_dir();
         fs::create_dir_all(&dir).unwrap();
         let body = format!(
-            "[audio]\n  source_name = \"{source_name}\"\n  description = \"Sawt+ Parity R4\"\n[daemon]\n  web_addr = \"{web_addr}\"\n  auto_connect = false\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n"
+            "[audio]\n  source_name = \"{source_name}\"\n  description = \"Sawt+ Parity R4\"\n[daemon]\n  web_addr = \"{web_addr}\"\n  auto_connect = false\n  launch_app = false\n  reconnect = false\n[ui]\n  theme = \"auto\"\n"
         );
         fs::write(dir.join("config.toml"), body).unwrap();
         if let Some(token) = token {
@@ -1012,8 +1011,6 @@ fn cli_golden_help_version_usage_codes_status_and_aliases() {
         ("mute", vec!["mute", "on"]),
         ("audio", vec!["audio", "list"]),
         ("doctor", vec!["doctor", "--json"]),
-        ("autotransport", vec!["autotransport", "auto"]),
-        ("auto-transport", vec!["auto-transport", "auto"]),
         ("autostart", vec!["autostart", "wat"]),
         ("autolaunch", vec!["autolaunch", "off"]),
         ("auto-launch", vec!["auto-launch", "off"]),
@@ -1084,16 +1081,13 @@ fn cli_live_usage_codes_and_command_aliases() {
     assert_eq!(out_stderr(&forget), "usage: sawt unpair [TARGET]\n");
 
     for alias in ["autotransport", "auto-transport"] {
-        let bad = env.cli(&[alias, "bogus"], &[]);
-        assert_eq!(out_code(&bad), 2, "{alias}");
+        let removed = env.cli(&[alias, "usb"], &[]);
+        assert_eq!(out_code(&removed), 2, "{alias}");
         assert_eq!(
-            out_stderr(&bad),
-            "usage: sawt autotransport [auto|usb|wifi]\n",
+            out_stderr(&removed),
+            "the autotransport command was removed; Sawt+ now always prefers USB/ADB and falls back to saved Wi-Fi automatically\n",
             "{alias}"
         );
-        let set = env.cli(&[alias, "usb"], &[]);
-        assert_eq!(out_code(&set), 0, "{alias}: {}", out_stderr(&set));
-        assert_eq!(out_stdout(&set), "auto transport set to usb\n");
     }
     for alias in ["autolaunch", "auto-launch"] {
         let bad = env.cli(&[alias, "wat"], &[]);
@@ -1434,10 +1428,10 @@ fn api_golden_token_cookie_origin_content_type_cap_static_and_no_token_logs() {
     assert_eq!(d.status().gain, 8.0);
 
     // Embedded UI bytes are exact Go assets, hashes and headers match.
-    assert_eq!(INDEX_HTML.len(), 157049);
+    assert_eq!(INDEX_HTML.len(), 157150);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "39ca83dad0e3a47d4aef801be2b146b52d5bda26d762b97ae9b3d8bda7f11a1e"
+        "1d5730e058f63ef65c5396da3afaf4666498fa04a9e306f6eb939dbea575789a"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(

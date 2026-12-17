@@ -65,6 +65,24 @@ def block(css: str, selector: str) -> str:
     return m.group(1) if m else ""
 
 
+def at_block(css: str, header: str) -> str:
+    pos = css.find(header)
+    if pos < 0:
+        return ""
+    start = css.find("{", pos)
+    if start < 0:
+        return ""
+    depth = 0
+    for i in range(start, len(css)):
+        if css[i] == "{":
+            depth += 1
+        elif css[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return css[start + 1:i]
+    return ""
+
+
 def has_decl(block_text: str, prop: str, value_rx: str) -> bool:
     return re.search(rf"(?:^|[;\s]){re.escape(prop)}\s*:\s*[^;]*{value_rx}", block_text, re.S) is not None
 
@@ -231,8 +249,52 @@ def main() -> int:
     check("focus-visible ring", ">=2px outline", f"outlines={focus_lines}", focus_ok, css_line(":focus-visible"))
     disabled_ok = "opacity: 0.38" in css and "cursor: not-allowed" in css
     check("disabled styles", "opacity 0.38 + not-allowed", f"ok={disabled_ok}", disabled_ok, css_line("opacity: 0.38"))
+    pulse_selector = '.device[data-state="streaming"] .device-icon.active::after'
+    pulse_rule = block(css, pulse_selector)
+    pulse_keyframes = at_block(css, "@keyframes device-pulse")
+    reduced_body = at_block(css, "@media (prefers-reduced-motion: reduce)")
     scale_occurrences = re.findall(r"scale\(", html)
-    check("no scale effects", "0 scale() occurrences", f"count={len(scale_occurrences)}", not scale_occurrences, css_line("scale("))
+    pulse_scales = re.findall(r"scale\(", pulse_keyframes)
+    scale_outside_pulse = len(scale_occurrences) - len(pulse_scales)
+    pulse_ok = all([
+        has_decl(block(css, ".device-icon"), "position", r"relative"),
+        'content: ""' in pulse_rule,
+        has_decl(pulse_rule, "position", r"absolute"),
+        has_decl(pulse_rule, "inset", r"-2px"),
+        has_decl(pulse_rule, "border-radius", r"50%"),
+        has_decl(pulse_rule, "transform-origin", r"center"),
+        "animation: device-pulse" in pulse_rule,
+        bool(pulse_scales),
+        "opacity" in pulse_keyframes,
+    ])
+    check(
+        "active device pulse centered ring",
+        "absolute ::after inset -2px, border-radius 50%, transform-origin center, fade/scale keyframes",
+        f"rule={'yes' if pulse_rule else 'no'} scales={len(pulse_scales)} origin_center={has_decl(pulse_rule, 'transform-origin', r'center')}",
+        pulse_ok,
+        css_line(pulse_selector),
+    )
+    reduced_ok = all([
+        bool(reduced_body),
+        pulse_selector in reduced_body,
+        "animation: none !important" in reduced_body,
+        "transform: none" in reduced_body,
+        "opacity: 0.35" in reduced_body,
+    ])
+    check(
+        "reduced motion pulse static",
+        "@media (prefers-reduced-motion: reduce) disables pulse animation with static ring",
+        f"media={bool(reduced_body)} disabled={'animation: none !important' in reduced_body}",
+        reduced_ok,
+        css_line("@media (prefers-reduced-motion: reduce)"),
+    )
+    check(
+        "no scale effects outside pulse",
+        "0 scale() occurrences outside @keyframes device-pulse",
+        f"total={len(scale_occurrences)} pulse={len(pulse_scales)} outside={scale_outside_pulse}",
+        scale_outside_pulse == 0 and bool(pulse_scales),
+        css_line("scale("),
+    )
 
     # 5. Slider, switch, outlined field, shadows, dialog actions/no top X.
     slider_needed = [".slider-track", ".slider-active", ".slider-thumb", ".slider-indicator"]
@@ -357,7 +419,7 @@ def main() -> int:
     adb_keys = all(k in body for k in [
         'id="adbAlert"', 'id="adbCommand"', 'id="adbCopyBtn"', "navigator.clipboard",
         "adb_missing", "adb_unauthorized", "install_command", "install_commands",
-        "alternatives", "docs_url", "adb_docs_url", "AutoTransport", "function adbContext",
+        "alternatives", "docs_url", "adb_docs_url", "function adbContext",
     ])
     adb_no_sudo = "sudo" not in html.lower()
     check("ADB prerequisite alert + copyable command", "gated by USB context, flexible status keys, clipboard copy, no sudo", f"keys={adb_keys} no_sudo={adb_no_sudo}", adb_keys and adb_no_sudo, line_of(html, 'id="adbAlert"'))
@@ -382,6 +444,39 @@ def main() -> int:
         "/api/host",
     ])
     check("host state refresh throttled and USB-context-only", "force option + ~4.5s throttle + context invocations + /api/host", f"ok={throttled_host}", throttled_host, line_of(html, "async function refreshHost"))
+
+    removed_pref = all(x not in html.lower() for x in [
+        "autotransportrow", "autotransportselect", "autotransport",
+        "preferred connection", "تفضيل الاتصال",
+    ])
+    settings_rows = all(x in body for x in ['id="autoConnectRow"', 'id="launchAppRow"'])
+    check(
+        "preferred connection option removed",
+        "no autoTransport DOM/i18n/CSS; settings keeps Auto-connect + Launch app rows",
+        f"removed={removed_pref} rows={settings_rows}",
+        removed_pref and settings_rows,
+        line_of(html, 'id="autoConnectRow"'),
+    )
+    help_title_ok = (
+        'helpTitle: "كيفية الاستخدام"' in html
+        and 'helpTitle: "How to use"' in html
+        and "كيف الاستخدام؟" not in html
+        and "How to use?" not in html
+    )
+    help_content_ok = all(k in html for k in [
+        "helpIntro", "helpCliLabel",
+        "افتح تطبيق صوت+ من قائمة ابدأ.",
+        "Open the Sawt+ app from the Start menu.",
+        "Android Platform-Tools", "PipeWire", "pactl", "adb devices",
+        "README.md", "README.en.md",
+    ])
+    check(
+        "help title and terminal/app wording",
+        "exact كيفية الاستخدام / How to use; terminal CLI note; Windows starts from Start menu app",
+        f"title={help_title_ok} content={help_content_ok}",
+        help_title_ok and help_content_ok,
+        line_of(html, "helpTitle"),
+    )
 
     # 7. i18n, bidi, digits, accessibility, self-contained/CSP.
     digits = re.findall(r"[\u0660-\u0669\u06F0-\u06F9]", html)

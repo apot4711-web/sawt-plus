@@ -246,14 +246,24 @@ named "مستوى الصوت" / "Input level" in the UI to avoid the technical t
 
 ## Wired mode: USB/ADB
 
-Wi-Fi and USB/ADB are two equal transports; neither is a fallback for the
-other. Pick whichever suits the moment:
+Sawt+ applies one automatic transport policy; there is no user-selectable
+connection or preference mode:
 
-- **Wireless (Wi-Fi)**: no cable, and any device on the same local network can
-  reach the computer.
-- **Wired (USB/ADB)**: no shared network is needed — the cable alone carries
-  the audio, latency is steadier, and plugging the cable back in reconnects
-  automatically once USB debugging is authorized.
+- **USB/ADB first:** when an authorized USB/ADB cable/phone is present, the
+  daemon uses it with priority. No shared network is needed, latency is
+  steadier, and the existing ADB authorization/UID trust rules apply.
+- **Automatic saved Wi-Fi fallback:** when the cable is unplugged, the daemon
+  switches to a saved paired Wi-Fi device using its saved credentials only —
+  no discovery or new pairing happens during fallback.
+- **Smooth return:** when the cable is plugged back in, the daemon switches
+  back to USB/ADB after a short debounce, without flapping. An explicit user
+  disconnect stays disconnected until a fresh cable event or connect request.
+- **Calm reconnect:** if Wi-Fi is unavailable or disabled in the phone app,
+  the daemon stays in a calm `reconnecting` state (not a red error) and picks
+  the phone up automatically when it becomes available again.
+
+Wireless (Wi-Fi) still needs no cable and works from any device on the same
+local network; USB/ADB carries the audio over the cable alone.
 
 1. Enable USB debugging on the phone, connect the cable, and accept the
    computer's debugging prompt. No prior Wi-Fi pairing is needed: the phone
@@ -263,10 +273,8 @@ other. Pick whichever suits the moment:
 3. Connect: `sawt connect adb:SERIAL`, run the ADB loop directly with
    `sawt adb run`, or pick the device labeled `USB/ADB` in the browser device
    list.
-4. Auto-connect preference: `sawt autotransport usb` makes the daemon try the
-   cable first when it starts (falling back to Wi-Fi when no cable is
-   attached). The web panel has the same choice under **Preferred
-   connection**.
+4. No preference needs to be set: auto-connect, hotplug, and the web UI all
+   use the same automatic USB-first-with-saved-Wi-Fi-fallback behavior.
 
 The daemon can launch the app automatically when it is not running. Turn that
 off in **Settings → Auto-connection → Launch the phone app** (USB only) or with

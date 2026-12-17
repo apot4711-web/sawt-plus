@@ -31,7 +31,7 @@ fn daemon_lock_log_token_and_sigterm_shutdown() {
     fs::write(
         config_dir.join("config.toml"),
         format!(
-            "[audio]\n  source_name = \"sawt-plus-rust-test-cli\"\n[daemon]\n  web_addr = \"127.0.0.1:{}\"\n  auto_connect = false\n  auto_transport = \"auto\"\n  launch_app = false\n  reconnect = false\n",
+            "[audio]\n  source_name = \"sawt-plus-rust-test-cli\"\n[daemon]\n  web_addr = \"127.0.0.1:{}\"\n  auto_connect = false\n  launch_app = false\n  reconnect = false\n",
             free_local_port()
         ),
     )

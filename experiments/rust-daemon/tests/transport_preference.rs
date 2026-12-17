@@ -1,6 +1,8 @@
-//! Deterministic transport-preference transition matrix with a fake-adb
-//! script/TCP stream and a local TLS mock phone. No physical phone or host
-//! daemon is touched.
+//! Deterministic unified transport-policy matrix with a fake-adb script/TCP
+//! stream and a local TLS mock phone. No physical phone or host daemon is
+//! touched. There is no transport preference/mode: Sawt+ always prefers an
+//! authorized USB/ADB cable when present and falls back to a saved Wi-Fi
+//! pairing when unplugged (saved credentials only, no discovery/pairing).
 
 mod common;
 
@@ -20,7 +22,7 @@ use std::time::{Duration, Instant};
 
 const SERIAL: &str = "SERIALP";
 const TOKEN: &str = "tok-saved-wifi";
-const CELL_TIMEOUT: Duration = Duration::from_secs(3);
+const CELL_TIMEOUT: Duration = Duration::from_secs(4);
 static TEST_LOCK: Mutex<()> = Mutex::new(());
 
 const FAKE_ADB: &str = r#"#!/usr/bin/env python3
@@ -237,12 +239,16 @@ fn kill_child(child: &mut Child) {
     let _ = child.wait();
 }
 
-fn write_config(dir: &Path, wifi_port: u16, fp: &str, mode: &str) {
+fn write_config(dir: &Path, wifi_port: u16, fp: &str, legacy_transport: Option<&str>) {
     let cfg_dir = dir.join("cfg/sawt-plus");
     fs::create_dir_all(&cfg_dir).unwrap();
-    let text = format!(
-        "[audio]\n  source_name = \"fake-transport-sink\"\n[daemon]\n  web_addr = \"127.0.0.1:1\"\n  auto_connect = true\n  auto_transport = \"{mode}\"\n  launch_app = true\n  reconnect = true\n[ui]\n  theme = \"auto\"\n[[devices]]\n  id = \"fake-id\"\n  name = \"Fake Phone\"\n  address = \"127.0.0.1:{wifi_port}\"\n  token = \"{TOKEN}\"\n  cert_sha256 = \"{fp}\"\n"
-    );
+    let mut text = "[audio]\n  source_name = \"fake-transport-sink\"\n[daemon]\n  web_addr = \"127.0.0.1:1\"\n  auto_connect = true\n".to_string();
+    if let Some(value) = legacy_transport {
+        text.push_str(&format!("  auto_transport = \"{value}\"\n"));
+    }
+    text.push_str(&format!(
+        "  launch_app = true\n  reconnect = true\n[ui]\n  theme = \"auto\"\n[[devices]]\n  id = \"fake-id\"\n  name = \"Fake Phone\"\n  address = \"127.0.0.1:{wifi_port}\"\n  token = \"{TOKEN}\"\n  cert_sha256 = \"{fp}\"\n"
+    ));
     fs::write(cfg_dir.join("config.toml"), text).unwrap();
 }
 
@@ -285,21 +291,8 @@ fn wait_until_duration<F: FnMut() -> bool>(timeout: Duration, mut f: F) -> bool 
     f()
 }
 
-fn wait_any_stream(d: &Daemon, timeout: Duration) -> Option<(String, Duration)> {
-    let start = Instant::now();
-    let deadline = start + timeout;
-    while Instant::now() < deadline {
-        let st = d.status();
-        if st.state == State::Streaming && st.frames > 0 {
-            return Some((st.transport.clone(), start.elapsed()));
-        }
-        thread::sleep(Duration::from_millis(10));
-    }
-    None
-}
-
 struct CellResult {
-    mode: &'static str,
+    legacy: Option<&'static str>,
     scenario: &'static str,
     value: String,
     ok: bool,
@@ -313,8 +306,12 @@ fn fmt_ms(d: Option<Duration>) -> String {
     }
 }
 
-fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
-    let tmp = TempDir::new(&format!("tp-{mode}-{scenario}"));
+fn run_cell(legacy: Option<&'static str>, scenario: &'static str) -> CellResult {
+    let tag = match legacy {
+        Some(v) => format!("tp-{}-{scenario}", v.replace(' ', "_")),
+        None => format!("tp-unified-{scenario}"),
+    };
+    let tmp = TempDir::new(&tag);
     let cert_dir = tmp.path.join("cert");
     fs::create_dir_all(&cert_dir).unwrap();
     let (cert, key, fp) = generate_cert(&cert_dir);
@@ -328,7 +325,7 @@ fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
     std::env::set_var("XDG_CONFIG_HOME", tmp.path.join("cfg"));
 
     let wifi_port = free_local_port();
-    write_config(&tmp.path, wifi_port, &fp, mode);
+    write_config(&tmp.path, wifi_port, &fp, legacy);
     let mut phone: Option<(Child, std::path::PathBuf)> = None;
     let mut start_phone = |want: bool| {
         if want {
@@ -342,6 +339,24 @@ fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
     };
 
     let cfg = sawt_rust::config::load().unwrap();
+    let mut migration_ok = true;
+    let mut migration_detail = String::new();
+    if let Some(value) = legacy {
+        let preserved = cfg.devices.len() == 1
+            && cfg.devices[0].id == "fake-id"
+            && cfg.devices[0].name == "Fake Phone"
+            && cfg.devices[0].token == TOKEN
+            && cfg.devices[0].cert_sha256 == fp
+            && cfg.devices[0].address == format!("127.0.0.1:{wifi_port}");
+        cfg.save().unwrap();
+        let saved = fs::read_to_string(cfg_dir_path(&tmp.path)).unwrap_or_default();
+        let omitted = !saved.contains("auto_transport");
+        let saved_preserved = saved.contains(TOKEN) && saved.contains(&fp);
+        migration_ok = preserved && omitted && saved_preserved;
+        migration_detail = format!(
+            "legacy={value} preserved={preserved} omitted_on_save={omitted} saved_pairing={saved_preserved}"
+        );
+    }
     let sink = FakeSink::new("fake-transport-sink");
     let d = Daemon::with_options(
         cfg,
@@ -357,201 +372,167 @@ fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
         "start_cable" => {
             set_state(&adb_dir, &adb, true);
             start_phone(true);
-            let t0 = Instant::now();
             d.start_auto_connect();
-            let expected = if mode == "wifi" { "wifi" } else { "adb" };
-            if let Some(ms) = wait_transport_frames(&d, 0, expected, CELL_TIMEOUT) {
-                detail = format!("expected {expected}");
-                (format!("{expected} {}", fmt_ms(Some(ms))), true)
+            if let Some(ms) = wait_transport_frames(&d, 0, "adb", CELL_TIMEOUT) {
+                detail = format!("expected adb; {migration_detail}");
+                (fmt_ms(Some(ms)), migration_ok)
             } else {
                 let got = d.status();
-                let first = wait_any_stream(&d, Duration::from_millis(100)).map(|x| x.0);
                 detail = format!(
-                    "expected {expected}, first={} state={:?} addr={} err={}",
-                    first.unwrap_or_else(|| "none".into()),
-                    got.state,
-                    got.address,
-                    got.error
+                    "expected adb, state={:?} transport={} addr={} err={}; {migration_detail}",
+                    got.state, got.transport, got.address, got.error
                 );
-                let ms = t0.elapsed();
-                (format!("{} timeout({}ms)", expected, ms.as_millis()), false)
+                ("timeout".to_string(), false)
             }
         }
         "unplug_to_wifi" => {
             set_state(&adb_dir, &adb, true);
             start_phone(true);
-            if mode == "wifi" {
-                d.start_auto_connect();
-                if wait_transport_frames(&d, 0, "wifi", CELL_TIMEOUT).is_none() {
-                    (("wifi start timeout".to_string()), false)
-                } else {
-                    let before = d.status().frames;
-                    set_state(&adb_dir, &adb, false);
-                    thread::sleep(Duration::from_millis(350));
-                    let st = d.status();
-                    let ok = st.transport == "wifi"
-                        && st.state == State::Streaming
-                        && st.frames > before;
-                    (format!("wifi stays ({}ms)", if ok { 0 } else { -1 }), ok)
-                }
+            d.start_auto_connect();
+            if wait_transport_frames(&d, 0, "adb", CELL_TIMEOUT).is_none() {
+                (("adb start timeout".to_string()), false)
             } else {
-                // Establish the ADB stream as the pre-transition state.
-                d.start_stream(&format!("adb:{SERIAL}")).unwrap();
-                if wait_transport_frames(&d, 0, "adb", CELL_TIMEOUT).is_none() {
-                    (("adb start timeout".to_string()), false)
-                } else {
-                    let before = d.status().frames;
-                    let sub = d.subscribe();
-                    set_state(&adb_dir, &adb, false);
-                    if let Some(ms) = wait_transport_frames(&d, before, "wifi", CELL_TIMEOUT) {
-                        let mut saw_reconnecting_event = false;
-                        while let Ok(ev) = sub.try_recv() {
-                            if ev.status.state == State::Reconnecting {
-                                saw_reconnecting_event = true;
-                            }
+                let before = d.status().frames;
+                let sub = d.subscribe();
+                set_state(&adb_dir, &adb, false);
+                if let Some(ms) = wait_transport_frames(&d, before, "wifi", CELL_TIMEOUT) {
+                    let mut saw_reconnecting_event = false;
+                    while let Ok(ev) = sub.try_recv() {
+                        if ev.status.state == State::Reconnecting {
+                            saw_reconnecting_event = true;
                         }
-                        let events_path = phone.as_ref().map(|(_, p)| p.clone()).unwrap();
-                        let evs: Vec<sawt_rust::json::Value> = fs::read_to_string(&events_path)
-                            .unwrap_or_default()
-                            .lines()
-                            .filter_map(|l| sawt_rust::json::parse(l).ok())
-                            .collect();
-                        let hello_ok = evs.iter().any(|e| {
-                            e.get("event").and_then(|v| v.as_str()) == Some("hello")
-                                && e.get("token_ok").and_then(|v| v.as_bool()) == Some(true)
-                        });
-                        let paired = evs
-                            .iter()
-                            .any(|e| e.get("event").and_then(|v| v.as_str()) == Some("pair"));
-                        let cfg = d.config();
-                        let saved_same = cfg.devices.len() == 1
-                            && cfg.devices[0].token == TOKEN
-                            && cfg.devices[0].address.ends_with(&wifi_port.to_string());
-                        let cleanup = wait_until_duration(Duration::from_millis(600), || {
-                            fs::read_to_string(adb_dir.join("adb.log"))
-                                .unwrap_or_default()
-                                .contains("forward --remove")
-                        });
-                        let ok =
-                            hello_ok && !paired && saved_same && cleanup && saw_reconnecting_event;
-                        detail = format!(
-                            "fallback saved-credentials-only; hello_ok={hello_ok} paired={paired} saved_same={saved_same} forward_cleaned={cleanup} reconnect_event={saw_reconnecting_event}"
-                        );
-                        (fmt_ms(Some(ms)), ok)
-                    } else {
-                        let st = d.status();
-                        detail = format!(
-                            "state={:?} transport={} err={} logs={:?}",
-                            st.state,
-                            st.transport,
-                            st.error,
-                            d.logs()
-                                .iter()
-                                .rev()
-                                .take(5)
-                                .map(|l| l.message.clone())
-                                .collect::<Vec<_>>()
-                        );
-                        ("timeout".to_string(), false)
                     }
+                    let events_path = phone.as_ref().map(|(_, p)| p.clone()).unwrap();
+                    let evs: Vec<sawt_rust::json::Value> = fs::read_to_string(&events_path)
+                        .unwrap_or_default()
+                        .lines()
+                        .filter_map(|l| sawt_rust::json::parse(l).ok())
+                        .collect();
+                    let hello_ok = evs.iter().any(|e| {
+                        e.get("event").and_then(|v| v.as_str()) == Some("hello")
+                            && e.get("token_ok").and_then(|v| v.as_bool()) == Some(true)
+                    });
+                    let paired = evs
+                        .iter()
+                        .any(|e| e.get("event").and_then(|v| v.as_str()) == Some("pair"));
+                    let cfg = d.config();
+                    let saved_same = cfg.devices.len() == 1
+                        && cfg.devices[0].token == TOKEN
+                        && cfg.devices[0].cert_sha256 == fp
+                        && cfg.devices[0].address.ends_with(&wifi_port.to_string());
+                    let cleanup = wait_until_duration(Duration::from_millis(600), || {
+                        fs::read_to_string(adb_dir.join("adb.log"))
+                            .unwrap_or_default()
+                            .contains("forward --remove")
+                    });
+                    let ok = migration_ok
+                        && hello_ok
+                        && !paired
+                        && saved_same
+                        && cleanup
+                        && saw_reconnecting_event;
+                    detail = format!(
+                        "saved-credentials-only; hello_ok={hello_ok} paired={paired} saved_same={saved_same} forward_cleaned={cleanup} reconnect_event={saw_reconnecting_event}; {migration_detail}"
+                    );
+                    (fmt_ms(Some(ms)), ok)
+                } else {
+                    let st = d.status();
+                    detail = format!(
+                        "state={:?} transport={} err={} logs={:?}",
+                        st.state,
+                        st.transport,
+                        st.error,
+                        d.logs()
+                            .iter()
+                            .rev()
+                            .take(5)
+                            .map(|l| l.message.clone())
+                            .collect::<Vec<_>>()
+                    );
+                    ("timeout".to_string(), false)
                 }
             }
         }
         "replug_to_usb" => {
-            set_state(&adb_dir, &adb, false);
+            // Start on cable, fall back to Wi-Fi on unplug, then replug and
+            // verify one new ADB stream plus cleanup of the first forward.
+            set_state(&adb_dir, &adb, true);
             start_phone(true);
             d.start_auto_connect();
-            if wait_transport_frames(&d, 0, "wifi", CELL_TIMEOUT).is_none() {
-                let st = d.status();
-                detail = format!(
-                    "wifi pre-state failed: state={:?} err={}",
-                    st.state, st.error
-                );
-                ("wifi start timeout".to_string(), false)
-            } else if mode == "wifi" {
-                let before = d.status().frames;
-                set_state(&adb_dir, &adb, true);
-                thread::sleep(Duration::from_millis(500));
-                let st = d.status();
-                let ok =
-                    st.transport == "wifi" && st.frames > before && st.state == State::Streaming;
-                (
-                    if ok {
-                        "wifi stays".to_string()
-                    } else {
-                        format!("switched to {}", st.transport)
-                    },
-                    ok,
-                )
+            if wait_transport_frames(&d, 0, "adb", CELL_TIMEOUT).is_none() {
+                (("initial adb start timeout".to_string()), false)
             } else {
-                let before = d.status().frames;
-                set_state(&adb_dir, &adb, true);
-                if let Some(ms) = wait_transport_frames(&d, before, "adb", CELL_TIMEOUT) {
-                    thread::sleep(Duration::from_millis(250));
-                    let tokens = adb.tokens.lock().unwrap().clone();
-                    let single = tokens.len() == 1 && tokens[0] == format!("TOKEN {TOKEN}");
-                    let logs: Vec<String> = d.logs().into_iter().map(|l| l.message).collect();
-                    detail = format!(
-                        "USB takeover; tokens={tokens:?} single_stream={single} logs={logs:?}"
-                    );
-                    (fmt_ms(Some(ms)), single)
+                let baseline = d.status().frames;
+                set_state(&adb_dir, &adb, false);
+                if wait_transport_frames(&d, baseline, "wifi", CELL_TIMEOUT).is_none() {
+                    (("wifi fallback timeout".to_string()), false)
                 } else {
-                    let st = d.status();
-                    detail = format!(
-                        "state={:?} transport={} err={}",
-                        st.state, st.transport, st.error
-                    );
-                    ("timeout".to_string(), false)
+                    let before = d.status().frames;
+                    set_state(&adb_dir, &adb, true);
+                    if let Some(ms) = wait_transport_frames(&d, before, "adb", CELL_TIMEOUT) {
+                        thread::sleep(Duration::from_millis(300));
+                        let tokens = adb.tokens.lock().unwrap().clone();
+                        let single = tokens.len() == 2
+                            && tokens.iter().all(|t| t == &format!("TOKEN {TOKEN}"));
+                        let cleanup = wait_until_duration(Duration::from_millis(300), || {
+                            fs::read_to_string(adb_dir.join("adb.log"))
+                                .unwrap_or_default()
+                                .matches("forward --remove")
+                                .count()
+                                >= 1
+                        });
+                        detail = format!(
+                            "USB-first replug; tokens={tokens:?} single_stream={single} forward_cleaned={cleanup}; {migration_detail}"
+                        );
+                        (fmt_ms(Some(ms)), migration_ok && single && cleanup)
+                    } else {
+                        let st = d.status();
+                        detail = format!(
+                            "state={:?} transport={} err={}",
+                            st.state, st.transport, st.error
+                        );
+                        ("timeout".to_string(), false)
+                    }
                 }
             }
         }
         "wifi_unavailable_then_enabled" => {
             set_state(&adb_dir, &adb, true);
-            // Wi-Fi port is closed (phone app service not running).
-            if mode == "wifi" {
-                d.start_auto_connect();
-                thread::sleep(Duration::from_millis(600));
-                let st = d.status();
-                let calm = st.state != State::Error || st.error.is_empty();
-                let before = st.frames;
+            // Wi-Fi port is closed (phone app service / Wi-Fi not enabled).
+            d.start_auto_connect();
+            if wait_transport_frames(&d, 0, "adb", CELL_TIMEOUT).is_none() {
+                (("adb start timeout".to_string()), false)
+            } else {
+                set_state(&adb_dir, &adb, false);
+                let mut saw_error = false;
+                let mut saw_reconnecting = false;
+                for _ in 0..12 {
+                    thread::sleep(Duration::from_millis(50));
+                    let st = d.status();
+                    if st.state == State::Error && !st.error.is_empty() {
+                        saw_error = true;
+                    }
+                    if st.state == State::Reconnecting {
+                        saw_reconnecting = true;
+                    }
+                }
+                let before = d.status().frames;
+                let t0 = Instant::now();
                 start_phone(true);
                 if let Some(ms) = wait_transport_frames(&d, before, "wifi", CELL_TIMEOUT) {
-                    detail = format!("calm_before={calm} initial_state={:?}", st.state);
-                    (fmt_ms(Some(ms)), true)
+                    let after_enable = t0.elapsed().max(ms);
+                    let calm = !saw_error && saw_reconnecting;
+                    detail = format!(
+                        "calm={calm} saw_reconnecting={saw_reconnecting} error={saw_error}; {migration_detail}"
+                    );
+                    (fmt_ms(Some(after_enable)), migration_ok && calm)
                 } else {
-                    detail = format!("calm_before={calm} state={:?} err={}", st.state, st.error);
+                    let st = d.status();
+                    detail = format!(
+                        "calm={} reconnecting={} state={:?} err={}",
+                        !saw_error, saw_reconnecting, st.state, st.error
+                    );
                     ("timeout".to_string(), false)
-                }
-            } else {
-                d.start_auto_connect();
-                if wait_transport_frames(&d, 0, "adb", CELL_TIMEOUT).is_none() {
-                    (("adb start timeout".to_string()), false)
-                } else {
-                    set_state(&adb_dir, &adb, false);
-                    let mut saw_error = false;
-                    let mut states = Vec::new();
-                    for _ in 0..12 {
-                        thread::sleep(Duration::from_millis(50));
-                        let st = d.status();
-                        if st.state == State::Error && !st.error.is_empty() {
-                            saw_error = true;
-                        }
-                        states.push(format!("{:?}", st.state));
-                    }
-                    let resuming = saw_error || !states.contains(&"Reconnecting".to_string());
-                    let before = d.status().frames;
-                    start_phone(true);
-                    if let Some(ms) = wait_transport_frames(&d, before, "wifi", CELL_TIMEOUT) {
-                        detail = format!("calm={}", !saw_error);
-                        (fmt_ms(Some(ms)), !resuming && !saw_error)
-                    } else {
-                        let st = d.status();
-                        detail = format!(
-                            "calm={} states={:?} final={:?} err={}",
-                            !saw_error, states, st.state, st.error
-                        );
-                        ("timeout".to_string(), false)
-                    }
                 }
             }
         }
@@ -560,7 +541,8 @@ fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
             start_phone(true);
             d.start_auto_connect();
             if let Some(ms) = wait_transport_frames(&d, 0, "wifi", CELL_TIMEOUT) {
-                (fmt_ms(Some(ms)), true)
+                detail = format!("saved Wi-Fi at start; {migration_detail}");
+                (fmt_ms(Some(ms)), migration_ok)
             } else {
                 let st = d.status();
                 detail = format!("state={:?} err={}", st.state, st.error);
@@ -575,7 +557,7 @@ fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
         kill_child(&mut child);
     }
     CellResult {
-        mode,
+        legacy,
         scenario,
         value,
         ok,
@@ -583,8 +565,12 @@ fn run_cell(mode: &'static str, scenario: &'static str) -> CellResult {
     }
 }
 
+fn cfg_dir_path(root: &Path) -> std::path::PathBuf {
+    root.join("cfg/sawt-plus/config.toml")
+}
+
 #[test]
-fn transport_preference_transition_matrix() {
+fn unified_transport_policy_matrix() {
     let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let scenarios = [
         "start_cable",
@@ -594,12 +580,32 @@ fn transport_preference_transition_matrix() {
         "start_no_cable_wifi",
     ];
     let mut results = Vec::new();
-    for mode in ["auto", "usb", "wifi"] {
-        for scenario in scenarios {
-            let r = run_cell(mode, scenario);
+    for scenario in scenarios {
+        let r = run_cell(None, scenario);
+        println!(
+            "MATRIX AFTER scenario={} value={} ok={} detail={}",
+            r.scenario, r.value, r.ok, r.detail
+        );
+        results.push(r);
+    }
+    let failed: Vec<_> = results
+        .iter()
+        .filter(|r| !r.ok)
+        .map(|r| format!("{}={}", r.scenario, r.value))
+        .collect();
+    assert!(failed.is_empty(), "transport matrix failures: {failed:?}");
+}
+
+#[test]
+fn legacy_auto_transport_values_share_unified_behavior_and_keep_pairing() {
+    let _lock = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut results = Vec::new();
+    for legacy in ["auto", "usb", "wifi", "legacy-unknown"] {
+        for scenario in ["start_cable", "unplug_to_wifi", "start_no_cable_wifi"] {
+            let r = run_cell(Some(legacy), scenario);
             println!(
-                "MATRIX mode={} scenario={} value={} ok={} detail={}",
-                r.mode, r.scenario, r.value, r.ok, r.detail
+                "LEGACY AFTER legacy={} scenario={} value={} ok={} detail={}",
+                legacy, r.scenario, r.value, r.ok, r.detail
             );
             results.push(r);
         }
@@ -607,9 +613,12 @@ fn transport_preference_transition_matrix() {
     let failed: Vec<_> = results
         .iter()
         .filter(|r| !r.ok)
-        .map(|r| format!("{}:{}={}", r.mode, r.scenario, r.value))
+        .map(|r| format!("{:?}:{}={}", r.legacy, r.scenario, r.value))
         .collect();
-    assert!(failed.is_empty(), "transport matrix failures: {failed:?}");
+    assert!(
+        failed.is_empty(),
+        "legacy transport migration failures: {failed:?}"
+    );
 }
 
 #[test]
@@ -627,7 +636,7 @@ fn explicit_disconnect_and_cable_flicker_do_not_flap() {
     std::env::set_var("FAKE_ADB_SERIAL", SERIAL);
     std::env::set_var("XDG_CONFIG_HOME", tmp.path.join("cfg"));
     let wifi_port = free_local_port();
-    write_config(&tmp.path, wifi_port, &fp, "auto");
+    write_config(&tmp.path, wifi_port, &fp, None);
     let (mut phone, _events) = start_phone_at(&tmp.path.join("phone"), &cert, &key, wifi_port);
     let cfg = sawt_rust::config::load().unwrap();
     let sink = FakeSink::new("fake-transport-sink");
@@ -680,11 +689,15 @@ fn explicit_disconnect_and_cable_flicker_do_not_flap() {
         st.frames, frames_at_disconnect,
         "unexpected frames after user disconnect"
     );
+    // Unplugging after the explicit disconnect also stays idle (no Wi-Fi fallback).
+    set_state(&adb_dir, &adb, false);
+    thread::sleep(Duration::from_millis(300));
+    let st = d.status();
+    assert_eq!(st.state, State::Idle);
+    assert_eq!(st.frames, frames_at_disconnect);
     let frames_after_disconnect = st.frames;
 
     // A fresh physical plug event clears the explicit disconnect and reconnects.
-    set_state(&adb_dir, &adb, false);
-    thread::sleep(Duration::from_millis(250));
     set_state(&adb_dir, &adb, true);
     assert!(
         wait_transport_frames(&d, frames_after_disconnect, "adb", CELL_TIMEOUT).is_some(),

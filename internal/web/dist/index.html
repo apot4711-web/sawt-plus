@@ -496,6 +496,7 @@
     .device:last-child { border-bottom: 0; }
     .device.row-in { animation: row-in 220ms var(--ease) both; }
     .device-icon {
+      position: relative;
       width: 40px;
       height: 40px;
       flex: none;
@@ -554,10 +555,20 @@
     .tag[data-state="discovering"] { background: var(--secondary-container); color: var(--on-secondary-container); }
     .tag[data-state="pairing"] { background: var(--tertiary-container); color: var(--on-tertiary-container); }
     .tag[data-state="error"] { background: var(--error-container); color: var(--on-error-container); }
-    .device[data-state="streaming"] .device-icon.active { animation: device-pulse 1.8s var(--ease) infinite; }
+    .device[data-state="streaming"] .device-icon.active::after {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border: 2px solid var(--primary);
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      transform-origin: center;
+      animation: device-pulse 1.8s ease-out infinite;
+    }
     @keyframes device-pulse {
-      0%, 100% { box-shadow: 0 0 0 0 transparent; }
-      50% { box-shadow: 0 0 0 4px var(--primary-container); }
+      0% { transform: scale(1); opacity: 0.65; }
+      70%, 100% { transform: scale(1.4); opacity: 0; }
     }
     .chevron { width: 24px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on-surface-variant); }
     .chevron .icon, .summary-chevron { width: 20px; height: 20px; }
@@ -1128,6 +1139,8 @@
     .help-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 0 16px 16px; }
     .help-section { min-width: 0; }
     .help-section h3 { margin: 0 0 8px; }
+    .help-intro { margin: 0; color: var(--on-surface-variant); overflow-wrap: anywhere; }
+    .help-note { margin: 8px 0 0; color: var(--on-surface-variant); overflow-wrap: anywhere; }
     .help-steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--on-surface-variant); overflow-wrap: anywhere; }
     .help-steps li { min-width: 0; }
     .help-cmd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; min-width: 0; }
@@ -1172,6 +1185,11 @@
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+      }
+      .device[data-state="streaming"] .device-icon.active::after {
+        animation: none !important;
+        opacity: 0.35;
+        transform: none;
       }
     }
   </style>
@@ -1255,17 +1273,19 @@
       <span class="section-icon" aria-hidden="true">
         <svg class="icon"><use href="#i-help"></use></svg>
       </span>
-      <span class="type-title-medium" data-i18n="helpTitle">كيف الاستخدام؟</span>
+      <span class="type-title-medium" data-i18n="helpTitle">كيفية الاستخدام</span>
       <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-chevron"></use></svg>
     </summary>
     <div class="help-body">
+      <p class="help-intro type-body-medium" data-i18n="helpIntro">الأوامر التالية مخصّصة لمن يستخدم الطرفية (Terminal). إذا ثبّت تطبيق صوت+ على الحاسوب فافتحه من قائمة التطبيقات أو قائمة ابدأ مباشرة دون استخدام الطرفية، وهذا هو المسار المعتاد على ويندوز. لا يثبّت صوت+ أي أدوات تلقائيًا.</p>
       <section class="help-section">
         <h3 class="type-title-small" data-i18n="helpWifiTitle">عبر واي فاي</h3>
         <ol class="help-steps type-body-medium">
           <li data-i18n="helpWifi1">شغّل تطبيق صوت+ على الهاتف واضغط «تشغيل الخدمة»، وتأكد أن الهاتف والحاسوب على نفس الشبكة.</li>
-          <li data-i18n="helpWifi2">على الحاسوب شغّل الأمر التالي ثم اختر الهاتف وأدخل رمز الاقتران الظاهر في التطبيق.</li>
+          <li data-i18n="helpWifi2">على الحاسوب افتح تطبيق صوت+ من قائمة التطبيقات أو قائمة ابدأ، ثم اختر الهاتف وأدخل رمز الاقتران المكوّن من 6 أرقام الظاهر في التطبيق. إن كنت تستخدم الطرفية فشغّل الأمر التالي بدلًا من ذلك.</li>
           <li data-i18n="helpWifi3">في إعدادات الصوت أو الاجتماعات اختر المصدر sawt-plus.</li>
         </ol>
+        <p class="help-note type-label-medium" data-i18n="helpCliLabel">للمستخدمين في الطرفية (اختياري):</p>
         <div class="help-cmd">
           <code dir="ltr">sawt web</code>
           <button class="btn text help-copy" type="button" data-copy="sawt web" data-i18n="copy">نسخ</button>
@@ -1276,8 +1296,9 @@
         <ol class="help-steps type-body-medium">
           <li data-i18n="helpLinuxCable1">فعّل «تصحيح USB» في وضع المطوّر على الهاتف، وصّل الكابل، واقبل رسالة التصريح على الهاتف.</li>
           <li data-i18n="helpLinuxCable2">يحتاج لينكس إلى PipeWire أو PulseAudio مع pactl؛ تحقق من الحالة بالأمر التالي (لا يُثبّت شيئًا تلقائيًا).</li>
-          <li data-i18n="helpLinuxCable3">اختر الهاتف من «الأجهزة»، أو ابدأ البث عبر USB/ADB بالأمر التالي. إن لم يظهر الهاتف فافحص adb وأذونات udev لتوزيعتك.</li>
+          <li data-i18n="helpLinuxCable3">اختر الهاتف من «الأجهزة»، أو ابدأ البث عبر USB/ADB بالأمر التالي. إن لم يظهر الهاتف فثبّت adb وتحقّق من أذونات udev لتوزيعتك يدويًا.</li>
         </ol>
+        <p class="help-note type-label-medium" data-i18n="helpCliLabel">للمستخدمين في الطرفية (اختياري):</p>
         <div class="help-cmd">
           <code dir="ltr">sawt doctor</code>
           <button class="btn text help-copy" type="button" data-copy="sawt doctor" data-i18n="copy">نسخ</button>
@@ -1294,13 +1315,11 @@
       <section class="help-section">
         <h3 class="type-title-small" data-i18n="helpWinTitle">عبر كابل USB/ADB على ويندوز</h3>
         <ol class="help-steps type-body-medium">
-          <li data-i18n="helpWin1">ثبّت VB-CABLE من www.vb-cable.com ثم أعد تشغيل الحاسوب، واختر CABLE Input كمخرج صوتي لصوت+.</li>
-          <li data-i18n="helpWin2">فعّل «تصحيح USB» على الهاتف، وصّل الكابل، واقبل التصريح، ثم استخدم الأوامر التالية.</li>
+          <li data-i18n="helpWin1">افتح تطبيق صوت+ من قائمة ابدأ.</li>
+          <li data-i18n="helpWin2">ثبّت VB-CABLE يدويًا من www.vb-cable.com ثم أعد تشغيل الحاسوب، واختر CABLE Input كمخرج صوتي لصوت+ (لا يُثبّت صوت+ التعريف تلقائيًا).</li>
+          <li data-i18n="helpWin3">فعّل «تصحيح USB» على الهاتف، وصّل الكابل، واقبل التصريح. إن طلبت الأداة adb فثبّت Android Platform-Tools يدويًا.</li>
         </ol>
-        <div class="help-cmd">
-          <code dir="ltr">sawt.exe web</code>
-          <button class="btn text help-copy" type="button" data-copy="sawt.exe web" data-i18n="copy">نسخ</button>
-        </div>
+        <p class="help-note type-label-medium" data-i18n="helpCliLabel">للمستخدمين في الطرفية (اختياري):</p>
         <div class="help-cmd">
           <code dir="ltr">sawt.exe audio device "CABLE Input"</code>
           <button class="btn text help-copy" type="button" data-copy="sawt.exe audio device &quot;CABLE Input&quot;" data-i18n="copy">نسخ</button>
@@ -1581,20 +1600,6 @@
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
-        <div id="autoTransportRow" class="pref-row">
-          <div class="pref-text">
-            <b id="autoTransportLabel" data-i18n="autoTransport">Preferred connection</b>
-            <small data-i18n="autoTransportShort">On start</small>
-          </div>
-          <label class="pref-select m3-select inline">
-            <select id="autoTransportSelect" aria-labelledby="autoTransportLabel">
-              <option value="auto" data-i18n="autoTransportAuto">Automatic</option>
-              <option value="usb" data-i18n="autoTransportUsb">USB/ADB first</option>
-              <option value="wifi" data-i18n="autoTransportWifi">Wi-Fi only</option>
-            </select>
-            <svg class="icon select-arrow" aria-hidden="true"><use href="#i-chevron"></use></svg>
-          </label>
-        </div>
         <div id="launchAppRow" class="pref-row">
           <div class="pref-text">
             <b data-i18n="launchApp">Launch the phone app</b>
@@ -1687,26 +1692,21 @@ const I18N = {
     autoConnectOn: "تم تفعيل الاتصال التلقائي",
     autoConnectOff: "تم إيقاف الاتصال التلقائي",
     autoConnectFailed: "تعذّر تحديث الاتصال التلقائي",
-    autoTransport: "تفضيل الاتصال",
-    autoTransportHint: "اتصال ذكي: يفضّل \u2066USB/ADB\u2069 عند وجود الكابل، ويتحول تلقائيًا إلى واي فاي المحفوظة عند فصله.",
-    autoTransportAuto: "تلقائي",
-    autoTransportUsb: "\u2066USB/ADB\u2069 أولًا",
-    autoTransportWifi: "واي فاي فقط",
-    autoTransportSet: "تم تحديث تفضيل الاتصال",
-    autoTransportFailed: "تعذّر تحديث تفضيل الاتصال",
-    autoTransportShort: "يفضّل USB ويتحول تلقائيًا",
-    helpTitle: "كيف الاستخدام؟",
+    helpTitle: "كيفية الاستخدام",
+    helpIntro: "الأوامر التالية مخصّصة لمن يستخدم الطرفية (Terminal). إذا ثبّت تطبيق صوت+ على الحاسوب فافتحه من قائمة التطبيقات أو قائمة ابدأ مباشرة دون استخدام الطرفية، وهذا هو المسار المعتاد على ويندوز. لا يثبّت صوت+ أي أدوات تلقائيًا.",
+    helpCliLabel: "للمستخدمين في الطرفية (اختياري):",
     helpWifiTitle: "عبر واي فاي",
     helpWifi1: "شغّل تطبيق صوت+ على الهاتف واضغط «تشغيل الخدمة»، وتأكد أن الهاتف والحاسوب على نفس الشبكة.",
-    helpWifi2: "على الحاسوب شغّل الأمر التالي ثم اختر الهاتف وأدخل رمز الاقتران الظاهر في التطبيق.",
+    helpWifi2: "على الحاسوب افتح تطبيق صوت+ من قائمة التطبيقات أو قائمة ابدأ، ثم اختر الهاتف وأدخل رمز الاقتران المكوّن من 6 أرقام الظاهر في التطبيق. إن كنت تستخدم الطرفية فشغّل الأمر التالي بدلًا من ذلك.",
     helpWifi3: "في إعدادات الصوت أو الاجتماعات اختر المصدر \u2066sawt-plus\u2069.",
     helpLinuxCableTitle: "عبر كابل \u2066USB/ADB\u2069 على لينكس",
     helpLinuxCable1: "فعّل «تصحيح \u2066USB\u2069» في وضع المطوّر على الهاتف، وصّل الكابل، واقبل رسالة التصريح على الهاتف.",
     helpLinuxCable2: "يحتاج لينكس إلى \u2066PipeWire\u2069 أو \u2066PulseAudio\u2069 مع \u2066pactl\u2069؛ تحقق من الحالة بالأمر التالي (لا يُثبّت شيئًا تلقائيًا).",
-    helpLinuxCable3: "اختر الهاتف من «الأجهزة»، أو ابدأ البث عبر \u2066USB/ADB\u2069 بالأمر التالي. إن لم يظهر الهاتف فافحص \u2066adb\u2069 وأذونات \u2066udev\u2069 لتوزيعتك.",
+    helpLinuxCable3: "اختر الهاتف من «الأجهزة»، أو ابدأ البث عبر \u2066USB/ADB\u2069 بالأمر التالي. إن لم يظهر الهاتف فثبّت \u2066adb\u2069 وتحقّق من أذونات \u2066udev\u2069 لتوزيعتك يدويًا.",
     helpWinTitle: "عبر كابل \u2066USB/ADB\u2069 على ويندوز",
-    helpWin1: "ثبّت \u2066VB-CABLE\u2069 من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، واختر \u2066CABLE Input\u2069 كمخرج صوتي لصوت+.",
-    helpWin2: "فعّل «تصحيح \u2066USB\u2069» على الهاتف، وصّل الكابل، واقبل التصريح، ثم استخدم الأوامر التالية.",
+    helpWin1: "افتح تطبيق صوت+ من قائمة ابدأ.",
+    helpWin2: "ثبّت \u2066VB-CABLE\u2069 يدويًا من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، واختر \u2066CABLE Input\u2069 كمخرج صوتي لصوت+ (لا يُثبّت صوت+ التعريف تلقائيًا).",
+    helpWin3: "فعّل «تصحيح \u2066USB\u2069» على الهاتف، وصّل الكابل، واقبل التصريح. إن طلبت الأداة \u2066adb\u2069 فثبّت \u2066Android Platform-Tools\u2069 يدويًا.",
     helpReadme: "التفاصيل الكاملة في README",
     launchApp: "تشغيل تطبيق الجوال",
     launchAppHint: "عبر \u2066USB\u2069 (كابل) فقط",
@@ -1875,26 +1875,21 @@ const I18N = {
     autoConnectOn: "Auto-connect enabled",
     autoConnectOff: "Auto-connect disabled",
     autoConnectFailed: "Could not update auto-connect",
-    autoTransport: "Preferred connection",
-    autoTransportHint: "Smart switching: prefers USB/ADB when the cable is present and falls back to saved Wi-Fi when unplugged.",
-    autoTransportAuto: "Automatic",
-    autoTransportUsb: "USB/ADB first",
-    autoTransportWifi: "Wi-Fi only",
-    autoTransportSet: "Connection preference updated",
-    autoTransportFailed: "Could not update the connection preference",
-    autoTransportShort: "Prefers USB, falls back automatically",
-    helpTitle: "How to use?",
+    helpTitle: "How to use",
+    helpIntro: "The commands below are for terminal (CLI) users. If you installed the Sawt+ app, open it from the applications menu or Start menu without a terminal — this is the usual path on Windows. Sawt+ never installs tools automatically.",
+    helpCliLabel: "For terminal users (optional):",
     helpWifiTitle: "Over Wi-Fi",
     helpWifi1: "Open the Sawt+ app on the phone, tap “Start service”, and keep the phone and computer on the same network.",
-    helpWifi2: "On the computer run the command below, then pick the phone and enter the 6-digit pairing code shown in the app.",
+    helpWifi2: "On the computer open the Sawt+ app from the applications menu or Start menu, then pick the phone and enter the 6-digit pairing code shown in the app. If you use a terminal, run the command below instead.",
     helpWifi3: "Choose the source sawt-plus in your meeting or audio settings.",
     helpLinuxCableTitle: "USB cable on Linux",
     helpLinuxCable1: "Enable USB debugging in Developer options on the phone, plug in the cable, and accept the authorization prompt on the phone.",
     helpLinuxCable2: "Linux needs PipeWire or PulseAudio with pactl; check your setup with the command below (nothing is installed automatically).",
-    helpLinuxCable3: "Pick the phone under Devices, or start USB/ADB streaming with the command below. If the phone does not appear, check adb and the udev permissions for your distribution.",
+    helpLinuxCable3: "Pick the phone under Devices, or start USB/ADB streaming with the command below. If the phone does not appear, install adb manually and check the udev permissions for your distribution.",
     helpWinTitle: "USB cable on Windows",
-    helpWin1: "Install VB-CABLE from www.vb-cable.com and reboot, then select CABLE Input as the Sawt+ playback endpoint.",
-    helpWin2: "Enable USB debugging on the phone, plug in the cable, accept the authorization prompt, then use the commands below.",
+    helpWin1: "Open the Sawt+ app from the Start menu.",
+    helpWin2: "Install VB-CABLE manually from www.vb-cable.com and reboot, then select CABLE Input as the Sawt+ playback endpoint (Sawt+ never installs drivers automatically).",
+    helpWin3: "Enable USB debugging on the phone, plug in the cable, and accept the authorization prompt. If adb is needed, install Android Platform-Tools manually.",
     helpReadme: "Full details in the README",
     launchApp: "Launch the phone app",
     launchAppHint: "USB only",
@@ -2765,8 +2760,6 @@ function adbInfo() {
 }
 
 function adbContext() {
-  const cfgTransport = ui.config && ui.config.Daemon && String(ui.config.Daemon.AutoTransport || "").toLowerCase();
-  if (cfgTransport === "usb") return true;
   if (ui.adbAttempted) return true;
   if (ui.dialog && ui.dialog.transport === "adb") return true;
   const statusTransport = ui.status && String(ui.status.transport || "").toLowerCase();
@@ -3126,21 +3119,23 @@ function renderSettings() {
   const themeSel = $("settingsTheme");
   if (themeSel) themeSel.value = theme;
   const auto = $("autoConnectToggle");
-  auto.checked = autoConnectEnabled();
-  auto.disabled = !ui.config;
+  if (auto) {
+    auto.checked = autoConnectEnabled();
+    auto.disabled = !ui.config;
+  }
   const launch = $("launchAppToggle");
-  launch.checked = !!(ui.config && ui.config.Daemon && ui.config.Daemon.LaunchApp !== false);
-  launch.disabled = !ui.config;
-  const transport = (ui.config && ui.config.Daemon && ui.config.Daemon.AutoTransport) || "auto";
-  const transportSelect = $("autoTransportSelect");
-  transportSelect.value = transport;
-  transportSelect.disabled = !ui.config;
+  if (launch) {
+    launch.checked = !!(ui.config && ui.config.Daemon && ui.config.Daemon.LaunchApp !== false);
+    launch.disabled = !ui.config;
+  }
   const at = $("autostartToggle");
-  if (ui.autostart) {
-    at.checked = !!ui.autostart.enabled;
-    at.disabled = false;
-  } else {
-    at.disabled = true;
+  if (at) {
+    if (ui.autostart) {
+      at.checked = !!ui.autostart.enabled;
+      at.disabled = false;
+    } else {
+      at.disabled = true;
+    }
   }
   renderAdbAlert();
 }
@@ -3346,30 +3341,6 @@ async function setAutoConnect(next) {
   } catch (err) {
     renderSettings();
     toast(t("autoConnectFailed") + ": " + formatError(err), "error");
-  }
-}
-
-async function setAutoTransport(next) {
-  if (!ui.config) await loadConfig();
-  if (!ui.config) {
-    renderSettings();
-    toast(t("autoTransportFailed"), "error");
-    return;
-  }
-  const payload = JSON.parse(JSON.stringify(ui.config));
-  payload.Daemon = payload.Daemon || {};
-  payload.Daemon.AutoTransport = next;
-  try {
-    const cfg = await api("/api/config", "PUT", payload);
-    ui.config = cfg && cfg.Daemon ? cfg : ui.config;
-    toast(t("autoTransportSet"));
-    if (next === "usb" || adbContext()) refreshHost(true);
-    renderDevices();
-    renderSettings();
-    renderAdbAlert();
-  } catch (err) {
-    renderSettings();
-    toast(t("autoTransportFailed") + ": " + formatError(err), "error");
   }
 }
 
@@ -3752,9 +3723,6 @@ $("autostartToggle").addEventListener("change", (event) => {
 });
 $("autoConnectToggle").addEventListener("change", (event) => {
   setAutoConnect(event.target.checked);
-});
-$("autoTransportSelect").addEventListener("change", (event) => {
-  setAutoTransport(event.target.value);
 });
 $("launchAppToggle").addEventListener("change", (event) => {
   setLaunchApp(event.target.checked);
