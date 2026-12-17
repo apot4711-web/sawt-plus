@@ -151,61 +151,56 @@
                         android:orientation="vertical"
                         android:padding="16dp">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/startButton"
-                            style="@style/Widget.Material3.Button"
-                            android:layout_width="wrap_content"
-                            android:layout_height="56dp"
-                            android:layout_gravity="center_horizontal"
-                            android:minWidth="200dp"
-                            android:minHeight="56dp"
-                            android:paddingStart="32dp"
-                            android:paddingEnd="32dp"
-                            android:text="@string/action_start"
-                            android:textAllCaps="false" />
-
                         <LinearLayout
-                            android:id="@+id/wifiRow"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:gravity="center_vertical"
+                            android:gravity="top"
                             android:orientation="horizontal">
 
-                            <LinearLayout
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/startButton"
+                                style="@style/Widget.Material3.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="wrap_content"
+                                android:layout_height="56dp"
                                 android:layout_weight="1"
-                                android:orientation="vertical">
+                                android:minWidth="0dp"
+                                android:minHeight="56dp"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
+                                android:text="@string/action_start"
+                                android:textAllCaps="false" />
 
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_wifi_allow"
-                                    android:textAppearance="?attr/textAppearanceTitleSmall" />
-
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_wifi_allow_hint"
-                                    android:textAlignment="viewStart"
-                                    android:textAppearance="?attr/textAppearanceBodySmall"
-                                    android:textColor="?attr/colorOnSurfaceVariant"
-                                    android:textDirection="locale" />
-                            </LinearLayout>
-
-                            <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/wifiSwitch"
+                            <LinearLayout
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
-                                android:contentDescription="@string/settings_wifi_allow" />
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/muteButton"
+                                    style="@style/Widget.Sawt.MuteButton"
+                                    android:layout_width="56dp"
+                                    android:layout_height="56dp"
+                                    android:contentDescription="@string/mute_button_desc_unmuted"
+                                    app:icon="@drawable/ic_microphone" />
+
+                                <TextView
+                                    android:id="@+id/muteLabelView"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:importantForAccessibility="no"
+                                    android:text="@string/mute_button_label_unmuted"
+                                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
                         </LinearLayout>
 
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
+                            android:layout_marginTop="20dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -226,17 +221,26 @@
                                 android:textColor="?attr/colorPrimary" />
                         </LinearLayout>
 
-                        <com.google.android.material.slider.Slider
+                        <com.sawtplus.app.DottedSlider
                             android:id="@+id/gainSlider"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="36dp"
                             android:contentDescription="@string/input_level"
                             android:stepSize="0.05"
                             android:value="2"
                             android:valueFrom="0"
                             android:valueTo="4"
-                            app:tickVisible="false" />
+                            app:haloColor="@android:color/transparent"
+                            app:labelBehavior="floating"
+                            app:thumbHeight="44dp"
+                            app:thumbTrackGapSize="6dp"
+                            app:thumbWidth="4dp"
+                            app:tickVisible="false"
+                            app:trackColorActive="@android:color/transparent"
+                            app:trackColorInactive="@android:color/transparent"
+                            app:trackHeight="16dp"
+                            app:trackStopIndicatorSize="0dp" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -274,9 +278,10 @@
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/wifiRow"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="20dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -289,23 +294,25 @@
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/mute_title"
+                                    android:text="@string/settings_wifi_allow"
                                     android:textAppearance="?attr/textAppearanceTitleSmall" />
 
                                 <TextView
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:text="@string/mute_subtitle"
+                                    android:text="@string/settings_wifi_allow_hint"
+                                    android:textAlignment="viewStart"
                                     android:textAppearance="?attr/textAppearanceBodySmall"
-                                    android:textColor="?attr/colorOnSurfaceVariant" />
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textDirection="locale" />
                             </LinearLayout>
 
                             <com.google.android.material.materialswitch.MaterialSwitch
-                                android:id="@+id/muteSwitch"
+                                android:id="@+id/wifiSwitch"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="12dp"
-                                android:contentDescription="@string/mute_title" />
+                                android:contentDescription="@string/settings_wifi_allow" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>

@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -63,11 +64,14 @@ public class MainActivity extends AppCompatActivity {
     private TextView errorView;
     private MaterialButton startButton;
     private MaterialButton newCodeButton;
+    private MaterialButton muteButton;
+    private TextView muteLabelView;
     private MaterialSwitch wifiSwitch;
-    private MaterialSwitch muteSwitch;
     private Slider gainSlider;
     private TextView gainValueView;
     private TokenStore tokens;
+    private boolean muteUiReady;
+    private boolean renderedMuted;
 
     private boolean syncingUi;
     private String uiError = "";
@@ -226,7 +230,8 @@ public class MainActivity extends AppCompatActivity {
         startButton = findViewById(R.id.startButton);
         newCodeButton = findViewById(R.id.newCodeButton);
         wifiSwitch = findViewById(R.id.wifiSwitch);
-        muteSwitch = findViewById(R.id.muteSwitch);
+        muteButton = findViewById(R.id.muteButton);
+        muteLabelView = findViewById(R.id.muteLabelView);
         gainSlider = findViewById(R.id.gainSlider);
         gainValueView = findViewById(R.id.gainValueView);
         // Streaming always uses ASCII digits, even in Arabic locales.
@@ -409,12 +414,11 @@ public class MainActivity extends AppCompatActivity {
             applyWifiPreference(isChecked);
         });
 
-        muteSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (syncingUi) {
-                return;
-            }
-            tokens.setMuted(isChecked);
-            ServiceState.muted = isChecked;
+        muteButton.setOnClickListener(v -> {
+            boolean muted = !tokens.muted();
+            tokens.setMuted(muted);
+            ServiceState.muted = muted;
+            updateMuteUi();
         });
 
         codeView.setOnLongClickListener(v -> copyPairingCode());
@@ -430,6 +434,9 @@ public class MainActivity extends AppCompatActivity {
                     R.string.code_refreshed, Snackbar.LENGTH_SHORT).show();
         });
 
+        // The floating bubble shows the same percentage as the header, always
+        // with ASCII digits and an LTR isolate even in Arabic/RTL.
+        gainSlider.setLabelFormatter(value -> ltr(gainPercentText(sliderToGain(value))));
         gainSlider.setValue(gainToSlider(tokens.gain()));
         updateGainLabel(tokens.gain());
         gainSlider.addOnChangeListener((slider, value, fromUser) -> {
@@ -505,9 +512,13 @@ public class MainActivity extends AppCompatActivity {
         return "\u2066" + value + "\u2069";
     }
 
+    /** ASCII percentage for a gain value, e.g. "0%", "100%", "800%". */
+    private static String gainPercentText(float gain) {
+        return String.format(Locale.US, "%d%%", Math.round(gain * 100f));
+    }
+
     private void updateGainLabel(float gain) {
-        int percent = Math.round(gain * 100f);
-        String percentText = String.format(Locale.US, "%d%%", percent);
+        String percentText = gainPercentText(gain);
         String text = ltr(percentText);
         if (!text.contentEquals(gainValueView.getText())) {
             gainValueView.setText(text);
@@ -519,6 +530,38 @@ public class MainActivity extends AppCompatActivity {
         if (!TextUtils.equals(percentText, ViewCompat.getStateDescription(gainSlider))) {
             ViewCompat.setStateDescription(gainSlider, percentText);
         }
+    }
+
+    /** Renders the single circular mute control from the persisted state. */
+    private void updateMuteUi() {
+        boolean muted = tokens.muted();
+        if (muteUiReady && muted == renderedMuted) {
+            return;
+        }
+        muteUiReady = true;
+        renderedMuted = muted;
+        int bgAttr = muted
+                ? com.google.android.material.R.attr.colorError
+                : com.google.android.material.R.attr.colorSecondaryContainer;
+        int fgAttr = muted
+                ? com.google.android.material.R.attr.colorOnError
+                : com.google.android.material.R.attr.colorOnSecondaryContainer;
+        muteButton.setIconResource(muted
+                ? R.drawable.ic_microphone_off
+                : R.drawable.ic_microphone);
+        muteButton.setBackgroundTintList(ColorStateList.valueOf(
+                MaterialColors.getColor(muteButton, bgAttr)));
+        muteButton.setIconTint(ColorStateList.valueOf(
+                MaterialColors.getColor(muteButton, fgAttr)));
+        muteButton.setContentDescription(getString(muted
+                ? R.string.mute_button_desc_muted
+                : R.string.mute_button_desc_unmuted));
+        setTextIfChanged(muteLabelView, getString(muted
+                ? R.string.mute_button_label_muted
+                : R.string.mute_button_label_unmuted));
+        setColorIfChanged(muteLabelView, MaterialColors.getColor(muteLabelView, muted
+                ? com.google.android.material.R.attr.colorError
+                : com.google.android.material.R.attr.colorOnSurfaceVariant));
     }
 
     private void setupToolbar() {
@@ -1027,9 +1070,7 @@ public class MainActivity extends AppCompatActivity {
         if (wifiSwitch.isChecked() != wifiPref) {
             wifiSwitch.setChecked(wifiPref);
         }
-        if (muteSwitch.isChecked() != tokens.muted()) {
-            muteSwitch.setChecked(tokens.muted());
-        }
+        updateMuteUi();
         float sliderValue = gainToSlider(tokens.gain());
         if (Math.abs(gainSlider.getValue() - sliderValue) > 0.001f) {
             gainSlider.setValue(sliderValue);

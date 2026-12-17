@@ -44,8 +44,10 @@
     <string name="gain_scale_min" formatted="false">&#x2066;0%&#x2069;</string>
     <string name="gain_scale_normal" formatted="false">&#x2066;100%&#x2069; · Normal</string>
     <string name="gain_scale_max" formatted="false">&#x2066;800%&#x2069;</string>
-    <string name="mute_title">Mute microphone</string>
-    <string name="mute_subtitle">Send silence while keeping the connection</string>
+    <string name="mute_button_label_unmuted">Mute</string>
+    <string name="mute_button_label_muted">Muted</string>
+    <string name="mute_button_desc_unmuted">Mute microphone</string>
+    <string name="mute_button_desc_muted">Unmute microphone</string>
 
     <string name="battery_settings">Battery settings</string>
     <string name="battery_card_title">Battery optimization</string>

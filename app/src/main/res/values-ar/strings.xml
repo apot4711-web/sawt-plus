@@ -48,8 +48,10 @@
     <string name="gain_scale_min" formatted="false">&#x2066;0%&#x2069;</string>
     <string name="gain_scale_normal" formatted="false">&#x2066;100%&#x2069; · عادي</string>
     <string name="gain_scale_max" formatted="false">&#x2066;800%&#x2069;</string>
-    <string name="mute_title">كتم لاقط الصوت</string>
-    <string name="mute_subtitle">إرسال صمت مع إبقاء الاتصال</string>
+    <string name="mute_button_label_unmuted">كتم</string>
+    <string name="mute_button_label_muted">مكتوم</string>
+    <string name="mute_button_desc_unmuted">كتم لاقط الصوت</string>
+    <string name="mute_button_desc_muted">إلغاء كتم لاقط الصوت</string>
 
     <string name="battery_settings">إعدادات البطارية</string>
     <string name="battery_card_title">تحسين البطارية</string>
