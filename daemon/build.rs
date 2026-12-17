@@ -53,6 +53,7 @@ fn target_ar(target: &str) -> String {
 fn main() {
     println!("cargo:rerun-if-changed=src/mbedtls_shim.c");
     println!("cargo:rerun-if-changed=src/win_shim.c");
+    println!("cargo:rerun-if-changed=src/win_setup.c");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=../web/index.html");
     println!("cargo:rerun-if-changed=../web/favicon.svg");
@@ -151,12 +152,38 @@ fn main() {
             .status()
             .expect("spawn ar for Windows WASAPI shim");
         assert!(status.success(), "Windows WASAPI shim archive failed");
+
+        let setup_obj = format!("{out_dir}/win_setup.o");
+        let setup_lib = format!("{out_dir}/libsawt_win_setup.a");
+        let mut setup_cmd = Command::new(&cc);
+        setup_cmd.args([
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-fPIC",
+            "-c",
+            "src/win_setup.c",
+            "-o",
+            &setup_obj,
+        ]);
+        let status = setup_cmd
+            .status()
+            .expect("spawn C compiler for win_setup.c");
+        assert!(status.success(), "Windows setup shim compile failed");
+        let status = Command::new(&ar)
+            .args(["rcs", &setup_lib, &setup_obj])
+            .status()
+            .expect("spawn ar for Windows setup shim");
+        assert!(status.success(), "Windows setup shim archive failed");
     }
 
     println!("cargo:rustc-link-search=native={out_dir}");
     println!("cargo:rustc-link-lib=static=sawt_mbed_shim");
     if windows_gnu {
         println!("cargo:rustc-link-lib=static=sawt_win_shim");
+        println!("cargo:rustc-link-lib=static=sawt_win_setup");
     }
     if let Some(lib_dir) = static_lib_dir {
         println!(
@@ -178,7 +205,7 @@ fn main() {
     if windows_gnu {
         for lib in [
             "ws2_32", "bcrypt", "shell32", "iphlpapi", "user32", "advapi32", "ole32", "oleaut32",
-            "uuid",
+            "uuid", "winhttp", "urlmon", "wintrust", "crypt32",
         ] {
             println!("cargo:rustc-link-lib={lib}");
         }

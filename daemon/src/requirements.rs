@@ -305,7 +305,7 @@ mod windows_probe {
     use std::env;
     use std::os::raw::{c_char, c_int};
     use std::os::windows::ffi::OsStrExt;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     extern "C" {
         fn sawt_com_init() -> c_int;
@@ -327,22 +327,17 @@ mod windows_probe {
             .and_then(|p| p.parent().map(|d| d.to_path_buf()))
     }
 
-    pub fn probe_platform_tools() -> PlatformToolsReq {
-        let mut app_dir_complete = false;
-        if let Some(dir) = exe_dir() {
-            let files: Vec<bool> = PLATFORM_TOOLS_FILES
-                .iter()
-                .map(|name| dir.join(name).is_file())
-                .collect();
-            app_dir_complete = files.iter().all(|&b| b);
-            if app_dir_complete {
-                return platform_tools_info(
-                    true,
-                    dir.join("adb.exe").to_string_lossy().into_owned(),
-                    "app-dir",
-                    true,
-                );
-            }
+    pub fn probe_platform_tools_at(dir: &Path) -> PlatformToolsReq {
+        let app_dir_complete = PLATFORM_TOOLS_FILES
+            .iter()
+            .all(|name| dir.join(name).is_file());
+        if app_dir_complete {
+            return platform_tools_info(
+                true,
+                dir.join("adb.exe").to_string_lossy().into_owned(),
+                "app-dir",
+                true,
+            );
         }
         if let Some(found) = proc::look_path("adb") {
             return platform_tools_info(
@@ -368,6 +363,13 @@ mod windows_probe {
             }
         }
         platform_tools_info(false, String::new(), "", app_dir_complete)
+    }
+
+    pub fn probe_platform_tools() -> PlatformToolsReq {
+        match exe_dir() {
+            Some(dir) => probe_platform_tools_at(&dir),
+            None => probe_platform_tools_at(Path::new("")),
+        }
     }
 
     fn vbcable_driver_installed() -> bool {
@@ -448,6 +450,18 @@ mod windows_probe {
         };
         firewall_info(true, enabled != 0, allowed)
     }
+}
+
+/// Requirements probe used by the hidden `sawt setup check/apply` helper with
+/// an explicit install/app directory instead of the running executable's dir.
+#[cfg(windows)]
+pub fn setup_probe_platform_tools(app_dir: &std::path::Path) -> PlatformToolsReq {
+    windows_probe::probe_platform_tools_at(app_dir)
+}
+
+#[cfg(windows)]
+pub fn setup_probe_vbcable(device_match: &str) -> VbCableReq {
+    windows_probe::probe_vbcable(device_match)
 }
 
 #[cfg(windows)]

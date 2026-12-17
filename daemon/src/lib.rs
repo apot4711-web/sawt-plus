@@ -32,6 +32,7 @@ pub mod proc;
 pub mod protocol;
 pub mod queue;
 pub mod requirements;
+pub mod setup;
 pub mod sys;
 pub mod timefmt;
 pub mod tls;

@@ -76,6 +76,8 @@ fn run(args: &[String]) -> i32 {
             );
             2
         }
+        // Hidden internal helper for the Windows installer; not listed in help.
+        "setup" => sawt_rust::setup::cli(rest),
         "autostart" => run_autostart(rest),
         "autolaunch" | "auto-launch" => run_auto_launch(rest),
         "adb" => run_adb(rest),
