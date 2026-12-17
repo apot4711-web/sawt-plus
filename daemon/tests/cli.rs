@@ -11,9 +11,9 @@ fn version_and_unknown_command() {
     let bin = env!("CARGO_BIN_EXE_sawt");
     let out = Command::new(bin).arg("version").output().unwrap();
     assert!(out.status.success());
-    assert_eq!(String::from_utf8_lossy(&out.stdout), "sawt 2.3.2\n");
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "sawt 3.0.0\n");
     let out2 = Command::new(bin).arg("--version").output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&out2.stdout), "sawt 2.3.2\n");
+    assert_eq!(String::from_utf8_lossy(&out2.stdout), "sawt 3.0.0\n");
     let bad = Command::new(bin).arg("pair").output().unwrap();
     assert_eq!(bad.status.code(), Some(2));
 }
@@ -58,7 +58,7 @@ fn daemon_lock_log_token_and_sigterm_shutdown() {
     );
     assert!(wait_until(Duration::from_secs(4), || {
         fs::read_to_string(&log_path)
-            .map(|s| s.contains("sawt 2.3.2 started"))
+            .map(|s| s.contains("sawt 3.0.0 started"))
             .unwrap_or(false)
     }));
     let token = fs::read_to_string(&token_path).unwrap();
@@ -68,7 +68,7 @@ fn daemon_lock_log_token_and_sigterm_shutdown() {
     let log_mode = fs::metadata(&log_path).unwrap().permissions().mode() & 0o777;
     assert_eq!(log_mode, 0o600);
     let log = fs::read_to_string(&log_path).unwrap();
-    assert!(log.contains("INFO  sawt 2.3.2 started"), "log: {log:?}");
+    assert!(log.contains("INFO  sawt 3.0.0 started"), "log: {log:?}");
     let lock_path = config_dir.join("daemon.lock");
     assert!(lock_path.exists());
     assert_eq!(

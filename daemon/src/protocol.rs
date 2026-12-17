@@ -282,13 +282,13 @@ mod tests {
     #[test]
     fn encode_omits_defaults_like_go() {
         assert_eq!(
-            encode(&hello("tok", "sawt/2.3.2")).unwrap(),
-            r#"{"type":"hello","version":1,"token":"tok","client":"sawt/2.3.2"}"#
+            encode(&hello("tok", "sawt/3.0.0")).unwrap(),
+            r#"{"type":"hello","version":1,"token":"tok","client":"sawt/3.0.0"}"#
         );
         assert_eq!(encode(&ping(1234)).unwrap(), r#"{"type":"ping","t":1234}"#);
         assert_eq!(
-            encode(&pair("123456", "sawt/2.3.2")).unwrap(),
-            r#"{"type":"pair","version":1,"code":"123456","client":"sawt/2.3.2"}"#
+            encode(&pair("123456", "sawt/3.0.0")).unwrap(),
+            r#"{"type":"pair","version":1,"code":"123456","client":"sawt/3.0.0"}"#
         );
         let ready = Message {
             msg_type: "ready".into(),

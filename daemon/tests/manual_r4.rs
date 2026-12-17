@@ -567,7 +567,7 @@ fn manual_r4_idle_30s_rss_cpu() {
     let child = spawn_daemon(&tmp.path, &cfg_home, &bin_dir, &[]);
     let mut daemon = DaemonGuard::new(child);
     assert!(
-        wait_for_log(&cfg_dir, "sawt 2.3.2 started", Duration::from_secs(5)),
+        wait_for_log(&cfg_dir, "sawt 3.0.0 started", Duration::from_secs(5)),
         "daemon did not start; log={:?}",
         fs::read_to_string(cfg_dir.join("daemon.log")).unwrap_or_default()
     );

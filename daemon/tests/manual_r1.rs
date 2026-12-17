@@ -545,7 +545,7 @@ fn manual_idle_binary_30s_rss_cpu() {
     let log_path = cfg_dir.join("daemon.log");
     assert!(wait_until(Duration::from_secs(4), || {
         fs::read_to_string(&log_path)
-            .map(|s| s.contains("sawt 2.3.2 started"))
+            .map(|s| s.contains("sawt 3.0.0 started"))
             .unwrap_or(false)
     }));
     let pid = child.id();

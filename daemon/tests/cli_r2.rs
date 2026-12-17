@@ -236,7 +236,7 @@ fn cli_help_version_exit_codes_and_stopped_status() {
     for flag in ["version", "--version", "-v"] {
         let o = env.cli(&[flag], &[]);
         assert_eq!(code(&o), 0);
-        assert_eq!(stdout(&o), "sawt 2.3.2\n");
+        assert_eq!(stdout(&o), "sawt 3.0.0\n");
     }
 
     let unknown = env.cli(&["nope"], &[]);
@@ -478,7 +478,7 @@ fn auto_start_shutdown_status_gain_mute_logs_transport_launch() {
     // Empty SAWT_NO_AUTOSTART is not "1", so ensureDaemon auto-starts.
     assert_eq!(code(&logs), 0, "stderr={}", stderr(&logs));
     assert!(
-        stdout(&logs).contains("INFO  sawt 2.3.2 started"),
+        stdout(&logs).contains("INFO  sawt 3.0.0 started"),
         "{}",
         stdout(&logs)
     );
@@ -501,7 +501,7 @@ fn auto_start_shutdown_status_gain_mute_logs_transport_launch() {
         & 0o777;
     assert_eq!(log_mode, 0o600);
     let log_text = fs::read_to_string(env.config_dir().join("daemon.log")).unwrap();
-    assert!(log_text.contains("sawt 2.3.2 started"), "{log_text}");
+    assert!(log_text.contains("sawt 3.0.0 started"), "{log_text}");
 
     // Read-only status live + JSON pretty.
     let st = env.cli(&["status", "--json"], &[]);
@@ -718,7 +718,7 @@ fn doctor_json_and_human_checks_with_fake_tools_and_config_failure() {
         stdout(&out)
     );
     let v = parse(stdout(&out).trim()).unwrap();
-    assert_eq!(v.get("version").unwrap().as_str(), Some("2.3.2"));
+    assert_eq!(v.get("version").unwrap().as_str(), Some("3.0.0"));
     assert_eq!(v.get("os").unwrap().as_str(), Some("linux"));
     assert!(matches!(
         v.get("arch").unwrap().as_str(),
@@ -818,7 +818,7 @@ fn doctor_json_and_human_checks_with_fake_tools_and_config_failure() {
     assert_eq!(code(&human), 0);
     let text = stdout(&human);
     assert!(text.starts_with(&format!(
-        "sawt 2.3.2 (linux/{})\n\n",
+        "sawt 3.0.0 (linux/{})\n\n",
         v.get("arch").unwrap().as_str().unwrap()
     )));
     assert!(text.contains("  [ok  ] audio   PipeWire/PulseAudio ready; source sawt-plus\n"));

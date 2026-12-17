@@ -5,7 +5,7 @@ The Rust crate `sawt-rust` in this directory is the Sawt+ daemon for Linux
 transport, autostart and desktop integration): zero external crates, offline
 builds, mbedTLS via a small C shim (dynamic system library for glibc dev
 builds or a static mbedTLS 3.6.8 for the self-contained musl x86_64 build),
-package `sawt-rust` v2.3.2, binary `sawt` (`sawt 2.3.2`). The golden parity
+package `sawt-rust` v3.0.0, binary `sawt` (`sawt 3.0.0`). The golden parity
 tests and measurements cover the transport/audio core, CLI/API/autostart/
 desktop/browser/doctor, the embedded Arabic web UI, and the static x86_64
 musl binary/tarball with one `.desktop` entry with actions and single-instance

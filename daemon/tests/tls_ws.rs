@@ -154,7 +154,7 @@ fn wss_hello_ready_stream_ping_pong_stats() {
     assert_eq!(hello.get("token_ok").and_then(|v| v.as_bool()), Some(true));
     assert_eq!(
         hello.get("client").and_then(|v| v.as_str()),
-        Some("sawt/2.3.2")
+        Some("sawt/3.0.0")
     );
     assert!(phone.has_event("ping"));
     let ping_ev = phone.event("ping").expect("ping event");
@@ -269,7 +269,7 @@ fn wss_pair_uses_mdns_hint_enforces_pin_and_persists_token() {
     assert_eq!(ev.get("code_ok").and_then(|v| v.as_bool()), Some(true));
     assert_eq!(
         ev.get("client").and_then(|v| v.as_str()),
-        Some("sawt/2.3.2")
+        Some("sawt/3.0.0")
     );
     assert!(d
         .logs()

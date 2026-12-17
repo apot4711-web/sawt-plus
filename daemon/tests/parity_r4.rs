@@ -83,15 +83,15 @@ fn protocol_golden_json_framing_and_adb_token_parity() {
     assert_eq!(protocol::SAMPLE_RATE / 1000 * protocol::FRAME_MS, 960);
     assert_eq!(960 * 2, 1920);
 
-    let hello = protocol::hello("tok", "sawt/2.3.2");
+    let hello = protocol::hello("tok", "sawt/3.0.0");
     assert_eq!(
         protocol::encode(&hello).unwrap(),
-        r#"{"type":"hello","version":1,"token":"tok","client":"sawt/2.3.2"}"#
+        r#"{"type":"hello","version":1,"token":"tok","client":"sawt/3.0.0"}"#
     );
-    let pair = protocol::pair("123456", "sawt/2.3.2");
+    let pair = protocol::pair("123456", "sawt/3.0.0");
     assert_eq!(
         protocol::encode(&pair).unwrap(),
-        r#"{"type":"pair","version":1,"code":"123456","client":"sawt/2.3.2"}"#
+        r#"{"type":"pair","version":1,"code":"123456","client":"sawt/3.0.0"}"#
     );
     assert_eq!(
         protocol::encode(&protocol::ping(1234)).unwrap(),
@@ -178,7 +178,7 @@ fn protocol_golden_json_framing_and_adb_token_parity() {
         name: "name".into(),
         token: "tok".into(),
         code: "123456".into(),
-        client: "sawt/2.3.2".into(),
+        client: "sawt/3.0.0".into(),
         rate: 48_000,
         channels: 1,
         format: "s16le".into(),
@@ -197,7 +197,7 @@ fn protocol_golden_json_framing_and_adb_token_parity() {
         t: 1_234_567_890,
         cert_sha256: "abcd".into(),
     };
-    let all_golden = r#"{"type":"stats","version":1,"id":"id","name":"name","token":"tok","code":"123456","client":"sawt/2.3.2","rate":48000,"channels":1,"format":"s16le","frame_ms":20,"pairing":true,"rtt_ms":7,"dropped":2,"clients":3,"gain":1.5,"mute":true,"level":0.25,"frames":9,"bytes":17280,"error":"oops","retry_after":4,"t":1234567890,"cert_sha256":"abcd"}"#;
+    let all_golden = r#"{"type":"stats","version":1,"id":"id","name":"name","token":"tok","code":"123456","client":"sawt/3.0.0","rate":48000,"channels":1,"format":"s16le","frame_ms":20,"pairing":true,"rtt_ms":7,"dropped":2,"clients":3,"gain":1.5,"mute":true,"level":0.25,"frames":9,"bytes":17280,"error":"oops","retry_after":4,"t":1234567890,"cert_sha256":"abcd"}"#;
     assert_eq!(protocol::encode(&all).unwrap(), all_golden);
     assert_eq!(protocol::decode(all_golden.as_bytes()).unwrap(), all);
 
@@ -879,7 +879,7 @@ fn cli_golden_help_version_usage_codes_status_and_aliases() {
     for flag in ["version", "--version", "-v"] {
         let o = env.cli(&[flag], &[]);
         assert_eq!(out_code(&o), 0, "{flag}");
-        assert_eq!(out_stdout(&o), "sawt 2.3.2\n", "{flag}");
+        assert_eq!(out_stdout(&o), "sawt 3.0.0\n", "{flag}");
     }
     let unknown = env.cli(&["nope"], &[]);
     assert_eq!(out_code(&unknown), 2);
@@ -1177,7 +1177,7 @@ fn doctor_json_schema_and_goarch() {
         }
         other => other,
     };
-    assert_eq!(v.get("version").unwrap().as_str(), Some("2.3.2"));
+    assert_eq!(v.get("version").unwrap().as_str(), Some("3.0.0"));
     assert_eq!(v.get("os").unwrap().as_str(), Some("linux"));
     assert_eq!(v.get("arch").unwrap().as_str(), Some(expected_arch));
     assert_eq!(v.get("ok").unwrap().as_bool(), Some(true));
@@ -1214,7 +1214,7 @@ fn doctor_json_schema_and_goarch() {
     let human = env.cli(&["doctor"], &extra);
     assert_eq!(out_code(&human), 0);
     assert!(
-        out_stdout(&human).starts_with(&format!("sawt 2.3.2 (linux/{expected_arch})\n\n")),
+        out_stdout(&human).starts_with(&format!("sawt 3.0.0 (linux/{expected_arch})\n\n")),
         "{}",
         out_stdout(&human)
     );

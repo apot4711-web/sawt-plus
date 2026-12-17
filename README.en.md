@@ -112,7 +112,7 @@ More detail in the [advanced user guide](docs/advanced.md).
 
 | Platform | Status |
 | --- | --- |
-| Linux x86_64 | Supported and ready: the Rust implementation is verified on the current Fedora host. The published GitHub release (2.3.2) may still be older until the owner publishes a new release. |
+| Linux x86_64 | Supported and ready: the Rust 3.0.0 candidate is verified on the current Fedora host and is not published yet. The latest published GitHub release is still 2.3.2 until the owner publishes a new release. |
 | Android 5.0+ | Supported. |
 | Windows | Coming later, not ready and not tested in this version. |
 | macOS | Not supported. |
