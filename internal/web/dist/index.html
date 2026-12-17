@@ -242,11 +242,11 @@
       cursor: pointer;
     }
     .icon-btn.danger { color: var(--error); }
-    .btn, .icon-btn, .device, summary {
+    .btn, .icon-btn, .mute-btn, .device, summary {
       position: relative;
       -webkit-tap-highlight-color: transparent;
     }
-    .btn::before, .icon-btn::before, .device::before, summary::before {
+    .btn::before, .icon-btn::before, .mute-btn::before, .device::before, summary::before {
       content: "";
       position: absolute;
       inset: 0;
@@ -256,12 +256,13 @@
       pointer-events: none;
       transition: opacity 120ms var(--ease);
     }
-    .btn:hover::before, .icon-btn:hover::before, .device:hover::before, summary:hover::before { opacity: var(--state-hover); }
-    .btn:focus-visible::before, .icon-btn:focus-visible::before, .device:focus-visible::before, summary:focus-visible::before { opacity: var(--state-focus); }
-    .btn:active::before, .icon-btn:active::before, .device:active::before, summary:active::before { opacity: var(--state-pressed); }
+    .btn:hover::before, .icon-btn:hover::before, .mute-btn:hover::before, .device:hover::before, summary:hover::before { opacity: var(--state-hover); }
+    .btn:focus-visible::before, .icon-btn:focus-visible::before, .mute-btn:focus-visible::before, .device:focus-visible::before, summary:focus-visible::before { opacity: var(--state-focus); }
+    .btn:active::before, .icon-btn:active::before, .mute-btn:active::before, .device:active::before, summary:active::before { opacity: var(--state-pressed); }
     .btn[data-dragged="true"]::before, .icon-btn[data-dragged="true"]::before,
+    .mute-btn[data-dragged="true"]::before,
     .device[data-dragged="true"]::before, summary[data-dragged="true"]::before { opacity: var(--state-dragged); }
-    .btn:disabled::before, .icon-btn:disabled::before { opacity: 0; }
+    .btn:disabled::before, .icon-btn:disabled::before, .mute-btn:disabled::before { opacity: 0; }
 
     .shell {
       max-width: 1120px;
@@ -317,9 +318,9 @@
     }
     .adb-alert .btn.text { color: inherit; }
     .page-note { margin: 0 0 12px; color: var(--on-surface-variant); }
-    .adb-docs { color: inherit; font-size: 12px; line-height: 16px; font-weight: 500; direction: ltr; unicode-bidi: isolate; text-align: left; overflow-wrap: anywhere; }
+    .adb-docs { color: inherit; font-size: 12px; line-height: 16px; font-weight: 500; direction: ltr; unicode-bidi: isolate; text-align: left; overflow-wrap: anywhere; border-radius: 4px; }
 
-    .live-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .live-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
     .card {
       min-width: 0;
       padding: 16px;
@@ -432,11 +433,11 @@
       cursor: not-allowed;
     }
 
-    button:focus-visible, select:focus-visible, summary:focus-visible, .device:focus-visible, .btn:focus-visible, .icon-btn:focus-visible {
+    button:focus-visible, select:focus-visible, summary:focus-visible, .device:focus-visible, .btn:focus-visible, .icon-btn:focus-visible, .mute-btn:focus-visible, .adb-docs:focus-visible {
       outline: 3px solid var(--primary);
       outline-offset: 2px;
     }
-    .btn:focus-visible, .icon-btn:focus-visible { outline-offset: 2px; }
+    .btn:focus-visible, .icon-btn:focus-visible, .mute-btn:focus-visible { outline-offset: 2px; }
 
     .hint {
       margin-top: 8px;
@@ -566,6 +567,7 @@
       gap: 12px;
       min-height: 48px;
       padding: 8px 4px;
+      border-radius: 12px;
       list-style: none;
       cursor: pointer;
       color: var(--on-surface);
@@ -584,15 +586,16 @@
 
     .level-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
     .level-head span { color: var(--on-surface-variant); }
+    .level-head .level-pct { color: var(--primary); }
     .slider { position: relative; height: 48px; margin-top: 36px; --pct: 12.5; }
     .slider-track {
       position: absolute;
       left: 0;
       right: 0;
       top: 50%;
-      height: 20px;
+      height: 16px;
       transform: translateY(-50%);
-      border-radius: 10px;
+      border-radius: 999px;
       background: var(--secondary-container);
       overflow: hidden;
     }
@@ -602,10 +605,10 @@
       inset: 0;
       background-image: radial-gradient(
         circle at 50% 50%,
-        var(--on-secondary-container) 0 1.75px,
-        transparent 2px
+        var(--on-secondary-container) 0 2px,
+        transparent 3px
       );
-      background-size: 10px 20px;
+      background-size: 12px 16px;
       background-repeat: repeat-x;
       pointer-events: none;
     }
@@ -614,7 +617,7 @@
       top: 0;
       bottom: 0;
       width: calc(var(--pct) * 1%);
-      border-radius: 10px;
+      border-radius: 999px;
       background: var(--primary);
       z-index: 1;
     }
@@ -624,10 +627,10 @@
       inset: 0;
       background-image: radial-gradient(
         circle at 50% 50%,
-        var(--on-primary) 0 1.75px,
-        transparent 2px
+        var(--on-primary) 0 2px,
+        transparent 3px
       );
-      background-size: 10px 20px;
+      background-size: 12px 16px;
       background-repeat: repeat-x;
       pointer-events: none;
     }
@@ -639,11 +642,12 @@
       position: absolute;
       top: 50%;
       width: 4px;
-      height: 44px;
+      height: 56px;
       border-radius: 999px;
       background: var(--primary);
       color: var(--primary);
       box-shadow: 0 0 0 4px var(--surface-container-low);
+      pointer-events: none;
       z-index: 2;
     }
     .slider-thumb::after {
@@ -722,6 +726,84 @@
     .slider:has(.m3-slider:focus-visible) .slider-track {
       outline: 3px solid var(--primary);
       outline-offset: 4px;
+    }
+    .slider-scale {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      padding: 0 4px;
+      color: var(--on-surface-variant);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+    }
+    .slider-scale .scale-mid { text-align: center; }
+    .control-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+    .mute-control {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: none;
+      min-width: 56px;
+    }
+    .mute-btn {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--secondary-container);
+      color: var(--on-secondary-container);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: background var(--duration) var(--ease), color var(--duration) var(--ease);
+    }
+    .mute-btn.muted { background: var(--error); color: var(--on-error); }
+    .mute-label {
+      color: var(--on-surface-variant);
+      line-height: 16px;
+      font-weight: 500;
+    }
+    .mute-btn.muted + .mute-label { color: var(--error); }
+    .monitor-btn {
+      flex: 1 1 180px;
+      min-height: 56px;
+      padding: 0 24px;
+    }
+    .monitor-meter {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 44px;
+      margin-top: 12px;
+      padding: 0 8px;
+      border-radius: 12px;
+      background: var(--surface-container);
+      overflow: hidden;
+      direction: ltr;
+    }
+    .monitor-meter span {
+      flex: 1 1 0;
+      max-width: 6px;
+      min-width: 2px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--primary);
+      opacity: 0.9;
+      transition: height 80ms linear;
     }
     .status-line { margin-top: 16px; }
 
@@ -982,6 +1064,10 @@
       font-weight: 500;
     }
     .settings-grid .pref-row .m3-select { margin-top: 4px; }
+    .settings-section > .pref-row:has(.m3-select) { flex-wrap: wrap; row-gap: 8px; }
+    .settings-section > .pref-row:has(.m3-select) .pref-text { flex: 1 1 180px; }
+    .settings-section > .pref-row:has(.m3-select) .pref-select { flex: 1 1 200px; min-width: 0; max-width: 100%; }
+    .settings-section > .pref-row:has(.m3-select) .m3-select.inline select { width: 100%; min-width: 0; }
     .settings-dialog .dialog-foot { flex: none; padding-top: 0; }
     .switch { position: relative; width: 52px; height: 32px; flex: none; display: block; cursor: pointer; }
     .switch::after { content: ""; position: absolute; inset: -8px 0; }
@@ -1026,9 +1112,6 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    @media (max-width: 900px) {
-      .live-grid { grid-template-columns: 1fr; }
-    }
     @media (max-width: 640px) {
       .settings-grid { grid-template-columns: minmax(0, 1fr); }
       .device-meta .tag { font-size: 11px; padding: 2px 8px; }
@@ -1052,6 +1135,7 @@
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-logo" viewBox="0 0 108 108"><rect width="108" height="108" rx="24" style="fill:#0B1220"/><g transform="matrix(2.25 0 0 2.25 27 27)"><path d="m4.5,10.9286c-0,2.6778 1.431,5.1566 3.75,6.4955 0.8388,0.4843 1.7491,0.7882 2.6786,0.9222v1.5109H8.7857V22h6.4286v-2.1429h-2.1429v-1.5109c0.9294,-0.134 1.8398,-0.4379 2.6786,-0.9222 2.319,-1.3389 3.75,-3.8178 3.75,-6.4955h-2.1429c0,1.9156 -1.0196,3.6822 -2.6786,4.6401 -1.659,0.9578 -3.6981,0.9578 -5.3571,0C7.6624,14.6108 6.6429,12.8442 6.6429,10.9286Z" style="fill:#22D3EE"/><path d="m12,2c2.1764,0 3.9286,1.7521 3.9286,3.9286v5c0,2.1764 -1.7521,3.9286 -3.9286,3.9286 -2.1764,0 -3.9286,-1.7521 -3.9286,-3.9286V5.9286C8.0714,3.7521 9.8236,2 12,2Z" style="fill:#34D399"/></g><rect x="25.9" y="31.12" width="16.2" height="5.76" rx="2.88" style="fill:#22D3EE"/><rect x="31.12" y="25.9" width="5.76" height="16.2" rx="2.88" style="fill:#22D3EE"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.31 6-6.72h-1.7z"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3 3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></symbol>
   <symbol id="i-smartphone" viewBox="0 0 24 24"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8 3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4 2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/></symbol>
   <symbol id="i-usb" viewBox="0 0 24 24"><path d="M15 7v4h1v2h-3V5h2l-3-4-3 4h2v8H8v-2.07c.7-.37 1.2-1.1 1.2-1.93 0-1.21-.99-2.2-2.2-2.2S4.8 7.79 4.8 9c0 .83.5 1.56 1.2 1.93V13c0 1.1.9 2 2 2h3v3.05c-.71.37-1.2 1.1-1.2 1.95 0 1.22.99 2.2 2.2 2.2s2.2-.98 2.2-2.2c0-.85-.49-1.58-1.2-1.95V15h3c1.1 0 2-.9 2-2v-2h1V7h-4z"/></symbol>
@@ -1190,7 +1274,7 @@
   </section>
 
   <section class="live-grid">
-    <article class="card">
+    <article class="card audio-card">
       <div class="card-head">
         <div class="card-heading">
           <span class="section-icon" aria-hidden="true">
@@ -1201,31 +1285,38 @@
       </div>
       <div class="level-head">
         <span class="type-label-large" data-i18n="gain">Input level</span>
+        <span id="gainPct" class="level-pct type-label-large mono" dir="ltr">100%</span>
       </div>
       <div class="slider" id="gainSlider">
-        <output id="gainOut" class="slider-indicator" for="gainRange">1.00x</output>
+        <output id="gainOut" class="slider-indicator" for="gainRange">100%</output>
         <div class="slider-track" aria-hidden="true">
           <div class="slider-active"></div>
-          <div class="slider-thumb"></div>
         </div>
-        <input id="gainRange" class="m3-slider" type="range" min="0" max="8" step="0.05" value="1" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="1.00x" />
+        <div class="slider-thumb" aria-hidden="true"></div>
+        <input id="gainRange" class="m3-slider" type="range" min="0" max="8" step="0.05" value="1" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="100%" />
       </div>
-      <div class="actions">
-        <button id="muteBtn" class="btn outlined" type="button" data-i18n="mute">Mute</button>
+      <div class="slider-scale" aria-hidden="true">
+        <span class="mono" dir="ltr">0%</span>
+        <span class="scale-mid"><span class="mono" dir="ltr">100%</span> · <span data-i18n="normal">عادي</span></span>
+        <span class="mono" dir="ltr">800%</span>
       </div>
-    </article>
-
-    <article class="card">
-      <div class="card-head">
-        <div class="card-heading">
-          <span class="section-icon" aria-hidden="true">
-            <svg class="icon"><use href="#i-listen"></use></svg>
-          </span>
-          <h2 class="type-title-medium" data-i18n="monitor">Monitor</h2>
+      <div class="control-row">
+        <div class="mute-control">
+          <button id="muteBtn" class="mute-btn" type="button" aria-label="كتم لاقط الصوت" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use id="muteIcon" href="#i-mic"></use></svg>
+          </button>
+          <span id="muteLabel" class="mute-label type-label-small" data-i18n="muteLabel">كتم</span>
         </div>
+        <button id="monitorBtn" class="btn filled monitor-btn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-listen"></use></svg>
+          <span id="monitorBtnLabel" data-i18n="listen">استماع</span>
+        </button>
       </div>
-      <div class="actions">
-        <button id="monitorBtn" class="btn filled" type="button" data-i18n="listen">Listen</button>
+      <div id="monitorMeter" class="monitor-meter" hidden aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
       </div>
       <p class="hint status-line" id="monitorStatus">—</p>
     </article>
@@ -1380,31 +1471,29 @@
             <span class="switch-track"><span class="switch-thumb"></span></span>
           </label>
         </div>
-        <div class="settings-grid">
-          <div id="launchAppRow" class="pref-row">
-            <div class="pref-text">
-              <b data-i18n="launchApp">Launch the phone app</b>
-              <small data-i18n="launchAppHint">USB only</small>
-            </div>
-            <label class="switch">
-              <input id="launchAppToggle" type="checkbox" />
-              <span class="switch-track"><span class="switch-thumb"></span></span>
-            </label>
+        <div id="autoTransportRow" class="pref-row">
+          <div class="pref-text">
+            <b id="autoTransportLabel" data-i18n="autoTransport">Preferred connection</b>
+            <small data-i18n="autoTransportShort">On start</small>
           </div>
-          <div id="autoTransportRow" class="pref-row">
-            <div class="pref-text">
-              <b data-i18n="autoTransport">Preferred connection</b>
-              <small data-i18n="autoTransportShort">On start</small>
-            </div>
-            <label class="pref-select m3-select inline">
-              <select id="autoTransportSelect">
-                <option value="auto" data-i18n="autoTransportAuto">Automatic</option>
-                <option value="usb" data-i18n="autoTransportUsb">USB/ADB first</option>
-                <option value="wifi" data-i18n="autoTransportWifi">Wi-Fi only</option>
-              </select>
-              <svg class="icon select-arrow" aria-hidden="true"><use href="#i-chevron"></use></svg>
-            </label>
+          <label class="pref-select m3-select inline">
+            <select id="autoTransportSelect" aria-labelledby="autoTransportLabel">
+              <option value="auto" data-i18n="autoTransportAuto">Automatic</option>
+              <option value="usb" data-i18n="autoTransportUsb">USB/ADB first</option>
+              <option value="wifi" data-i18n="autoTransportWifi">Wi-Fi only</option>
+            </select>
+            <svg class="icon select-arrow" aria-hidden="true"><use href="#i-chevron"></use></svg>
+          </label>
+        </div>
+        <div id="launchAppRow" class="pref-row">
+          <div class="pref-text">
+            <b data-i18n="launchApp">Launch the phone app</b>
+            <small data-i18n="launchAppHint">USB only</small>
           </div>
+          <label class="switch">
+            <input id="launchAppToggle" type="checkbox" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
         </div>
       </section>
     </div>
@@ -1459,8 +1548,13 @@ const I18N = {
     pairHint: "الرمز يظهر في تطبيق الأندرويد. اختر جهازاً من القائمة لملء العنوان، ويُحفظ الاقتران بعد المرة الأولى.",
     audio: "الصوت",
     gain: "مستوى الصوت",
+    normal: "عادي",
     mute: "كتم",
     unmute: "إلغاء الكتم",
+    muteLabel: "كتم",
+    muteLabelMuted: "مكتوم",
+    muteAria: "كتم لاقط الصوت",
+    unmuteAria: "إلغاء كتم لاقط الصوت",
     monitor: "الاستماع",
     listen: "استماع",
     stopListening: "إيقاف الاستماع",
@@ -1625,8 +1719,13 @@ const I18N = {
     pairCodeHint: "Enter the 6-digit code shown in the Android app.",
     audio: "Audio",
     gain: "Input level",
+    normal: "Normal",
     mute: "Mute",
     unmute: "Unmute",
+    muteLabel: "Mute",
+    muteLabelMuted: "Muted",
+    muteAria: "Mute microphone",
+    unmuteAria: "Unmute microphone",
     monitor: "Monitor",
     listen: "Listen",
     stopListening: "Stop listening",
@@ -1834,6 +1933,15 @@ function applyLanguage() {
   });
   $("settingsLang").value = lang;
   if (ui.status) renderStatus(ui.status);
+  else {
+    const muteBtn = $("muteBtn");
+    if (muteBtn) {
+      muteBtn.setAttribute("aria-label", t("muteAria"));
+      muteBtn.title = t("muteAria");
+    }
+    const muteLabel = $("muteLabel");
+    if (muteLabel) muteLabel.textContent = t("muteLabel");
+  }
   renderDevices();
   renderDialog();
   renderSettings();
@@ -2383,9 +2491,11 @@ function updateGainSlider() {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const slider = $("gainSlider");
   if (slider) slider.style.setProperty("--pct", String(Math.max(0, Math.min(100, pct))));
-  const text = value.toFixed(2) + "x";
+  const text = Math.round(value * 100) + "%";
   const out = $("gainOut");
   if (out) out.textContent = text;
+  const pctEl = $("gainPct");
+  if (pctEl) pctEl.textContent = text;
   input.setAttribute("aria-valuemin", String(min));
   input.setAttribute("aria-valuemax", String(max));
   input.setAttribute("aria-valuenow", value.toFixed(2));
@@ -2604,9 +2714,16 @@ function renderStatus(st) {
     $("gainRange").value = st.gain != null ? st.gain : 1;
   }
   updateGainSlider();
-  $("muteBtn").textContent = st.mute ? t("unmute") : t("mute");
-  $("muteBtn").classList.toggle("filled", !!st.mute);
-  $("muteBtn").classList.toggle("outlined", !st.mute);
+  const muted = !!st.mute;
+  const muteBtn = $("muteBtn");
+  muteBtn.classList.toggle("muted", muted);
+  muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+  muteBtn.setAttribute("aria-label", muted ? t("unmuteAria") : t("muteAria"));
+  muteBtn.title = muted ? t("unmuteAria") : t("muteAria");
+  const muteIcon = $("muteIcon");
+  if (muteIcon) muteIcon.setAttribute("href", muted ? "#i-mic-off" : "#i-mic");
+  const muteLabel = $("muteLabel");
+  if (muteLabel) muteLabel.textContent = muted ? t("muteLabelMuted") : t("muteLabel");
 
   const nextKey = [st.state || "", st.address || "", st.device_id || "",
     st.active ? "1" : "0"].join("|");
@@ -2879,10 +2996,47 @@ function addLog(entry) {
   renderLogs();
 }
 
+const MONITOR_METER_BARS = 28;
+let meterHistory = new Array(MONITOR_METER_BARS).fill(0);
+let meterPeak = 0;
+
+function renderMonitorMeter() {
+  const meter = $("monitorMeter");
+  if (!meter) return;
+  const bars = meter.children;
+  for (let i = 0; i < bars.length; i++) {
+    const level = meterHistory[i] || 0;
+    const height = Math.max(4, Math.round(level * 34));
+    if (bars[i]._h !== height) {
+      bars[i].style.height = height + "px";
+      bars[i]._h = height;
+    }
+  }
+}
+
+function resetMonitorMeter() {
+  meterHistory = new Array(MONITOR_METER_BARS).fill(0);
+  meterPeak = 0;
+  renderMonitorMeter();
+}
+
+function updateMonitorMeter(rms) {
+  if (!ui.monitor.ws) return;
+  const level = Math.min(1, Math.sqrt(Math.max(0, rms)) * 2.4);
+  meterPeak = Math.max(level, meterPeak * 0.82);
+  meterHistory.push(meterPeak);
+  if (meterHistory.length > MONITOR_METER_BARS) meterHistory.shift();
+  renderMonitorMeter();
+}
+
 function renderMonitor() {
   const on = !!ui.monitor.ws;
-  $("monitorBtn").textContent = on ? t("stopListening") : t("listen");
+  const label = $("monitorBtnLabel");
+  if (label) label.textContent = on ? t("stopListening") : t("listen");
   $("monitorStatus").textContent = on ? t("monitorOn") : t("monitorOff");
+  const meter = $("monitorMeter");
+  if (meter) meter.hidden = !on;
+  if (!on) resetMonitorMeter();
 }
 
 async function loadSaved() {
@@ -3245,6 +3399,7 @@ async function toggleMonitor() {
   const ws = new WebSocket(scheme + location.host + "/api/stream");
   ws.binaryType = "arraybuffer";
   ui.monitor = { ws, ctx, next: 0 };
+  resetMonitorMeter();
   ws.onopen = () => {
     $("monitorStatus").textContent = t("monitorWaiting");
     renderMonitor();
@@ -3269,7 +3424,12 @@ function playFrame(buffer) {
   if (!ui.monitor.ctx || buffer.byteLength < 2) return;
   const pcm = new Int16Array(buffer);
   const floats = new Float32Array(pcm.length);
-  for (let i = 0; i < pcm.length; i++) floats[i] = pcm[i] / 32768;
+  let sumSquares = 0;
+  for (let i = 0; i < pcm.length; i++) {
+    const sample = pcm[i] / 32768;
+    floats[i] = sample;
+    sumSquares += sample * sample;
+  }
   const audioBuffer = ui.monitor.ctx.createBuffer(1, floats.length, 48000);
   audioBuffer.copyToChannel(floats, 0);
   const source = ui.monitor.ctx.createBufferSource();
@@ -3281,6 +3441,7 @@ function playFrame(buffer) {
   }
   source.start(ui.monitor.next);
   ui.monitor.next += floats.length / 48000;
+  updateMonitorMeter(Math.sqrt(sumSquares / pcm.length));
 }
 
 function stopMonitor() {

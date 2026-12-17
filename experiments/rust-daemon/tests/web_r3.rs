@@ -275,10 +275,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 137385);
+    assert_eq!(INDEX_HTML.len(), 143642);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "ee4633442278950b3fc96b1ef5df749b6fa5fde4e57333ffbeb5b4f8ae729a74"
+        "bf765f57f14a1a5d1cafc7bf525a2e169b7be111fd845439a1d7fdcaaf320aca"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -506,7 +506,7 @@ fn material3_web_contract_is_strict_and_complete() {
     assert!(!html.contains("repeating-linear-gradient"));
     let thumb = rule(html, ".slider-thumb");
     assert!(thumb.contains("width: 4px;"));
-    assert!(thumb.contains("height: 44px;"));
+    assert!(thumb.contains("height: 56px;"));
     assert!(thumb.contains("box-shadow: 0 0 0 4px var(--surface-container-low);"));
     let ind = rule(html, ".slider-indicator");
     assert!(ind.contains("top: -34px;"));
@@ -672,7 +672,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("137385"));
+        assert_eq!(r.header("content-length"), Some("143642"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -691,7 +691,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("137385"));
+    assert_eq!(r.header("content-length"), Some("143642"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 
