@@ -1,6 +1,15 @@
-# Go
+# Local build output and locally built binaries/APKs
 /dist/
-*.test
+/bin/
+/apk/
+/audiosource
+/sawt
+/sawt.exe
+/daemon/target/
+
+# Python
+__pycache__/
+*.pyc
 
 # Android
 .gradle/
@@ -11,20 +20,11 @@ app/build/
 *.keystore
 .toolchain/
 
-# Web
-web/node_modules/
-web/dist/
-
 # Editor / OS
 .idea/
 .vscode/
 .DS_Store
 *.swp
-
-# Local build output
-/audiosource
-/sawt
-/sawt.exe
 
 # Local design drafts (not published)
 /assets/logo-concepts/
@@ -34,6 +34,3 @@ web/dist/
 /STATE.archive.md
 /PLAN.md
 /AGENTS.md
-
-# local development build (not a release artifact)
-/bin/sawt

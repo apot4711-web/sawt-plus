@@ -46,15 +46,19 @@ sudo dnf install pulseaudio-utils avahi-tools
 sudo apt install pulseaudio-utils avahi-utils
 ```
 
-نزّل الملف التنفيذي الجاهز إلى مجلدك المحلي:
+نزّل حزمة لينكس x86_64 ‏(`sawt-plus-linux-x86_64.tar.gz`) من صفحة الإصدارات عند
+توفّرها، ثم استخرجها وشغّل المثبّت لمستوى المستخدم:
 
 ```bash
-mkdir -p ~/.local/bin
-curl -fL -o ~/.local/bin/sawt \
-  https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
-chmod +x ~/.local/bin/sawt
+tar xf sawt-plus-linux-x86_64.tar.gz
+cd sawt-plus-linux-x86_64
+./install.sh
 sawt version
 ```
+
+تحتوي الحزمة على خادم Rust ثابت بالكامل مبني للينكس x86_64، ويثبّت داخل
+مجلد المستخدم فقط (بلا root أو Android SDK). نشر الإصدار الرسمي لـRust
+وتوقيعه معلّقان بقرار، لذا فالحزمة حاليًا مرشّح محلي وليست إصدارًا منشورًا.
 
 إذا ظهر `sawt: command not found` فأضف المجلد إلى `PATH`:
 
@@ -63,15 +67,9 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-لا تحتاج إلى Go أو Android SDK لتشغيل البرنامج.
-
-بديل: استنسخ المستودع وشغّل الملف التنفيذي مباشرة:
-
-```bash
-git clone https://github.com/apot4711-web/sawt-plus.git
-cd sawt-plus
-./bin/sawt-linux-amd64 version
-```
+بديل: ابنِ الحزمة المرشّحة من المصدر باتباع تعليمات [خادم Rust](../daemon/README.md)
+(`scripts/build-linux-static.sh` و`scripts/package-linux.sh`)، ثم استخرجها وشغّل
+`./install.sh` كما أعلاه.
 
 ## التشغيل والاقتران
 
@@ -163,13 +161,12 @@ status` يبيّن ما اكتُشف وما فُعّل، وهل ما زال ال
 
 ## التحقق من سلامة الملفات
 
-نزّل كل ملفات الإصدار إلى المجلد نفسه، ثم شغّل:
+تتضمن حزمة لينكس ملف `SHA256SUMS` يغطي محتوياتها. بعد استخراجها تحقّق من
+الملفات من داخل المجلد المستخرج:
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
-
-إذا استنسخت المستودع كاملًا، يعمل الأمر نفسه من جذر المستودع.
 
 ## مرجع سطر الأوامر
 
@@ -203,7 +200,7 @@ $ sawt help
 
 يجرّب الاكتشاف ثلاث طبقات ويدمج النتائج:
 
-1. mDNS من Go (`_sawtplus._tcp`).
+1. mDNS (`_sawtplus._tcp`).
 2. `avahi-browse` على الأنظمة التي تحتويه.
 3. مسح نشط للشبكة المحلية `/24` على منفذ TCP رقم 8765، ويتأكد من خادم
    WebSocket قبل الإبلاغ عن الجهاز.
@@ -212,7 +209,7 @@ $ sawt help
 أجهزة Wi‑Fi فتُوسم `Wi‑Fi`.
 
 إذا لم يجد `discover` شيئًا بينما يرى `avahi-browse -rt _sawtplus._tcp` الهاتف،
-فالمرجّح أن جدار الحماية على الحاسوب يحجب mDNS عن عملية Go. اسمح بمنفذ UDP
+فالمرجّح أن جدار الحماية على الحاسوب يحجب mDNS عن عملية `sawt`. اسمح بمنفذ UDP
 5353، مثلًا:
 
 ```console
@@ -307,13 +304,14 @@ $ sudo ufw allow 5353/udp
 
 ## هيكل المشروع
 
-- `apk/`: ملف APK جاهز للتثبيت.
-- `bin/`: ملف لينكس التنفيذي الجاهز.
-- `cmd/sawt`: نقطة دخول سطر الأوامر.
-- `internal/`: الإعدادات والبروتوكول والاكتشاف والصوت/PipeWire وADB والخادم
-  وواجهة HTTP وواجهة الويب المدمجة والعميل.
+- `daemon/`: مصدر خادم Rust وسطر الأوامر والاختبارات وملاحظات البناء.
+- `web/`: واجهة المتصفح بلا اعتماديات (`index.html` و`favicon.svg`) المدمجة في
+  الخادم.
+- `assets/icons/`: أيقونات سطح المكتب بأحجام 48/64/128/256/512 بكسل.
 - `app/`: مصدر تطبيق أندرويد (Java، Material 3).
-- `internal/web/dist/index.html`: واجهة المتصفح بلا اعتماديات.
+- `packaging/`: ملفات مدخل سطح المكتب والمثبّت لمستوى المستخدم على لينكس.
+- `scripts/`: أدوات البناء الثابت والتحزيم وفحوص الواجهة وإعداد أندرويد وقياسات
+  الأداء.
 
 ## البروتوكول
 

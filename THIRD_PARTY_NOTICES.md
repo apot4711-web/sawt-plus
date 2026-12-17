@@ -6,7 +6,7 @@ Sawt+ itself is licensed under the GNU General Public License v3.0; see
 ## mbedTLS 3.6.8
 
 The Rust daemon statically links **mbedTLS 3.6.8** (TLS/crypto/X.509) through
-`src/mbedtls_shim.c` for the self-contained Linux x86_64 musl build.
+`daemon/src/mbedtls_shim.c` for the self-contained Linux x86_64 musl build.
 
 - Project: Mbed TLS <https://github.com/Mbed-TLS/mbedtls>
 - Source release: `mbedtls-3.6.8.tar.bz2` from
@@ -24,7 +24,7 @@ The Rust daemon statically links **mbedTLS 3.6.8** (TLS/crypto/X.509) through
   the next supported LTS/stable release, verify the official release SHA-256,
   rebuild the static libraries with `scripts/build-linux-static.sh`, and rerun
   the TLS/ws/parity tests and measurements documented in
-  `experiments/rust-daemon/README.md`.
+  `daemon/README.md`.
 
 ## Rust std component (build-time only)
 

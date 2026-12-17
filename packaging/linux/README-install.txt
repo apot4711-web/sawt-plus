@@ -4,8 +4,8 @@ Sawt+ — Linux x86_64 static pre-release tarball
 This tarball contains ONLY an x86_64 fully static binary (musl libc +
 static mbedTLS 3.6.8). ARM64/aarch64 is deferred and NOT included, and
 distribution-container runtime tests (Alpine, etc.) have not been run.
-This is a local pre-release package, not a published GitHub release; the
-published 2.3.2 binaries remain Go builds.
+This is a local candidate tarball built from the Rust daemon, not a published
+GitHub release. Official release publishing and signing are pending a decision.
 
 Install (no root, user directory only):
   tar xf sawt-plus-linux-x86_64.tar.gz

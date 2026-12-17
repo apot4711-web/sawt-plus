@@ -111,7 +111,7 @@ chmod +x ~/.local/bin/sawt
 
 ### التشغيل التلقائي (اختياري، طبقة واحدة)
 
-التشغيل التلقائي اختياري و**متوقف افتراضيًا**؛ وتثبيت التطبيق أو الملف أو الحزمة لا يفعّله أبدًا. عند `sawt autostart on` تُفعّل طبقة واحدة فقط ولا طبقتان أبدًا: **مدير مستخدم systemd** (الشائع)، ثم **خدمات مستخدم OpenRC** بوجود `pam_openrc` فقط، ثم **نسخة dinit للمستخدم**، ثم **XDG autostart** كبديل (يُتخطّى على Hyprland/sway/i3/river)، وأخيرًا **سطر يدوي**. وOpenRC وdinit وrunit وs6 وSysVinit بدائل في توزيعات مثل Gentoo وAlpine وArtix وChimera وVoid وDevuan. توجد الأسطر/الخطوات اليدوية الجاهزة للنسخ لـrunit وs6 وSysVinit في [ملاحظات خادم Rust](experiments/rust-daemon/README.md). الملفات المُولّدة لـsystemd/OpenRC/dinit/XDG تشغّل الخادم فقط (`daemon` وليس `web`) كي لا يفتح بدء الجلسة متصفحًا. كشف/توليد systemd متحقق منه؛ وإثبات بيئة OpenRC/dinit الفعلية مؤجل.
+التشغيل التلقائي اختياري و**متوقف افتراضيًا**؛ وتثبيت التطبيق أو الملف أو الحزمة لا يفعّله أبدًا. عند `sawt autostart on` تُفعّل طبقة واحدة فقط ولا طبقتان أبدًا: **مدير مستخدم systemd** (الشائع)، ثم **خدمات مستخدم OpenRC** بوجود `pam_openrc` فقط، ثم **نسخة dinit للمستخدم**، ثم **XDG autostart** كبديل (يُتخطّى على Hyprland/sway/i3/river)، وأخيرًا **سطر يدوي**. وOpenRC وdinit وrunit وs6 وSysVinit بدائل في توزيعات مثل Gentoo وAlpine وArtix وChimera وVoid وDevuan. توجد الأسطر/الخطوات اليدوية الجاهزة للنسخ لـrunit وs6 وSysVinit في [ملاحظات خادم Rust](daemon/README.md). الملفات المُولّدة لـsystemd/OpenRC/dinit/XDG تشغّل الخادم فقط (`daemon` وليس `web`) كي لا يفتح بدء الجلسة متصفحًا. كشف/توليد systemd متحقق منه؛ وإثبات بيئة OpenRC/dinit الفعلية مؤجل.
 
 ### مدخل سطح مكتب واحد وإغلاق الصفحة
 

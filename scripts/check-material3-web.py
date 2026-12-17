@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline static checker for the embedded Material Design 3 web UI.
 
-Scans internal/web/dist/index.html and prints a checklist line-by-line
+Scans web/index.html and prints a checklist line-by-line
 (item / expected / found / CSS line). Exits nonzero on any violation.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-INDEX = ROOT / "internal/web/dist/index.html"
+INDEX = ROOT / "web/index.html"
 
 REQUIRED_ROLES = [
     "primary", "on-primary", "primary-container", "on-primary-container",

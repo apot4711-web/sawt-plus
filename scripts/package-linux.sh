@@ -20,7 +20,7 @@ mkdir -p "$STAGE/icons" "$STAGE/LICENSES"
 
 install -m 0755 "$BIN" "$STAGE/sawt"
 for size in 48 64 128 256 512; do
-  install -m 0644 "$ROOT/internal/desktop/icons/sawt-plus-${size}.png" "$STAGE/icons/sawt-plus-${size}.png"
+  install -m 0644 "$ROOT/assets/icons/sawt-plus-${size}.png" "$STAGE/icons/sawt-plus-${size}.png"
 done
 install -m 0644 "$ROOT/packaging/linux/sawt-plus.desktop.in" "$STAGE/sawt-plus.desktop.in"
 install -m 0755 "$ROOT/packaging/linux/install.sh" "$STAGE/install.sh"

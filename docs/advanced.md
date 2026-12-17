@@ -48,15 +48,20 @@ On Debian/Ubuntu:
 sudo apt install pulseaudio-utils avahi-utils
 ```
 
-Download the ready executable to your local directory:
+Download the Linux x86_64 tarball (`sawt-plus-linux-x86_64.tar.gz`) from the
+Releases page when available, extract it, and run the user-level installer:
 
 ```bash
-mkdir -p ~/.local/bin
-curl -fL -o ~/.local/bin/sawt \
-  https://github.com/apot4711-web/sawt-plus/releases/latest/download/sawt-linux-amd64
-chmod +x ~/.local/bin/sawt
+tar xf sawt-plus-linux-x86_64.tar.gz
+cd sawt-plus-linux-x86_64
+./install.sh
 sawt version
 ```
+
+The tarball contains a fully static Rust daemon built for Linux x86_64 and
+installs under your home directory only (no root or Android SDK needed).
+Official Rust release publishing and signing are pending a decision, so this
+tarball is currently a local candidate rather than a published release.
 
 If you get `sawt: command not found`, add the directory to `PATH`:
 
@@ -65,15 +70,10 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 source ~/.bashrc
 ```
 
-You do not need Go or the Android SDK to run the program.
-
-Alternative: clone the repository and run the executable directly:
-
-```bash
-git clone https://github.com/apot4711-web/sawt-plus.git
-cd sawt-plus
-./bin/sawt-linux-amd64 version
-```
+Alternative: build the candidate tarball from source using the instructions
+in [daemon/README.md](../daemon/README.md) (`scripts/build-linux-static.sh`
+and `scripts/package-linux.sh`), then extract it and run `./install.sh` as
+above.
 
 ## Running and pairing
 
@@ -172,13 +172,12 @@ layer matches the new environment.
 
 ## Verifying file integrity
 
-Download all release assets into the same directory, then run:
+The Linux tarball includes a `SHA256SUMS` file covering its contents. After
+extracting it, verify the files from inside the extracted directory:
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
-
-If you cloned the full repository, the same command works from the repo root.
 
 ## CLI reference
 
@@ -212,7 +211,7 @@ Most commands start `sawt daemon` in the background (detached, log at
 
 Discovery tries three layers and merges the results:
 
-1. Go mDNS (`_sawtplus._tcp`).
+1. mDNS (`_sawtplus._tcp`).
 2. `avahi-browse` on systems where it is installed.
 3. An active scan of the local `/24` on TCP port 8765 that confirms a
    WebSocket server before reporting a device.
@@ -221,7 +220,7 @@ Devices connected over USB/ADB are merged into the same list and labeled
 `USB/ADB`; Wi-Fi devices are labeled `Wi-Fi`.
 
 If `discover` finds nothing while `avahi-browse -rt _sawtplus._tcp` sees the
-phone, the desktop firewall is probably dropping mDNS for the Go process.
+phone, the desktop firewall is probably dropping mDNS for the `sawt` process.
 Allow UDP 5353, for example:
 
 ```console
@@ -319,13 +318,14 @@ with the original `audiosource` app.
 
 ## Project layout
 
-- `apk/`: ready-to-install Android APK.
-- `bin/`: prebuilt Linux daemon binary.
-- `cmd/sawt`: CLI entry point.
-- `internal/`: config, protocol, discovery, audio/PipeWire, ADB, daemon, HTTP
-  API, embedded web UI, client.
+- `daemon/`: Rust daemon and CLI source, tests, and build notes.
+- `web/`: dependency-free browser UI (`index.html`, `favicon.svg`), embedded
+  into the daemon.
+- `assets/icons/`: desktop icon PNGs (48/64/128/256/512 px).
 - `app/`: Android app source (Java, Material 3).
-- `internal/web/dist/index.html`: the dependency-free browser UI.
+- `packaging/`: Linux desktop entry and user-level installer files.
+- `scripts/`: static build, packaging, UI checks, Android setup, and
+  performance tools.
 
 ## Protocol
 

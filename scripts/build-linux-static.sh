@@ -188,7 +188,7 @@ chmod +x "$WRAPPER"
 # 4. Build the static release binary (musl + static mbedTLS).
 echo "Building static release binary (x86_64-unknown-linux-musl)..."
 (
-  cd "$ROOT/experiments/rust-daemon"
+  cd "$ROOT/daemon"
   CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" \
   RUSTC="$WRAPPER" \
   SAWT_MBEDTLS_STATIC_DIR="$MBEDTLS_PREFIX" \
@@ -199,7 +199,7 @@ echo "Building static release binary (x86_64-unknown-linux-musl)..."
     cargo build --release --offline --target x86_64-unknown-linux-musl
 )
 
-BIN="$ROOT/experiments/rust-daemon/target/x86_64-unknown-linux-musl/release/sawt"
+BIN="$ROOT/daemon/target/x86_64-unknown-linux-musl/release/sawt"
 [ -x "$BIN" ] || die "build did not produce $BIN"
 mkdir -p "$ROOT/dist/linux"
 OUT="$ROOT/dist/linux/sawt-plus-linux-x86_64"
