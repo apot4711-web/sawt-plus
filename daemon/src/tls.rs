@@ -10,8 +10,19 @@ use std::ffi::{CStr, CString};
 use std::io;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::os::raw::{c_char, c_int, c_void};
-use std::os::unix::io::{AsRawFd, RawFd};
 use std::time::{Duration, Instant};
+
+#[cfg(unix)]
+fn socket_fd(stream: &TcpStream) -> sys::SocketFd {
+    use std::os::unix::io::AsRawFd;
+    stream.as_raw_fd() as sys::SocketFd
+}
+
+#[cfg(windows)]
+fn socket_fd(stream: &TcpStream) -> sys::SocketFd {
+    use std::os::windows::io::AsRawSocket;
+    stream.as_raw_socket() as sys::SocketFd
+}
 
 const MBEDTLS_ERR_SSL_WANT_READ: c_int = -0x6900;
 const MBEDTLS_ERR_SSL_WANT_WRITE: c_int = -0x6880;
@@ -22,7 +33,7 @@ extern "C" {
     fn sawt_tls_version_check(errbuf: *mut c_char, errlen: usize) -> c_int;
     fn sawt_tls_new() -> *mut c_void;
     fn sawt_tls_free(ctx: *mut c_void);
-    fn sawt_tls_setup(ctx: *mut c_void, hostname: *const c_char, fd: c_int) -> c_int;
+    fn sawt_tls_setup(ctx: *mut c_void, hostname: *const c_char, fd: isize) -> c_int;
     fn sawt_tls_handshake(ctx: *mut c_void) -> c_int;
     fn sawt_tls_read(ctx: *mut c_void, buf: *mut u8, len: usize) -> c_int;
     fn sawt_tls_write(ctx: *mut c_void, buf: *const u8, len: usize) -> c_int;
@@ -143,8 +154,8 @@ pub struct TlsStream {
 }
 
 impl TlsStream {
-    pub fn raw_fd(&self) -> RawFd {
-        self.stream.as_raw_fd()
+    pub fn raw_fd(&self) -> sys::SocketFd {
+        socket_fd(&self.stream)
     }
 
     /// Polls the socket for readiness until timeout. Returns Ok(true) when a
@@ -367,8 +378,10 @@ pub fn dial_tls_until(
     cancel: &Cancel,
 ) -> Result<(TlsStream, String), String> {
     check_runtime_version()?;
+    #[cfg(windows)]
+    sys::ensure_winsock();
     let stream = tcp_connect_until(addr, deadline, cancel)?;
-    let fd = stream.as_raw_fd();
+    let fd = socket_fd(&stream);
     // Safe: allocates and initialises correctly sized mbedTLS contexts in the
     // shim and returns an opaque pointer (or NULL on failure/version mismatch).
     let ctx = unsafe { sawt_tls_new() };
@@ -390,7 +403,7 @@ pub fn dial_tls_until(
         .unwrap_or(std::ptr::null());
     // Safe: ctx is opaque and live; hostname is a valid NUL-terminated string
     // for the duration of the call or NULL.
-    let rc = unsafe { sawt_tls_setup(tls.ctx, host_ptr, fd) };
+    let rc = unsafe { sawt_tls_setup(tls.ctx, host_ptr, fd as isize) };
     if rc != 0 {
         return Err(format!("tls setup: {}", ssl_error_string(rc)));
     }

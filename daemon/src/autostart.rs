@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Per-user desktop autostart (legacy Go parity):
 //! detection order systemd user manager -> OpenRC user services (only with
 //! pam_openrc) -> dinit user instance -> XDG autostart, exactly one layer

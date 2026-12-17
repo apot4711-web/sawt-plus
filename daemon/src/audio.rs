@@ -2,23 +2,41 @@
 //! `module-pipe-source` over a FIFO, 8-frame drop-oldest queue, 150 ms write
 //! grace with 2 ms retry, non-fatal F_SETPIPE_SZ.
 
+#[cfg(unix)]
 use crate::cancel::Cancel;
-use crate::config::{self, AudioConfig};
+#[cfg(unix)]
+use crate::config;
+use crate::config::AudioConfig;
+#[cfg(unix)]
 use crate::proc;
-use crate::queue::{FrameQueue, QueueStats, QUEUE_CAPACITY};
+use crate::queue::QueueStats;
+#[cfg(unix)]
+use crate::queue::{FrameQueue, QUEUE_CAPACITY};
+#[cfg(unix)]
 use crate::sys;
+#[cfg(unix)]
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
+#[cfg(unix)]
 use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+#[cfg(unix)]
 use std::os::unix::io::AsRawFd;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
+#[cfg(unix)]
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(unix)]
 use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
+use std::thread;
+#[cfg(unix)]
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 pub const FIFO_WRITE_GRACE: Duration = Duration::from_millis(150);
 pub const PIPE_SIZE: i32 = 8192;
+#[cfg(unix)]
 const PACTL_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -109,6 +127,7 @@ pub fn parse_module_id(stdout: &str) -> Result<String, String> {
     }
 }
 
+#[cfg(unix)]
 fn run_pactl(args: &[String], cancel: Option<&Cancel>) -> Result<String, String> {
     let out = proc::run_command("pactl", args, PACTL_TIMEOUT, cancel)
         .map_err(|e| format!("pactl {}: {e}", args.join(" ")))?;
@@ -119,16 +138,19 @@ fn run_pactl(args: &[String], cancel: Option<&Cancel>) -> Result<String, String>
     Ok(out.stdout_trimmed())
 }
 
+#[cfg(unix)]
 fn unload_module(module_id: &str) -> Result<String, String> {
     run_pactl(&["unload-module".to_string(), module_id.to_string()], None)
 }
 
+#[cfg(unix)]
 fn file_identity(path: &Path) -> Option<(u64, u64)> {
     fs::symlink_metadata(path)
         .ok()
         .map(|meta| (meta.dev(), meta.ino()))
 }
 
+#[cfg(unix)]
 fn remove_stale_fifo(path: &Path) -> Result<(), String> {
     match fs::symlink_metadata(path) {
         Ok(meta) => {
@@ -145,6 +167,7 @@ fn remove_stale_fifo(path: &Path) -> Result<(), String> {
     }
 }
 
+#[cfg(unix)]
 fn create_fifo(path: &Path) -> Result<(), String> {
     match sys::mkfifo_path(path, 0o600) {
         Ok(()) => {}
@@ -155,12 +178,14 @@ fn create_fifo(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("chmod FIFO {}: {e}", path.display()))
 }
 
+#[cfg(unix)]
 fn remove_own_fifo(path: &Path, identity: Option<(u64, u64)>) {
     if identity.is_some() && file_identity(path) == identity {
         let _ = fs::remove_file(path);
     }
 }
 
+#[allow(dead_code)]
 fn write_frame_to<W: Write>(writer: &mut W, frame: &[u8], stats: &WriterStats, grace: Duration) {
     if frame.is_empty() {
         return;
@@ -196,6 +221,7 @@ fn write_frame_to<W: Write>(writer: &mut W, frame: &[u8], stats: &WriterStats, g
     stats.frames_written.fetch_add(1, Ordering::Relaxed);
 }
 
+#[cfg(unix)]
 fn writer_loop(queue: Arc<FrameQueue>, mut file: File, stats: Arc<WriterStats>) {
     while let Some(frame) = queue.pop_wait() {
         if frame.data.is_empty() {
@@ -206,12 +232,14 @@ fn writer_loop(queue: Arc<FrameQueue>, mut file: File, stats: Arc<WriterStats>) 
     // `file` is dropped here, closing the FIFO read/write descriptor.
 }
 
+#[cfg(unix)]
 struct SourceState {
     module_id: Option<String>,
     writer: Option<JoinHandle<()>>,
     fifo_identity: Option<(u64, u64)>,
 }
 
+#[cfg(unix)]
 pub struct PipeWireSource {
     cfg: AudioConfig,
     fifo: PathBuf,
@@ -221,6 +249,7 @@ pub struct PipeWireSource {
     closed: AtomicBool,
 }
 
+#[cfg(unix)]
 impl PipeWireSource {
     pub fn new(cfg: &AudioConfig) -> Result<Self, String> {
         if proc::look_path("pactl").is_none() {
@@ -340,6 +369,7 @@ impl PipeWireSource {
     }
 }
 
+#[cfg(unix)]
 impl AudioSink for PipeWireSource {
     fn write(&self, pcm: &[u8]) {
         if self.closed.load(Ordering::SeqCst) || pcm.is_empty() {
@@ -393,12 +423,76 @@ impl AudioSink for PipeWireSource {
     }
 }
 
+#[cfg(unix)]
 impl Drop for PipeWireSource {
     fn drop(&mut self) {
         let _ = self.close();
     }
 }
 
+#[cfg(windows)]
+pub struct PipeWireSource {
+    name: String,
+}
+
+#[cfg(windows)]
+impl PipeWireSource {
+    pub fn new(_cfg: &AudioConfig) -> Result<Self, String> {
+        Err("Windows WASAPI audio is implemented in the next task".to_string())
+    }
+
+    pub fn start(&self) -> Result<(), String> {
+        Err("Windows WASAPI audio is implemented in the next task".to_string())
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn writer_snapshot(&self) -> WriterSnapshot {
+        WriterSnapshot::default()
+    }
+
+    pub fn close(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[cfg(windows)]
+impl AudioSink for PipeWireSource {
+    fn write(&self, _pcm: &[u8]) {}
+
+    fn stats(&self) -> SourceStats {
+        SourceStats::default()
+    }
+
+    fn queue_stats(&self) -> QueueStats {
+        QueueStats {
+            depth: 0,
+            max_depth: 0,
+            capacity: 0,
+            dropped: 0,
+            oldest: None,
+            newest: None,
+            oldest_wall: None,
+            newest_wall: None,
+        }
+    }
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn writer_snapshot(&self) -> Option<WriterSnapshot> {
+        Some(WriterSnapshot::default())
+    }
+
+    fn close(&self) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
 pub fn available() -> Result<(), String> {
     let out = proc::run_command("pactl", &["info".to_string()], Duration::from_secs(5), None)
         .map_err(|e| format!("pactl info: {e}"))?;
@@ -409,6 +503,11 @@ pub fn available() -> Result<(), String> {
         return Err("unexpected pactl info output".to_string());
     }
     Ok(())
+}
+
+#[cfg(windows)]
+pub fn available() -> Result<(), String> {
+    Err("Windows WASAPI audio is not implemented yet".to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -474,6 +573,7 @@ pub fn parse_pactl_sources(text: &str) -> Vec<Device> {
     devices
 }
 
+#[cfg(unix)]
 pub fn list_devices() -> Result<Vec<Device>, String> {
     let args = vec![
         "list".to_string(),
@@ -490,6 +590,11 @@ pub fn list_devices() -> Result<Vec<Device>, String> {
         ));
     }
     Ok(parse_pactl_sources(&out.stdout_string()))
+}
+
+#[cfg(windows)]
+pub fn list_devices() -> Result<Vec<Device>, String> {
+    Err("Windows WASAPI audio is not implemented yet".to_string())
 }
 
 /// Finds the endpoint whose name contains pattern, ignoring case. Active

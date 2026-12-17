@@ -3,7 +3,9 @@
 //! audio pipeline, status/JSON, event bus, logs and config persistence.
 
 use crate::adb;
-use crate::audio::{AudioSink, PipeWireSource, WriterSnapshot};
+#[cfg(unix)]
+use crate::audio::PipeWireSource;
+use crate::audio::{AudioSink, WriterSnapshot};
 use crate::cancel::Cancel;
 use crate::config::{self, Config, DeviceEntry};
 use crate::discovery;
@@ -511,6 +513,7 @@ struct Inner {
     adb_no_launch_hint: AtomicBool,
     power_save_warned: AtomicBool,
     mdns_hint_override: Option<String>,
+    #[cfg_attr(windows, allow(dead_code))]
     source_init_mu: Mutex<()>,
 }
 
@@ -1250,6 +1253,7 @@ impl Daemon {
         cfg.save()
     }
 
+    #[cfg(unix)]
     fn ensure_source(&self) -> Result<Arc<dyn AudioSink>, String> {
         if let Some(existing) = self
             .inner
@@ -1297,6 +1301,11 @@ impl Daemon {
         }
         self.log("info", format!("audio source ready: {}", src_dyn.name()));
         Ok(src_dyn)
+    }
+
+    #[cfg(windows)]
+    fn ensure_source(&self) -> Result<Arc<dyn AudioSink>, String> {
+        Err("Windows WASAPI audio is not implemented yet".to_string())
     }
 
     fn close_source(&self) {
@@ -2866,7 +2875,6 @@ fn first_non_zero(values: &[i32]) -> i32 {
 /// file exceeds 4 MiB, mode 0600.
 pub fn open_daemon_log() -> Option<File> {
     use std::fs;
-    use std::os::unix::fs::OpenOptionsExt;
     let dir = config::dir();
     if config::ensure_private_dir(&dir).is_err() {
         return None;
@@ -2879,12 +2887,14 @@ pub fn open_daemon_log() -> Option<File> {
             let _ = fs::rename(&path, dir.join("daemon.log.1"));
         }
     }
-    let file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(&path)
-        .ok()?;
+    let mut opts = fs::OpenOptions::new();
+    opts.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let file = opts.open(&path).ok()?;
     Some(file)
 }
 

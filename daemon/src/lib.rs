@@ -4,6 +4,10 @@
 pub mod adb;
 pub mod api;
 pub mod audio;
+#[cfg(unix)]
+pub mod autostart;
+#[cfg(windows)]
+#[path = "autostart_windows.rs"]
 pub mod autostart;
 pub mod browser;
 pub mod cancel;
@@ -11,6 +15,10 @@ pub mod client;
 pub mod config;
 pub mod crypto;
 pub mod daemon;
+#[cfg(unix)]
+pub mod desktop;
+#[cfg(windows)]
+#[path = "desktop_windows.rs"]
 pub mod desktop;
 pub mod discovery;
 pub mod dsp;

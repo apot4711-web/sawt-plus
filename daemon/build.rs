@@ -16,6 +16,12 @@ fn target_c_compiler(target: &str) -> String {
     }
     if target.contains("musl") {
         "musl-gcc".to_string()
+    } else if target.contains("windows-gnu") {
+        if target.starts_with("aarch64") {
+            "aarch64-w64-mingw32-gcc".to_string()
+        } else {
+            "x86_64-w64-mingw32-gcc".to_string()
+        }
     } else {
         "cc".to_string()
     }
@@ -33,7 +39,15 @@ fn target_ar(target: &str) -> String {
             return ar;
         }
     }
-    "ar".to_string()
+    if target.contains("windows-gnu") {
+        if target.starts_with("aarch64") {
+            "aarch64-w64-mingw32-ar".to_string()
+        } else {
+            "x86_64-w64-mingw32-ar".to_string()
+        }
+    } else {
+        "ar".to_string()
+    }
 }
 
 fn main() {
@@ -52,13 +66,33 @@ fn main() {
     let cc = target_c_compiler(&target);
     let ar = target_ar(&target);
 
+    let windows_gnu = target.contains("windows-gnu");
     // Optional static mbedTLS install directory (contains include/ and
-    // lib/ or lib64/) for self-contained musl builds. When unset, keep the
-    // host dynamic system mbedTLS (3.6.8 from the distro) used by dev/tests.
-    let static_dir = env::var("SAWT_MBEDTLS_STATIC_DIR")
+    // lib/ or lib64/) for self-contained musl/Windows builds. For Windows the
+    // repo-local mingw build is used when the variable is unset; Linux keeps
+    // the host dynamic system mbedTLS (3.6.8 from the distro) used by dev/tests.
+    let mut static_dir = env::var("SAWT_MBEDTLS_STATIC_DIR")
         .ok()
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty());
+    if static_dir.is_none() && windows_gnu {
+        let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+        let local = manifest
+            .join("..")
+            .join(".toolchain")
+            .join("mbedtls-mingw")
+            .join("install");
+        if local.join("include").is_dir()
+            && (local.join("lib").is_dir() || local.join("lib64").is_dir())
+        {
+            static_dir = Some(local.to_string_lossy().into_owned());
+        } else {
+            panic!(
+                "Windows build needs static mbedTLS: set SAWT_MBEDTLS_STATIC_DIR to a directory containing include/ and lib/ (for example {}/.toolchain/mbedtls-mingw/install) or build it with scripts/ (see .toolchain/mbedtls-mingw)",
+                manifest.parent().map(|p| p.display().to_string()).unwrap_or_default()
+            );
+        }
+    }
     let static_lib_dir = static_dir.as_ref().map(|dir| {
         let root = PathBuf::from(dir);
         let lib64 = root.join("lib64");
@@ -111,5 +145,12 @@ fn main() {
         println!("cargo:rustc-link-lib=mbedtls");
         println!("cargo:rustc-link-lib=mbedx509");
         println!("cargo:rustc-link-lib=mbedcrypto");
+    }
+    if windows_gnu {
+        for lib in [
+            "ws2_32", "bcrypt", "shell32", "iphlpapi", "user32", "advapi32", "ole32",
+        ] {
+            println!("cargo:rustc-link-lib={lib}");
+        }
     }
 }

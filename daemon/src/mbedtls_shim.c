@@ -2,13 +2,21 @@
  * Owns all mbedTLS structs/sizes and exposes only opaque pointers and byte
  * buffers, so Rust never guesses struct layouts or allocates opaque buffers. */
 
+#ifndef _WIN32
 #define _GNU_SOURCE
+#endif
 #include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#else
 #include <sys/socket.h>
+#endif
 
 #include <mbedtls/build_info.h>
 #include <mbedtls/ctr_drbg.h>
@@ -22,6 +30,22 @@
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
+#endif
+
+#if defined(_WIN32)
+static INIT_ONCE sawt_wsa_once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK sawt_wsa_init(PINIT_ONCE once, PVOID param, PVOID *ctx)
+{
+    (void)once;
+    (void)param;
+    (void)ctx;
+    WSADATA data;
+    return WSAStartup(MAKEWORD(2, 2), &data) == 0;
+}
+static void sawt_ensure_wsa(void)
+{
+    InitOnceExecuteOnce(&sawt_wsa_once, sawt_wsa_init, NULL, NULL);
+}
 #endif
 
 typedef struct sawt_tls_ctx {
@@ -38,6 +62,23 @@ typedef struct sawt_tls_ctx {
 
 static int sawt_ssl_send(void *ctx, const unsigned char *buf, size_t len)
 {
+#if defined(_WIN32)
+    SOCKET fd = (SOCKET)(uintptr_t)ctx;
+    for (;;) {
+        int n = send(fd, (const char *)buf, (int)len, 0);
+        if (n >= 0) {
+            return n;
+        }
+        int err = WSAGetLastError();
+        if (err == WSAEINTR) {
+            continue;
+        }
+        if (err == WSAEWOULDBLOCK) {
+            return MBEDTLS_ERR_SSL_WANT_WRITE;
+        }
+        return MBEDTLS_ERR_NET_SEND_FAILED;
+    }
+#else
     int fd = (int)(intptr_t)ctx;
     for (;;) {
         ssize_t n = send(fd, buf, len, MSG_NOSIGNAL);
@@ -52,10 +93,28 @@ static int sawt_ssl_send(void *ctx, const unsigned char *buf, size_t len)
         }
         return MBEDTLS_ERR_NET_SEND_FAILED;
     }
+#endif
 }
 
 static int sawt_ssl_recv(void *ctx, unsigned char *buf, size_t len)
 {
+#if defined(_WIN32)
+    SOCKET fd = (SOCKET)(uintptr_t)ctx;
+    for (;;) {
+        int n = recv(fd, (char *)buf, (int)len, 0);
+        if (n >= 0) {
+            return n;
+        }
+        int err = WSAGetLastError();
+        if (err == WSAEINTR) {
+            continue;
+        }
+        if (err == WSAEWOULDBLOCK) {
+            return MBEDTLS_ERR_SSL_WANT_READ;
+        }
+        return MBEDTLS_ERR_NET_RECV_FAILED;
+    }
+#else
     int fd = (int)(intptr_t)ctx;
     for (;;) {
         ssize_t n = recv(fd, buf, len, 0);
@@ -70,6 +129,7 @@ static int sawt_ssl_recv(void *ctx, unsigned char *buf, size_t len)
         }
         return MBEDTLS_ERR_NET_RECV_FAILED;
     }
+#endif
 }
 
 void sawt_tls_free(void *opaque)
@@ -111,6 +171,9 @@ int sawt_tls_version_check(char *errbuf, size_t errlen)
 
 void *sawt_tls_new(void)
 {
+#if defined(_WIN32)
+    sawt_ensure_wsa();
+#endif
     if (sawt_tls_version_check(NULL, 0) != 0) {
         return NULL;
     }
@@ -136,7 +199,7 @@ void *sawt_tls_new(void)
     return ctx;
 }
 
-int sawt_tls_setup(void *opaque, const char *hostname, int fd)
+int sawt_tls_setup(void *opaque, const char *hostname, intptr_t fd)
 {
     sawt_tls_ctx *ctx = (sawt_tls_ctx *)opaque;
     if (ctx == NULL || ctx->setup_done) {

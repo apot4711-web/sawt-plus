@@ -13,12 +13,80 @@ use crate::json::{self, Value, J};
 use crate::sys;
 use std::io::{self, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::os::unix::io::AsRawFd;
+#[cfg(unix)]
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+
+#[cfg(unix)]
+type WakeReader = UnixStream;
+#[cfg(unix)]
+type WakeWriter = UnixStream;
+#[cfg(windows)]
+type WakeReader = TcpStream;
+#[cfg(windows)]
+type WakeWriter = TcpStream;
+
+#[cfg(unix)]
+fn listener_socket_fd(listener: &TcpListener) -> sys::SocketFd {
+    use std::os::unix::io::AsRawFd;
+    listener.as_raw_fd() as sys::SocketFd
+}
+
+#[cfg(windows)]
+fn listener_socket_fd(listener: &TcpListener) -> sys::SocketFd {
+    use std::os::windows::io::AsRawSocket;
+    listener.as_raw_socket() as sys::SocketFd
+}
+
+#[cfg(unix)]
+fn stream_socket_fd(stream: &TcpStream) -> sys::SocketFd {
+    use std::os::unix::io::AsRawFd;
+    stream.as_raw_fd() as sys::SocketFd
+}
+
+#[cfg(windows)]
+fn stream_socket_fd(stream: &TcpStream) -> sys::SocketFd {
+    use std::os::windows::io::AsRawSocket;
+    stream.as_raw_socket() as sys::SocketFd
+}
+
+/// Unix self-pipe wake pair (keeps the original Linux behavior; no TCP port).
+#[cfg(unix)]
+fn make_wake_pair() -> io::Result<(WakeReader, WakeWriter)> {
+    let (reader, writer) = UnixStream::pair()?;
+    reader.set_nonblocking(true)?;
+    writer.set_nonblocking(true)?;
+    Ok((reader, writer))
+}
+
+/// Windows wakeup pair: there is no UnixStream, so use a loopback TCP pair
+/// polled alongside the accept listener so Stop is immediate.
+#[cfg(windows)]
+fn make_wake_pair() -> io::Result<(WakeReader, WakeWriter)> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    let addr = listener.local_addr()?;
+    let writer = TcpStream::connect(addr)?;
+    let (reader, _) = listener.accept()?;
+    drop(listener);
+    reader.set_nonblocking(true)?;
+    writer.set_nonblocking(true)?;
+    Ok((reader, writer))
+}
+
+#[cfg(unix)]
+fn wake_reader_fd(reader: &WakeReader) -> sys::SocketFd {
+    use std::os::unix::io::AsRawFd;
+    reader.as_raw_fd() as sys::SocketFd
+}
+
+#[cfg(windows)]
+fn wake_reader_fd(reader: &WakeReader) -> sys::SocketFd {
+    use std::os::windows::io::AsRawSocket;
+    reader.as_raw_socket() as sys::SocketFd
+}
 
 pub const AUTH_COOKIE: &str = "sawt_api";
 pub const AUTH_PREFIX: &str = "Bearer ";
@@ -45,7 +113,7 @@ struct Inner {
     shutdown: Mutex<Option<ShutdownFn>>,
     conns: Mutex<Vec<JoinHandle<()>>>,
     active: AtomicUsize,
-    wake: Mutex<Option<UnixStream>>,
+    wake: Mutex<Option<WakeWriter>>,
 }
 
 struct ActiveGuard {
@@ -92,13 +160,7 @@ impl Server {
     pub fn start(&self, addr: &str) -> Result<ServerHandle, String> {
         let listener = TcpListener::bind(addr).map_err(|e| e.to_string())?;
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let (wake_reader, wake_writer) = UnixStream::pair().map_err(|e| e.to_string())?;
-        wake_reader
-            .set_nonblocking(true)
-            .map_err(|e| e.to_string())?;
-        wake_writer
-            .set_nonblocking(true)
-            .map_err(|e| e.to_string())?;
+        let (wake_reader, wake_writer) = make_wake_pair().map_err(|e| e.to_string())?;
         *self.inner.wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(wake_writer);
         let inner = Arc::clone(&self.inner);
         let accept = thread::spawn(move || accept_loop(listener, inner, wake_reader));
@@ -144,15 +206,15 @@ impl Drop for ServerHandle {
     }
 }
 
-fn accept_loop(listener: TcpListener, inner: Arc<Inner>, wake_reader: UnixStream) {
+fn accept_loop(listener: TcpListener, inner: Arc<Inner>, wake_reader: WakeReader) {
     let mut fds = [
         sys::PollFd {
-            fd: listener.as_raw_fd(),
+            fd: listener_socket_fd(&listener),
             events: sys::POLLIN,
             revents: 0,
         },
         sys::PollFd {
-            fd: wake_reader.as_raw_fd(),
+            fd: wake_reader_fd(&wake_reader),
             events: sys::POLLIN,
             revents: 0,
         },
@@ -723,29 +785,18 @@ where
             let cancel2 = cancel.clone();
             let inner2 = Arc::clone(inner);
             Some(thread::spawn(move || {
-                let fd = sock.as_raw_fd();
+                let fd = stream_socket_fd(&sock);
                 while !done2.load(Ordering::SeqCst) {
                     if inner2.stop.load(Ordering::SeqCst) {
                         cancel2.cancel();
                         break;
                     }
-                    match sys::poll_fd(
-                        fd,
-                        sys::POLLRDHUP | sys::POLLHUP | sys::POLLERR | sys::POLLNVAL,
-                        20,
-                    ) {
-                        Ok(rev)
-                            if rev
-                                & (sys::POLLRDHUP
-                                    | sys::POLLHUP
-                                    | sys::POLLERR
-                                    | sys::POLLNVAL)
-                                != 0 =>
-                        {
+                    match sys::wait_peer_closed(fd, &sock, 20) {
+                        Ok(true) => {
                             cancel2.cancel();
                             break;
                         }
-                        Ok(_) => {}
+                        Ok(false) => {}
                         Err(_) => {
                             cancel2.cancel();
                             break;
@@ -1028,13 +1079,7 @@ fn handle_events(inner: Arc<Inner>, mut stream: TcpStream) {
             break;
         }
         // Detect client disconnect promptly (raw HTTP/SSE client closed).
-        let rev = sys::poll_fd(
-            stream.as_raw_fd(),
-            sys::POLLRDHUP | sys::POLLHUP | sys::POLLERR | sys::POLLNVAL,
-            0,
-        )
-        .unwrap_or(sys::POLLERR);
-        if rev & (sys::POLLRDHUP | sys::POLLHUP | sys::POLLERR | sys::POLLNVAL) != 0 {
+        if sys::peer_closed(stream_socket_fd(&stream), &stream) {
             break;
         }
         match receiver.recv_timeout(Duration::from_millis(50)) {

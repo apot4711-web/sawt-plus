@@ -3,8 +3,10 @@
 
 use crate::cancel::Cancel;
 use crate::proc;
+#[cfg(unix)]
 use std::fs;
 use std::io::Read;
+#[cfg(unix)]
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
@@ -34,7 +36,7 @@ fn run_adb(
     cancel: Option<&Cancel>,
 ) -> std::io::Result<proc::CommandOutput> {
     let _guard = lock_adb();
-    proc::run_command("adb", args, timeout, cancel)
+    proc::run_command(&proc::adb_program(), args, timeout, cancel)
 }
 
 fn run_adb_spawn_locked(
@@ -42,7 +44,7 @@ fn run_adb_spawn_locked(
     timeout: Duration,
     cancel: Option<&Cancel>,
 ) -> std::io::Result<proc::CommandOutput> {
-    proc::run_command_with_spawn_guard("adb", args, timeout, cancel, lock_adb)
+    proc::run_command_with_spawn_guard(&proc::adb_program(), args, timeout, cancel, lock_adb)
 }
 
 /// Parses `adb devices -l` output including non-`device` states such as
@@ -96,7 +98,7 @@ pub struct Manager {
 }
 
 pub fn available() -> bool {
-    proc::look_path("adb").is_some()
+    proc::look_path(&proc::adb_program()).is_some()
 }
 
 impl Manager {
@@ -291,15 +293,19 @@ impl Manager {
     }
 }
 
+#[cfg(unix)]
 extern "C" {
     fn prctl(option: i32, ...) -> i32;
 }
 
+#[cfg(unix)]
 const PR_SET_PDEATHSIG: i32 = 1;
+#[cfg(unix)]
 const SIGKILL: i32 = 9;
 
 /// Makes the kernel kill the tracker child if this process dies without
 /// closing it (for example SIGKILL or an exiting test binary).
+#[cfg(unix)]
 fn set_parent_death_signal(cmd: &mut Command) {
     use std::os::unix::process::CommandExt;
     // Safe: pre_exec only calls the async-signal-safe prctl syscall.
@@ -310,6 +316,11 @@ fn set_parent_death_signal(cmd: &mut Command) {
         });
     }
 }
+
+/// Windows has no prctl pre-exec hook; the child is killed on Drop and
+/// hidden with CREATE_NO_WINDOW. (A Job Object can be added if needed.)
+#[cfg(windows)]
+fn set_parent_death_signal(_cmd: &mut Command) {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrackedDevice {
@@ -363,11 +374,17 @@ impl TrackDevices {
     pub fn spawn() -> std::io::Result<Self> {
         let mut child = {
             let _guard = lock_adb();
-            let mut cmd = Command::new("adb");
+            let mut cmd = Command::new(proc::adb_program());
             cmd.arg("track-devices")
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null());
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                cmd.creation_flags(CREATE_NO_WINDOW);
+            }
             set_parent_death_signal(&mut cmd);
             cmd.spawn()?
         };
@@ -456,12 +473,14 @@ pub fn restart_server() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(unix)]
 fn read_sys_attr(path: &Path) -> String {
     fs::read_to_string(path)
         .map(|s| s.trim().to_string())
         .unwrap_or_default()
 }
 
+#[cfg(unix)]
 pub fn usb_adb_interface_present() -> bool {
     let base = Path::new("/sys/bus/usb/devices");
     let Ok(entries) = fs::read_dir(base) else {
@@ -488,6 +507,13 @@ pub fn usb_adb_interface_present() -> bool {
             }
         }
     }
+    false
+}
+
+/// Windows has no `/sys`; stale-server detection there relies on adb errors
+/// until a SetupAPI device-property check is added (T1B).
+#[cfg(windows)]
+pub fn usb_adb_interface_present() -> bool {
     false
 }
 

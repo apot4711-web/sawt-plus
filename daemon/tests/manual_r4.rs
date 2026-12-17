@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! R4 final measurement harness (ignored tests; release binary + isolated
 //! temp config + unique PipeWire source + unique ports). Run with:
 //!   cargo test --release --offline --test manual_r4 -- --ignored --nocapture --test-threads=1

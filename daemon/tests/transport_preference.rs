@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Deterministic unified transport-policy matrix with a fake-adb script/TCP
 //! stream and a local TLS mock phone. No physical phone or host daemon is
 //! touched. There is no transport preference/mode: Sawt+ always prefers an

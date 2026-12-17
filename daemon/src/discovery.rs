@@ -4,11 +4,13 @@
 //! 3) active local /24 WebSocket-upgrade scan (concurrency 128).
 
 use crate::cancel::Cancel;
+#[cfg(unix)]
 use crate::proc;
 use crate::sys;
 use crate::tls::valid_fingerprint;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, UdpSocket};
+#[cfg(unix)]
 use std::os::raw::{c_char, c_int, c_void};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -211,6 +213,7 @@ pub fn parse_avahi(out: &str) -> Vec<Device> {
     devices
 }
 
+#[cfg(unix)]
 fn browse_avahi(deadline: Instant, cancel: &Cancel) -> (Vec<Device>, Option<String>) {
     let Some(_path) = proc::look_path("avahi-browse") else {
         return (Vec::new(), Some("avahi-browse not found".to_string()));
@@ -234,6 +237,14 @@ fn browse_avahi(deadline: Instant, cancel: &Cancel) -> (Vec<Device>, Option<Stri
         }
         Err(e) => (Vec::new(), Some(e.to_string())),
     }
+}
+
+#[cfg(windows)]
+fn browse_avahi(_deadline: Instant, _cancel: &Cancel) -> (Vec<Device>, Option<String>) {
+    (
+        Vec::new(),
+        Some("avahi-browse unavailable on Windows".to_string()),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -586,12 +597,14 @@ pub fn browse_mdns(timeout: Duration, cancel: &Cancel) -> (Vec<Device>, Option<S
 // Layer 3: active local /24 scan
 // ---------------------------------------------------------------------------
 
+#[cfg(unix)]
 #[repr(C)]
 struct SockAddr {
     sa_family: u16,
     sa_data: [u8; 14],
 }
 
+#[cfg(unix)]
 #[repr(C)]
 struct SockAddrIn {
     sin_family: u16,
@@ -600,6 +613,7 @@ struct SockAddrIn {
     sin_zero: [u8; 8],
 }
 
+#[cfg(unix)]
 #[repr(C)]
 struct IfAddrs {
     ifa_next: *mut IfAddrs,
@@ -611,11 +625,13 @@ struct IfAddrs {
     ifa_data: *mut c_void,
 }
 
+#[cfg(unix)]
 extern "C" {
     fn getifaddrs(ifap: *mut *mut IfAddrs) -> c_int;
     fn freeifaddrs(ifa: *mut IfAddrs);
 }
 
+#[cfg(unix)]
 fn interface_ipv4s() -> Vec<Ipv4Addr> {
     let mut out = Vec::new();
     let mut head: *mut IfAddrs = std::ptr::null_mut();
@@ -647,6 +663,68 @@ fn interface_ipv4s() -> Vec<Ipv4Addr> {
     // Safe: frees the list allocated by getifaddrs.
     unsafe {
         freeifaddrs(head);
+    }
+    out
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct MibIpAddrRow {
+    dw_addr: u32,
+    dw_index: u32,
+    dw_mask: u32,
+    dw_bcast_addr: u32,
+    dw_reasm_size: u32,
+    unused1: u16,
+    w_type: u16,
+}
+
+#[cfg(windows)]
+extern "system" {
+    fn GetIpAddrTable(ip_addr_table: *mut u8, size: *mut u32, order: i32) -> u32;
+}
+
+/// Enumerates local IPv4 addresses via GetIpAddrTable (iphlpapi).
+#[cfg(windows)]
+fn interface_ipv4s() -> Vec<Ipv4Addr> {
+    let mut out = Vec::new();
+    let mut size: u32 = 0;
+    // Safe: first call with a null buffer queries the required byte size.
+    let rc = unsafe { GetIpAddrTable(std::ptr::null_mut(), &mut size, 0) };
+    const ERROR_INSUFFICIENT_BUFFER: u32 = 122;
+    if rc != ERROR_INSUFFICIENT_BUFFER && rc != 0 {
+        return out;
+    }
+    if size < 4 {
+        return out;
+    }
+    let mut buf: Vec<u32> = vec![0; (size as usize).div_ceil(4)];
+    for _ in 0..4 {
+        // Safe: buf is sized to `size` bytes (rounded up to a u32 word) and
+        // GetIpAddrTable writes at most `size` bytes into it.
+        let rc = unsafe { GetIpAddrTable(buf.as_mut_ptr() as *mut u8, &mut size, 0) };
+        if rc == ERROR_INSUFFICIENT_BUFFER {
+            buf = vec![0; (size as usize).div_ceil(4)];
+            continue;
+        }
+        if rc != 0 {
+            return out;
+        }
+        let num = buf[0] as usize;
+        let row_bytes = std::mem::size_of::<MibIpAddrRow>();
+        let base = buf.as_ptr() as *const u8;
+        for i in 0..num {
+            let offset = 4 + i * row_bytes;
+            if offset + row_bytes > size as usize {
+                break;
+            }
+            // SAFETY: GetIpAddrTable filled the buffer with a DWORD count
+            // followed by MibIpAddrRow entries (24 bytes, 4-byte aligned).
+            let row = unsafe { std::ptr::read_unaligned(base.add(offset) as *const MibIpAddrRow) };
+            let b = row.dw_addr.to_ne_bytes();
+            out.push(Ipv4Addr::new(b[0], b[1], b[2], b[3]));
+        }
+        return out;
     }
     out
 }

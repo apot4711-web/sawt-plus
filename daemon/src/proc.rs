@@ -79,6 +79,12 @@ fn run_command_inner<T>(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
     let mut child = {
         let _guard = acquire();
         cmd.spawn()?
@@ -151,6 +157,7 @@ pub fn failure_message(out: &CommandOutput) -> String {
 }
 
 /// Finds an executable in `$PATH` like Go's `exec.LookPath`.
+#[cfg(unix)]
 pub fn look_path(program: &str) -> Option<std::path::PathBuf> {
     if program.contains('/') {
         let p = std::path::PathBuf::from(program);
@@ -166,6 +173,7 @@ pub fn look_path(program: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+#[cfg(unix)]
 fn is_executable(path: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path)
@@ -173,7 +181,98 @@ fn is_executable(path: &std::path::Path) -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(test)]
+/// Finds an executable in `$PATH` on Windows: `/` and `\` denote a path, no
+/// Unix execute bits exist, and PATHEXT extensions are tried when the name
+/// has no extension.
+#[cfg(windows)]
+pub fn look_path(program: &str) -> Option<std::path::PathBuf> {
+    if program.is_empty() {
+        return None;
+    }
+    let direct = program.contains('/') || program.contains('\\') || program.contains(':');
+    if direct {
+        return find_with_ext(std::path::Path::new(program));
+    }
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join(program);
+        if let Some(found) = find_with_ext(&candidate) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn path_extensions() -> Vec<String> {
+    let raw = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+    let mut exts: Vec<String> = raw
+        .split(';')
+        .map(|e| e.trim().to_string())
+        .filter(|e| !e.is_empty())
+        .collect();
+    if exts.is_empty() {
+        exts = vec![".EXE".into(), ".BAT".into(), ".CMD".into(), ".COM".into()];
+    }
+    exts
+}
+
+#[cfg(windows)]
+fn find_with_ext(candidate: &std::path::Path) -> Option<std::path::PathBuf> {
+    if candidate.extension().is_none() {
+        for ext in path_extensions() {
+            let mut name = candidate.as_os_str().to_os_string();
+            name.push(&ext);
+            let p = std::path::PathBuf::from(name);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    if candidate.is_file() {
+        Some(candidate.to_path_buf())
+    } else {
+        None
+    }
+}
+
+/// Program name used for all `adb` invocations. Unix resolves `adb` via PATH
+/// exactly as before; Windows prefers an `adb.exe` next to this executable,
+/// then PATH, then the default Android SDK platform-tools location.
+#[cfg(unix)]
+pub fn adb_program() -> String {
+    "adb".to_string()
+}
+
+#[cfg(windows)]
+pub fn adb_program() -> String {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let beside = dir.join("adb.exe");
+            if beside.is_file() {
+                return beside.to_string_lossy().into_owned();
+            }
+        }
+    }
+    if let Some(found) = look_path("adb") {
+        return found.to_string_lossy().into_owned();
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        if !local.is_empty() {
+            let sdk = std::path::PathBuf::from(local)
+                .join("Android")
+                .join("Sdk")
+                .join("platform-tools")
+                .join("adb.exe");
+            if sdk.is_file() {
+                return sdk.to_string_lossy().into_owned();
+            }
+        }
+    }
+    "adb".to_string()
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

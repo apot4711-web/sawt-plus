@@ -283,7 +283,7 @@ pub fn classify_phone(
 
 pub fn phone_status(timeout: Duration) -> PhoneState {
     let distro = detect_distro();
-    let path = proc::look_path("adb");
+    let path = proc::look_path(&proc::adb_program());
     let available = path.is_some();
     let devices = if available {
         adb::Manager::new("").devices(timeout, None)
@@ -303,7 +303,7 @@ pub fn phone_status(timeout: Duration) -> PhoneState {
 }
 
 pub fn phone_state_to_j(phone: &PhoneState, distro: &Distro) -> J {
-    let path = proc::look_path("adb")
+    let path = proc::look_path(&proc::adb_program())
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
     J::Obj(vec![

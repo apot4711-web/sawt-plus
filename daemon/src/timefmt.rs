@@ -1,9 +1,12 @@
 //! Local-time formatting compatible with Go's RFC3339Nano JSON timestamps
-//! and `YYYY-MM-DD HH:MM:SS` log lines, using libc tzset/localtime_r.
+//! and `YYYY-MM-DD HH:MM:SS` log lines (libc tzset/localtime_r on Unix,
+//! Win32 UTC-to-local time conversion on Windows).
 
+#[cfg(unix)]
 use std::os::raw::{c_char, c_int, c_long};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(unix)]
 #[repr(C)]
 struct CTm {
     tm_sec: c_int,
@@ -19,9 +22,41 @@ struct CTm {
     tm_zone: *const c_char,
 }
 
+#[cfg(unix)]
 extern "C" {
     fn tzset();
     fn localtime_r(timep: *const c_long, result: *mut CTm) -> *mut CTm;
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct WinFileTime {
+    low: u32,
+    high: u32,
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct WinSystemTime {
+    year: u16,
+    month: u16,
+    day_of_week: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    milliseconds: u16,
+}
+
+#[cfg(windows)]
+extern "system" {
+    fn FileTimeToSystemTime(file_time: *const WinFileTime, system_time: *mut WinSystemTime) -> i32;
+    fn SystemTimeToFileTime(system_time: *const WinSystemTime, file_time: *mut WinFileTime) -> i32;
+    fn SystemTimeToTzSpecificLocalTime(
+        time_zone_information: *const std::ffi::c_void,
+        universal_time: *const WinSystemTime,
+        local_time: *mut WinSystemTime,
+    ) -> i32;
 }
 
 struct LocalParts {
@@ -51,6 +86,23 @@ fn unix_seconds_and_nanos(time: SystemTime) -> (i64, u32) {
     }
 }
 
+fn utc_parts(secs: i64, nanos: u32) -> LocalParts {
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    LocalParts {
+        year: y,
+        month: m,
+        day: d,
+        hour: (rem / 3600) as u32,
+        min: ((rem % 3600) / 60) as u32,
+        sec: (rem % 60) as u32,
+        nanos,
+        offset_secs: 0,
+    }
+}
+
+#[cfg(unix)]
 fn local_parts(time: SystemTime) -> LocalParts {
     let (secs, nanos) = unix_seconds_and_nanos(time);
     // Safe: tzset has no arguments; localtime_r reads a live time_t and writes
@@ -63,19 +115,7 @@ fn local_parts(time: SystemTime) -> LocalParts {
     };
     if !ok {
         // Fallback to UTC components if localtime_r unexpectedly fails.
-        let days = secs.div_euclid(86_400);
-        let rem = secs.rem_euclid(86_400);
-        let (y, m, d) = civil_from_days(days);
-        return LocalParts {
-            year: y,
-            month: m,
-            day: d,
-            hour: (rem / 3600) as u32,
-            min: ((rem % 3600) / 60) as u32,
-            sec: (rem % 60) as u32,
-            nanos,
-            offset_secs: 0,
-        };
+        return utc_parts(secs, nanos);
     }
     LocalParts {
         year: tm.tm_year as i64 + 1900,
@@ -86,6 +126,47 @@ fn local_parts(time: SystemTime) -> LocalParts {
         sec: tm.tm_sec as u32,
         nanos,
         offset_secs: tm.tm_gmtoff as i64,
+    }
+}
+
+#[cfg(windows)]
+const WINDOWS_EPOCH_DIFF_SECS: i128 = 11_644_473_600;
+
+#[cfg(windows)]
+fn local_parts(time: SystemTime) -> LocalParts {
+    let (secs, nanos) = unix_seconds_and_nanos(time);
+    let ticks = (secs as i128 + WINDOWS_EPOCH_DIFF_SECS) * 10_000_000;
+    if !(0..=u64::MAX as i128).contains(&ticks) {
+        return utc_parts(secs, nanos);
+    }
+    let utc_ft = WinFileTime {
+        low: ticks as u64 as u32,
+        high: (ticks as u64 >> 32) as u32,
+    };
+    let mut utc_st: WinSystemTime = unsafe { std::mem::zeroed() };
+    let mut local_st: WinSystemTime = unsafe { std::mem::zeroed() };
+    let mut local_ft = WinFileTime { low: 0, high: 0 };
+    // Safe: all pointers reference live, correctly sized stack structs.
+    let ok = unsafe {
+        FileTimeToSystemTime(&utc_ft, &mut utc_st) != 0
+            && SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc_st, &mut local_st) != 0
+            && SystemTimeToFileTime(&local_st, &mut local_ft) != 0
+    };
+    if !ok {
+        return utc_parts(secs, nanos);
+    }
+    let utc_ticks = ((utc_ft.high as i128) << 32) | utc_ft.low as i128;
+    let local_ticks = ((local_ft.high as i128) << 32) | local_ft.low as i128;
+    let offset_secs = ((local_ticks - utc_ticks) / 10_000_000) as i64;
+    LocalParts {
+        year: local_st.year as i64,
+        month: local_st.month as u32,
+        day: local_st.day as u32,
+        hour: local_st.hour as u32,
+        min: local_st.minute as u32,
+        sec: local_st.second as u32,
+        nanos,
+        offset_secs,
     }
 }
 
@@ -358,6 +439,7 @@ mod tests {
     use crate::testutil::ENV_LOCK;
 
     #[test]
+    #[cfg(unix)]
     fn local_time_utc_and_riyadh_with_go_rfc3339nano() {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let old_tz = std::env::var_os("TZ");

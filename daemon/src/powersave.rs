@@ -1,10 +1,14 @@
 //! Host Wi-Fi power-save warning (legacy Go parity).
 //! Read-only diagnosis: never changes host settings.
 
+#[cfg(target_os = "linux")]
 use crate::proc;
+#[cfg(target_os = "linux")]
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
+#[cfg(target_os = "linux")]
 fn default_route_interface() -> String {
     let Ok(data) = fs::read_to_string("/proc/net/route") else {
         return String::new();
@@ -21,6 +25,7 @@ fn default_route_interface() -> String {
     String::new()
 }
 
+#[cfg(target_os = "linux")]
 pub fn wifi_power_save_warning() -> String {
     let iface = default_route_interface();
     if iface.is_empty() {
@@ -49,4 +54,9 @@ pub fn wifi_power_save_warning() -> String {
     format!(
         "Wi-Fi power save is ON on {iface} and can cause audio dropouts; disable it with: sudo iw dev {iface} set power_save off (NetworkManager: set wifi.powersave=2 and reconnect)"
     )
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn wifi_power_save_warning() -> String {
+    String::new()
 }

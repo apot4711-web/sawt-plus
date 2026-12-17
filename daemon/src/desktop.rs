@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Linux desktop shortcuts: one visible XDG application entry (`sawt-plus.desktop`)
 //! with right-click desktop actions (Open UI, Stop service, Status/doctor),
 //! five embedded hicolor icon sizes, optional trusted desktop copy, legacy

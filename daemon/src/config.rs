@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -179,12 +178,15 @@ impl Config {
         );
         let tmp = dir.join(tmp_name);
         let res = (|| -> Result<(), String> {
-            let mut f = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .mode(0o600)
-                .open(&tmp)
-                .map_err(|e| e.to_string())?;
+            let mut opts = OpenOptions::new();
+            opts.write(true).create_new(true);
+            #[cfg(unix)]
+            {
+                // 0600 on Unix; Windows inherits the user-profile ACL.
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o600);
+            }
+            let mut f = opts.open(&tmp).map_err(|e| e.to_string())?;
             if let Err(e) = f.write_all(body.as_bytes()) {
                 let _ = fs::remove_file(&tmp);
                 return Err(e.to_string());
@@ -193,9 +195,13 @@ impl Config {
                 let _ = fs::remove_file(&tmp);
                 return Err(e.to_string());
             }
-            if let Err(e) = f.set_permissions(fs::Permissions::from_mode(0o600)) {
-                let _ = fs::remove_file(&tmp);
-                return Err(e.to_string());
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                if let Err(e) = f.set_permissions(fs::Permissions::from_mode(0o600)) {
+                    let _ = fs::remove_file(&tmp);
+                    return Err(e.to_string());
+                }
             }
             drop(f);
             fs::rename(&tmp, path()).map_err(|e| e.to_string())
@@ -207,6 +213,7 @@ impl Config {
     }
 }
 
+#[cfg(unix)]
 pub fn dir() -> PathBuf {
     if let Some(xdg) = env::var_os("XDG_CONFIG_HOME") {
         if !xdg.is_empty() {
@@ -221,6 +228,26 @@ pub fn dir() -> PathBuf {
     PathBuf::from(".sawt")
 }
 
+#[cfg(windows)]
+pub fn dir() -> PathBuf {
+    if let Some(xdg) = env::var_os("XDG_CONFIG_HOME") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("sawt-plus");
+        }
+    }
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        if !local.is_empty() {
+            return PathBuf::from(local).join("sawt-plus");
+        }
+    }
+    if let Some(roaming) = env::var_os("APPDATA") {
+        if !roaming.is_empty() {
+            return PathBuf::from(roaming).join("sawt-plus");
+        }
+    }
+    PathBuf::from(".sawt")
+}
+
 pub fn path() -> PathBuf {
     dir().join("config.toml")
 }
@@ -229,6 +256,7 @@ pub fn api_token_path() -> PathBuf {
     dir().join("api.token")
 }
 
+#[cfg(unix)]
 pub fn runtime_dir() -> PathBuf {
     if let Some(xdg) = env::var_os("XDG_RUNTIME_DIR") {
         if !xdg.is_empty() {
@@ -238,11 +266,32 @@ pub fn runtime_dir() -> PathBuf {
     std::env::temp_dir().join(format!("sawt-plus-{}", sys::uid()))
 }
 
-/// Creates `path` (recursively) with mode 0700 on newly created directories;
-/// pre-existing directories are left untouched (never chmodded).
+#[cfg(windows)]
+pub fn runtime_dir() -> PathBuf {
+    if let Some(xdg) = env::var_os("XDG_RUNTIME_DIR") {
+        if !xdg.is_empty() {
+            return PathBuf::from(xdg).join("sawt-plus");
+        }
+    }
+    if let Some(local) = env::var_os("LOCALAPPDATA") {
+        if !local.is_empty() {
+            return PathBuf::from(local).join("sawt-plus").join("runtime");
+        }
+    }
+    std::env::temp_dir().join("sawt-plus")
+}
+
+/// Creates `path` (recursively) with mode 0700 on newly created directories
+/// on Unix; pre-existing directories are left untouched (never chmodded).
+/// On Windows permissions are inherited from the user profile ACL.
 pub fn ensure_private_dir(path: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
-    builder.recursive(true).mode(0o700);
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
     match builder.create(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
@@ -720,7 +769,12 @@ pub fn load_api_token() -> Result<String, String> {
             Ok(data) => {
                 let token = data.trim().to_string();
                 if token.len() >= 32 {
-                    let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+                    // 0600 on Unix; Windows inherits the user-profile ACL.
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+                    }
                     return Ok(token);
                 }
                 if attempt >= 4 {
@@ -739,12 +793,14 @@ pub fn load_api_token() -> Result<String, String> {
         }
 
         let token = new_api_token()?;
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
         {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        match opts.open(&path) {
             Ok(mut f) => {
                 if let Err(e) = f.write_all(format!("{token}\n").as_bytes()) {
                     let _ = fs::remove_file(&path);
@@ -753,8 +809,12 @@ pub fn load_api_token() -> Result<String, String> {
                 if let Err(e) = f.sync_all() {
                     return Err(format!("sync {}: {e}", path.display()));
                 }
-                if let Err(e) = f.set_permissions(fs::Permissions::from_mode(0o600)) {
-                    return Err(format!("chmod {}: {e}", path.display()));
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    if let Err(e) = f.set_permissions(fs::Permissions::from_mode(0o600)) {
+                        return Err(format!("chmod {}: {e}", path.display()));
+                    }
                 }
                 drop(f);
                 return Ok(token);
@@ -792,8 +852,13 @@ impl DaemonLock {
 
     fn release(&mut self) {
         if let Some(file) = self.file.take() {
-            use std::os::unix::io::AsRawFd;
-            let _ = sys::file_lock(file.as_raw_fd(), sys::LOCK_UN);
+            #[cfg(unix)]
+            {
+                use std::os::unix::io::AsRawFd;
+                let _ = sys::file_lock(file.as_raw_fd(), sys::LOCK_UN);
+            }
+            #[cfg(windows)]
+            sys::unlock_file(&file);
             drop(file);
         }
     }
@@ -809,14 +874,17 @@ pub fn acquire_daemon_lock() -> Result<DaemonLock, String> {
     let dir = dir();
     ensure_private_dir(&dir).map_err(|e| format!("create config directory: {e}"))?;
     let path = dir.join("daemon.lock");
-    let mut f = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
+    let mut opts = OpenOptions::new();
+    opts.read(true).write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts
         .open(&path)
         .map_err(|e| format!("open {}: {e}", path.display()))?;
+    #[cfg(unix)]
     {
         use std::os::unix::io::AsRawFd;
         match sys::file_lock(f.as_raw_fd(), sys::LOCK_EX | sys::LOCK_NB) {
@@ -829,6 +897,16 @@ pub fn acquire_daemon_lock() -> Result<DaemonLock, String> {
                 }
                 return Err(format!("lock {}: {e}", path.display()));
             }
+        }
+    }
+    #[cfg(windows)]
+    match sys::lock_file_exclusive_nonblocking(&f) {
+        Ok(()) => {}
+        Err(e) => {
+            if e.raw_os_error() == Some(sys::ERROR_LOCK_VIOLATION) {
+                return Err(ERR_DAEMON_RUNNING.to_string());
+            }
+            return Err(format!("lock {}: {e}", path.display()));
         }
     }
     let _ = f.set_len(0);
@@ -1162,6 +1240,8 @@ pub fn config_from_json(text: &str) -> Result<Config, String> {
 mod tests {
     use super::*;
     use crate::testutil::ENV_LOCK;
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn normalize_address_cases() {
@@ -1349,8 +1429,12 @@ mod tests {
         let token = load_api_token().unwrap();
         assert!(token.len() >= 32);
         assert_eq!(token.len(), 43);
-        let info = fs::metadata(api_token_path()).unwrap();
-        assert_eq!(info.permissions().mode() & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let info = fs::metadata(api_token_path()).unwrap();
+            assert_eq!(info.permissions().mode() & 0o777, 0o600);
+        }
         assert_eq!(load_api_token().unwrap(), token);
         // Truncated token regenerates eventually via retry.
         fs::write(api_token_path(), b"short").unwrap();
@@ -1387,8 +1471,12 @@ mod tests {
             cert_sha256: "c".repeat(64),
         });
         cfg.save().unwrap();
-        let mode = fs::metadata(path()).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(path()).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
         // Ensure no temp files remain.
         let leftovers: Vec<_> = fs::read_dir(crate::config::dir())
             .unwrap()
@@ -1402,6 +1490,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
     #[test]
     fn token_tightens_permissions() {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1423,6 +1512,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pre_existing_dirs_are_not_chmodded_and_new_dirs_are_private() {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1458,6 +1548,7 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
+    #[cfg(unix)]
     #[test]
     fn runtime_dir_fallback_respects_tmpdir() {
         let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());

@@ -20,9 +20,8 @@ use sawt_rust::proc;
 use sawt_rust::{timefmt, APP, VERSION};
 use std::env;
 use std::fs::{self, OpenOptions};
+use std::io;
 use std::os::raw::c_int;
-use std::os::unix::fs::OpenOptionsExt;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,6 +34,7 @@ extern "C" fn on_signal(_signal: c_int) {
     SHUTDOWN.store(true, Ordering::SeqCst);
 }
 
+#[cfg(unix)]
 extern "C" {
     fn setsid() -> c_int;
 }
@@ -178,6 +178,17 @@ fn daemon_log_path() -> PathBuf {
     config::dir().join("daemon.log")
 }
 
+fn open_append_private(path: &Path) -> io::Result<fs::File> {
+    let mut opts = OpenOptions::new();
+    opts.create(true).append(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    opts.open(path)
+}
+
 fn open_daemon_log_rotated() -> Option<fs::File> {
     if config::ensure_private_dir(&config::dir()).is_err() {
         return None;
@@ -189,12 +200,7 @@ fn open_daemon_log_rotated() -> Option<fs::File> {
             let _ = fs::rename(&path, format!("{}.1", path.display()));
         }
     }
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(&path)
-        .ok()
+    open_append_private(&path).ok()
 }
 
 fn run_daemon() -> i32 {
@@ -333,24 +339,31 @@ fn ensure_daemon() -> Result<(Client, Config), String> {
 fn start_daemon_background() -> Result<(), String> {
     let exe = env::current_exe().map_err(|e| e.to_string())?;
     config::ensure_private_dir(&config::dir()).map_err(|e| e.to_string())?;
-    let file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .open(daemon_log_path())
-        .map_err(|e| e.to_string())?;
+    let file = open_append_private(&daemon_log_path()).map_err(|e| e.to_string())?;
     let err_file = file.try_clone().map_err(|e| e.to_string())?;
     let mut cmd = Command::new(exe);
     cmd.arg("daemon")
         .stdin(Stdio::null())
         .stdout(Stdio::from(file))
         .stderr(Stdio::from(err_file));
-    // Safe: setsid is async-signal-safe in the forked child before exec.
-    unsafe {
-        cmd.pre_exec(|| {
-            setsid();
-            Ok(())
-        });
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // Safe: setsid is async-signal-safe in the forked child before exec.
+        unsafe {
+            cmd.pre_exec(|| {
+                setsid();
+                Ok(())
+            });
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     }
     let child = cmd.spawn().map_err(|e| e.to_string())?;
     let _ = child.id();
@@ -1337,7 +1350,7 @@ fn run_doctor(args: &[String]) -> i32 {
         );
     }
 
-    if let Some(path) = proc::look_path("adb") {
+    if let Some(path) = proc::look_path(&proc::adb_program()) {
         add("adb", "ok", path.to_string_lossy().into_owned());
     } else {
         add(
@@ -1360,10 +1373,7 @@ fn run_doctor(args: &[String]) -> i32 {
         session_detail.push_str(" · ");
         session_detail.push_str(&desktop);
     }
-    let has_display = env::var("DISPLAY").map(|v| !v.is_empty()).unwrap_or(false)
-        || env::var("WAYLAND_DISPLAY")
-            .map(|v| !v.is_empty())
-            .unwrap_or(false);
+    let has_display = browser::has_display();
     if has_display {
         add("session", "ok", session_detail);
     } else {
@@ -1677,7 +1687,7 @@ fn run_adb(args: &[String]) -> i32 {
             }
             let usb = adb::usb_adb_interface_present();
             let distro = host::detect_distro();
-            let path = proc::look_path("adb")
+            let path = proc::look_path(&proc::adb_program())
                 .map(|p| p.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let phone = host::classify_phone(true, &path, Ok(devices.clone()), usb, &distro);
@@ -1922,11 +1932,23 @@ fn run_install(args: &[String]) -> i32 {
 }
 
 fn run_gradle(task: &str) -> i32 {
-    if fs::metadata("./gradlew").is_err() {
-        log_error("gradlew not found; run from the project root", &[]);
+    let gradlew = if cfg!(windows) {
+        "./gradlew.bat"
+    } else {
+        "./gradlew"
+    };
+    if fs::metadata(gradlew).is_err() {
+        log_error(
+            if cfg!(windows) {
+                "gradlew.bat not found; run from the project root"
+            } else {
+                "gradlew not found; run from the project root"
+            },
+            &[],
+        );
         return 1;
     }
-    let status = Command::new("./gradlew")
+    let status = Command::new(gradlew)
         .arg(task)
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
