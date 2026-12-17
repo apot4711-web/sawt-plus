@@ -71,14 +71,18 @@ invocation audit/fix.
   disconnect/pair/unpair/gain/mute/autostart/shutdown, token stripping and no
   token in logs/errors.
 - **Web UI** (`src/api.rs` embedding `web/`): current strict
-  Material 3 `index.html` (157,150 B, sha256
-  `1d5730e058f63ef65c5396da3afaf4666498fa04a9e306f6eb939dbea575789a`) and
+  Material 3 `index.html` (178,724 B, sha256
+  `b22ad1bb4ddbe98f02c380966c75c89e760099dd089204024b07caa5236aa9ea`) and
   `favicon.svg` (947 B, sha256 `333bac…9340`), RTL Arabic branding, USB/ADB
-  alert with `/api/host` refresh, calm disconnect/reconnecting status
-  (`reconnecting` state, no red error for normal cable loss), collapsible
-  «كيفية الاستخدام» / "How to use" help (terminal CLI note, open the app
-  from the applications/Start menu without a terminal, Windows steps start
-  with the Start menu, optional copyable commands, README link), centered
+  alert with `/api/host` refresh and official Platform-Tools/terms/download
+  links, hidden Requirements card driven by `/api/host` (Platform-Tools,
+  VB-CABLE states with VB-Audio download/donation links, Windows Firewall
+  manual allow steps and `sawt.exe pair IP:8765 CODE` fallback), calm
+  disconnect/reconnecting status (`reconnecting` state, no red error for
+  normal cable loss), collapsible «كيفية الاستخدام» / "How to use" help
+  (Windows steps from the Start menu with manual official links and no
+  terminal blocks, Linux CLI notes and optional copyable commands, README
+  link), centered
   active-device pulse ring with `prefers-reduced-motion` static fallback,
   closing-page note, CSP/security headers, SPA fallback, `HEAD` and static
   routing parity.
@@ -360,12 +364,16 @@ prototype (no full CLI/API/UI/autostart/desktop).
   stop the audio capture. `GET /api/host` (authenticated, read-only) and
   `sawt doctor` report distro/install hints, adb/phone state, audio/browser/
   optional avahi-browse status without exposing tokens. The web UI fetches
-  `/api/host` only in USB/ADB context (forced on USB selection/dialog/connect/
-  discover, throttled ~4.5 s while active), treats `state="ok"` as no alert
-  even when `usb_interface=true`, and shows localized messages for missing,
-  unauthorized, usb-off, not-connected, no-permissions (udev) and offline/error.
-  The copyable distro install command is shown only for `state="missing"`;
-  all other states keep the explanation and docs link with the command hidden.
+  `/api/host` on page init, when opening help/settings, in USB/ADB context and
+  when a status error mentions missing VB-CABLE (forced on explicit open/USB
+  actions, throttled ~4.5 s otherwise), treats `state="ok"` as no alert even
+  when `usb_interface=true`, renders Windows requirements only when something
+  is missing/needs attention, and shows localized host detail/links for
+  missing, unauthorized, usb-off, not-connected, no-permissions (udev) and
+  offline/error. On Windows the copyable package-manager command is never
+  shown; official Platform-Tools/terms links replace it. On Linux the
+  copyable distro install command is shown only for `state="missing"`; all
+  other states keep the explanation and docs link with the command hidden.
 
 ## Manual startup lines for other init systems
 

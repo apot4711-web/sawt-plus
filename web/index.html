@@ -436,7 +436,7 @@
       cursor: not-allowed;
     }
 
-    button:focus-visible, select:focus-visible, summary:focus-visible, .device:focus-visible, .btn:focus-visible, .icon-btn:focus-visible, .mute-btn:focus-visible, .adb-docs:focus-visible {
+    button:focus-visible, select:focus-visible, summary:focus-visible, .device:focus-visible, .btn:focus-visible, .icon-btn:focus-visible, .mute-btn:focus-visible, .adb-docs:focus-visible, .help-readme:focus-visible {
       outline: 3px solid var(--primary);
       outline-offset: 2px;
     }
@@ -1163,7 +1163,37 @@
       font-weight: 400;
     }
     .help-cmd .btn { flex: none; }
-    .help-readme { align-self: flex-start; max-width: 100%; color: var(--primary); font-size: 14px; line-height: 20px; font-weight: 500; border-radius: 4px; overflow-wrap: anywhere; text-decoration: underline; }
+    .help-links { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .help-links li { min-width: 0; }
+    .help-readme { display: inline-block; align-self: flex-start; max-width: 100%; color: var(--primary); font-size: 14px; line-height: 20px; font-weight: 500; border-radius: 4px; overflow-wrap: anywhere; text-decoration: underline; }
+
+    .requirements-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .req-list { display: flex; flex-direction: column; min-width: 0; }
+    .req-row { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--outline-variant); }
+    .req-row:first-child { padding-top: 0; }
+    .req-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .req-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }
+    .req-title { min-width: 0; overflow-wrap: anywhere; }
+    .req-state {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .req-state[data-state="ok"] { background: var(--primary-container); color: var(--on-primary-container); }
+    .req-state[data-state="missing"] { background: var(--error-container); color: var(--on-error-container); }
+    .req-state[data-state="warn"] { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+    .req-detail, .req-note { color: var(--on-surface-variant); overflow-wrap: anywhere; }
+    .req-steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; color: var(--on-surface-variant); overflow-wrap: anywhere; }
+    .req-steps li { min-width: 0; }
+    .req-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
 
     @keyframes row-in {
       from { opacity: 0; transform: translateY(6px); }
@@ -1260,12 +1290,69 @@
           <span data-i18n="copy">Copy</span>
         </button>
       </div>
+      <a id="adbDownloadLink" class="adb-docs hidden" target="_blank" rel="noopener" data-i18n="adbDownload">Download Android Platform-Tools</a>
       <a id="adbDocsLink" class="adb-docs hidden" target="_blank" rel="noopener" data-i18n="adbDocs">USB/ADB requirements</a>
+      <a id="adbTermsLink" class="adb-docs hidden" target="_blank" rel="noopener" data-i18n="adbTerms">Android SDK terms</a>
     </div>
     <button id="adbAlertClose" class="icon-btn" type="button" aria-label="Close">
       <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
     </button>
   </div>
+
+  <section id="requirements" class="card requirements-card hidden" aria-labelledby="requirementsTitle">
+    <div class="card-head">
+      <div class="card-heading">
+        <span class="section-icon" aria-hidden="true">
+          <svg class="icon"><use href="#i-status"></use></svg>
+        </span>
+        <h2 id="requirementsTitle" class="type-title-medium" data-i18n="requirementsTitle">المتطلبات</h2>
+      </div>
+    </div>
+    <div class="req-list">
+      <section id="reqPlatformRow" class="req-row hidden" aria-labelledby="reqPlatformTitle">
+        <div class="req-head">
+          <h3 id="reqPlatformTitle" class="req-title type-title-small" data-i18n="reqPlatformTitle">أدوات USB (Platform-Tools من Google)</h3>
+          <span id="reqPlatformState" class="req-state" data-i18n="reqMissing">غير موجود</span>
+        </div>
+        <p id="reqPlatformDetail" class="req-detail type-body-medium" dir="auto"></p>
+        <ol class="req-steps type-body-medium">
+          <li data-i18n="reqPlatformSteps">نزّل Android Platform-Tools من صفحة Google الرسمية وفكّ الضغط في مجلد، ثم أضف المجلد إلى PATH إن أردت استخدام الكابل. واي فاي يعمل بدون أدوات USB.</li>
+        </ol>
+        <div class="req-actions">
+          <a id="reqPlatformDownload" class="btn text" href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener" data-i18n="reqPlatformDownload">تنزيل Platform-Tools من Google</a>
+          <a id="reqPlatformTerms" class="btn text" href="https://developer.android.com/studio/terms" target="_blank" rel="noopener" data-i18n="reqPlatformTerms">شروط Android SDK</a>
+        </div>
+      </section>
+      <section id="reqVbCableRow" class="req-row hidden" aria-labelledby="reqVbCableTitle">
+        <div class="req-head">
+          <h3 id="reqVbCableTitle" class="req-title type-title-small" data-i18n="reqVbCableTitle">VB-CABLE من VB-Audio</h3>
+          <span id="reqVbCableState" class="req-state" data-i18n="reqMissing">غير موجود</span>
+        </div>
+        <p id="reqVbCableDetail" class="req-detail type-body-medium" dir="auto"></p>
+        <ol class="req-steps type-body-medium">
+          <li data-i18n="reqVbCableSteps">ثبّت VB-CABLE من VB-Audio واتبع المثبّت حتى يظهر أنه مثبّت، ثم أعد تشغيل الحاسوب، ثم اختر CABLE Output («لاقط صوت») في تطبيق الاجتماعات أو التسجيل.</li>
+        </ol>
+        <div class="req-actions">
+          <a id="reqVbCableDownload" class="btn text" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener" data-i18n="reqVbCableDownload">تنزيل VB-CABLE من VB-Audio</a>
+          <a id="reqVbCableDonate" class="btn text" href="https://shop.vb-audio.com/en/win-apps/11-vb-cable.html" target="_blank" rel="noopener" data-i18n="reqVbCableDonate">تبرّع لـVB-Audio</a>
+        </div>
+        <p class="req-note type-body-small" data-i18n="reqVbCableNote">VB-CABLE برنامج تبرّعات من VB-Audio؛ صوت+ غير تابع لـVB-Audio.</p>
+      </section>
+      <section id="reqFirewallRow" class="req-row hidden" aria-labelledby="reqFirewallTitle">
+        <div class="req-head">
+          <h3 id="reqFirewallTitle" class="req-title type-title-small" data-i18n="reqFirewallTitle">جدار حماية ويندوز</h3>
+        </div>
+        <p id="reqFirewallDetail" class="req-detail type-body-medium" dir="auto"></p>
+        <ol class="req-steps type-body-medium">
+          <li data-i18n="reqFirewallSteps">للسماح اليدوي: افتح إعدادات جدار حماية ويندوز ← السماح لتطبيق عبر الجدار ← اختر «صوت+»، أو أضف قاعدة منفذ TCP وارد للمنفذ 8765. لا يعدّل صوت+ قواعد الجدار تلقائيًا.</li>
+        </ol>
+        <p class="req-note type-body-small" data-i18n="reqFirewallFallbackLabel">بديل عند تعذّر الاكتشاف:</p>
+        <div class="help-cmd">
+          <code dir="ltr">sawt.exe pair IP:8765 CODE</code>
+        </div>
+      </section>
+    </div>
+  </section>
   <p id="closePageNote" class="type-body-small page-note" data-i18n="closePageNote">إغلاق الصفحة لا يوقف الخدمة؛ لإيقافها اضغط زر الإيقاف</p>
 
   <details id="help" class="card help-card">
@@ -1313,21 +1400,22 @@
         </div>
       </section>
       <section class="help-section">
-        <h3 class="type-title-small" data-i18n="helpWinTitle">عبر كابل USB/ADB على ويندوز</h3>
+        <h3 class="type-title-small" data-i18n="helpWinTitle">الاستخدام على ويندوز</h3>
         <ol class="help-steps type-body-medium">
-          <li data-i18n="helpWin1">افتح تطبيق صوت+ من قائمة ابدأ.</li>
-          <li data-i18n="helpWin2">ثبّت VB-CABLE يدويًا من www.vb-cable.com ثم أعد تشغيل الحاسوب، واختر CABLE Input كمخرج صوتي لصوت+ (لا يُثبّت صوت+ التعريف تلقائيًا).</li>
-          <li data-i18n="helpWin3">فعّل «تصحيح USB» على الهاتف، وصّل الكابل، واقبل التصريح. إن طلبت الأداة adb فثبّت Android Platform-Tools يدويًا.</li>
+          <li data-i18n="helpWin1">افتح «صوت+» من قائمة ابدأ (يشغّل الخدمة ويفتح الصفحة).</li>
+          <li data-i18n="helpWin2">إن ظهرت «المتطلبات» فثبّت VB-CABLE من VB-Audio وأعد التشغيل، وأدوات USB من Google إن أردت الكابل (وWi-Fi يعمل بدونها).</li>
+          <li data-i18n="helpWin3">شغّل تطبيق صوت+ على الهاتف واضغط «تشغيل الخدمة».</li>
+          <li data-i18n="helpWin4">اختر الهاتف/أدخل رمز الاقتران (أو فعّل تصحيح USB ووافق على التصريح عند الكابل).</li>
+          <li data-i18n="helpWin5">في تطبيق الاجتماعات/التسجيل اختر CABLE Output («لاقط صوت»).</li>
         </ol>
-        <p class="help-note type-label-medium" data-i18n="helpCliLabel">للمستخدمين في الطرفية (اختياري):</p>
-        <div class="help-cmd">
-          <code dir="ltr">sawt.exe audio device "CABLE Input"</code>
-          <button class="btn text help-copy" type="button" data-copy="sawt.exe audio device &quot;CABLE Input&quot;" data-i18n="copy">نسخ</button>
-        </div>
-        <div class="help-cmd">
-          <code dir="ltr">sawt.exe adb run</code>
-          <button class="btn text help-copy" type="button" data-copy="sawt.exe adb run" data-i18n="copy">نسخ</button>
-        </div>
+        <p class="help-note type-label-medium" data-i18n="helpWinLinksLabel">روابط يدوية رسمية:</p>
+        <ul class="help-links type-body-medium">
+          <li><a class="help-readme" href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noopener" data-i18n="helpWinPlatformTools">أدوات Android Platform-Tools الرسمية (Google)</a></li>
+          <li><a class="help-readme" href="https://developer.android.com/studio/terms" target="_blank" rel="noopener" data-i18n="helpWinTerms">شروط Android SDK</a></li>
+          <li><a class="help-readme" href="https://vb-audio.com/Cable/" target="_blank" rel="noopener" data-i18n="helpWinVbCable">VB-CABLE من VB-Audio</a></li>
+          <li><a class="help-readme" href="https://shop.vb-audio.com/en/win-apps/11-vb-cable.html" target="_blank" rel="noopener" data-i18n="helpWinDonation">تبرّع لـVB-Audio (VB-CABLE برنامج تبرّعات)</a></li>
+        </ul>
+        <p class="help-note type-body-small" data-i18n="helpWinNote">VB-CABLE برنامج تبرّعات من VB-Audio؛ صوت+ غير تابع لـVB-Audio.</p>
       </section>
       <a id="helpReadme" class="help-readme" href="https://github.com/apot4711-web/sawt-plus/blob/main/README.md" target="_blank" rel="noopener" data-i18n="helpReadme">التفاصيل الكاملة في README</a>
     </div>
@@ -1701,12 +1789,20 @@ const I18N = {
     helpWifi3: "في إعدادات الصوت أو الاجتماعات اختر المصدر \u2066sawt-plus\u2069.",
     helpLinuxCableTitle: "عبر كابل \u2066USB/ADB\u2069 على لينكس",
     helpLinuxCable1: "فعّل «تصحيح \u2066USB\u2069» في وضع المطوّر على الهاتف، وصّل الكابل، واقبل رسالة التصريح على الهاتف.",
-    helpLinuxCable2: "يحتاج لينكس إلى \u2066PipeWire\u2069 أو \u2066PulseAudio\u2069 مع \u2066pactl\u2069؛ تحقق من الحالة بالأمر التالي (لا يُثبّت شيئًا تلقائيًا).",
+    helpLinuxCable2: "يحتاج لينكس إلى \u2066PipeWire\u2069 أو \u2066PulseAudio\u2069 مع \u2066pactl\u2069؛ تحقق من الحالة بالأمر التالي (\u2066sawt doctor\u2069) (لا يُثبّت شيئًا تلقائيًا).",
     helpLinuxCable3: "اختر الهاتف من «الأجهزة»، أو ابدأ البث عبر \u2066USB/ADB\u2069 بالأمر التالي. إن لم يظهر الهاتف فثبّت \u2066adb\u2069 وتحقّق من أذونات \u2066udev\u2069 لتوزيعتك يدويًا.",
-    helpWinTitle: "عبر كابل \u2066USB/ADB\u2069 على ويندوز",
-    helpWin1: "افتح تطبيق صوت+ من قائمة ابدأ.",
-    helpWin2: "ثبّت \u2066VB-CABLE\u2069 يدويًا من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، واختر \u2066CABLE Input\u2069 كمخرج صوتي لصوت+ (لا يُثبّت صوت+ التعريف تلقائيًا).",
-    helpWin3: "فعّل «تصحيح \u2066USB\u2069» على الهاتف، وصّل الكابل، واقبل التصريح. إن طلبت الأداة \u2066adb\u2069 فثبّت \u2066Android Platform-Tools\u2069 يدويًا.",
+    helpWinTitle: "الاستخدام على ويندوز",
+    helpWin1: "افتح «صوت+» من قائمة ابدأ (يشغّل الخدمة ويفتح الصفحة).",
+    helpWin2: "إن ظهرت «المتطلبات» فثبّت \u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069 وأعد التشغيل، وأدوات \u2066USB\u2069 من \u2066Google\u2069 إن أردت الكابل (و\u2066Wi-Fi\u2069 يعمل بدونها).",
+    helpWin3: "شغّل تطبيق صوت+ على الهاتف واضغط «تشغيل الخدمة».",
+    helpWin4: "اختر الهاتف/أدخل رمز الاقتران (أو فعّل تصحيح \u2066USB\u2069 ووافق على التصريح عند الكابل).",
+    helpWin5: "في تطبيق الاجتماعات/التسجيل اختر \u2066CABLE Output\u2069 («لاقط صوت»).",
+    helpWinLinksLabel: "روابط يدوية رسمية:",
+    helpWinPlatformTools: "أدوات \u2066Android Platform-Tools\u2069 الرسمية (\u2066Google\u2069)",
+    helpWinTerms: "شروط \u2066Android SDK\u2069",
+    helpWinVbCable: "\u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069",
+    helpWinDonation: "تبرّع لـ\u2066VB-Audio\u2069 (\u2066VB-CABLE\u2069 برنامج تبرّعات)",
+    helpWinNote: "\u2066VB-CABLE\u2069 برنامج تبرّعات من \u2066VB-Audio\u2069؛ صوت+ غير تابع لـ\u2066VB-Audio\u2069.",
     helpReadme: "التفاصيل الكاملة في README",
     launchApp: "تشغيل تطبيق الجوال",
     launchAppHint: "عبر \u2066USB\u2069 (كابل) فقط",
@@ -1798,7 +1894,34 @@ const I18N = {
     adbNotConnected: "لا يوجد هاتف متصل عبر \u2066USB\u2069. وصّل الهاتف بكابل بيانات وفعّل «تصحيح \u2066USB\u2069».",
     adbNoPermissions: "لا توجد صلاحية لأداة \u2066ADB\u2069 (جسر تصحيح أندرويد) للوصول إلى الهاتف. ثبّت قواعد \u2066udev\u2069 (قواعد أجهزة لينكس) لأندرويد (مثل \u2066android-udev\u2069 أو مجموعة \u2066plugdev\u2069) ثم أعد توصيل الكابل.",
     adbOffline: "الهاتف غير متصل أو أن أداة \u2066ADB\u2069 (جسر تصحيح أندرويد) لا تستجيب. أعد توصيل الكابل أو أعد تشغيل أداة \u2066ADB\u2069 ثم حاول مجددًا.",
+    adbDownload: "تنزيل \u2066Android Platform-Tools\u2069",
     adbDocs: "متطلبات \u2066USB/ADB\u2069 (اتصال الكابل)",
+    adbTerms: "شروط \u2066Android SDK\u2069",
+    requirementsTitle: "المتطلبات",
+    reqPlatformTitle: "أدوات \u2066USB\u2069 (\u2066Platform-Tools\u2069 من \u2066Google\u2069)",
+    reqPlatformSteps: "نزّل \u2066Android Platform-Tools\u2069 من صفحة \u2066Google\u2069 الرسمية، وفكّ الضغط في مجلد، وأضف المجلد إلى \u2066PATH\u2069 إن أردت استخدام الكابل. واي فاي يعمل بدون أدوات \u2066USB\u2069.",
+    reqPlatformDownload: "تنزيل \u2066Platform-Tools\u2069 من \u2066Google\u2069",
+    reqPlatformTerms: "شروط \u2066Android SDK\u2069",
+    reqPlatformMissingDetail: "أدوات \u2066USB\u2069 (\u2066Platform-Tools\u2069 من \u2066Google\u2069) غير موجودة. نزّل \u2066Android Platform-Tools\u2069 من \u2066Google\u2069 إن أردت استخدام الكابل؛ واي فاي يعمل بدونها.",
+    reqPlatformPresentDetail: "أدوات \u2066USB\u2069 (\u2066Platform-Tools\u2069 من \u2066Google\u2069) موجودة.",
+    reqVbCableTitle: "\u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069",
+    reqVbCableSteps: "ثبّت \u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069 واتبع المثبّت حتى يظهر أنه مثبّت، ثم أعد تشغيل الحاسوب، ثم اختر \u2066CABLE Output\u2069 («لاقط صوت») في تطبيق الاجتماعات أو التسجيل.",
+    reqVbCableDownload: "تنزيل \u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069",
+    reqVbCableDonate: "تبرّع لـ\u2066VB-Audio\u2069",
+    reqVbCableNote: "\u2066VB-CABLE\u2069 برنامج تبرّعات من \u2066VB-Audio\u2069؛ صوت+ غير تابع لـ\u2066VB-Audio\u2069.",
+    reqVbCableMissingDetail: "لم يُعثر على \u2066VB-CABLE\u2069. لن يظهر لاقط صوت افتراضي (\u2066CABLE Output\u2069) حتى تثبّت \u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069 وتعيد تشغيل الحاسوب؛ الاقتران عبر واي فاي أو \u2066USB/ADB\u2069 يعمل رغم ذلك.",
+    reqVbCableInactiveDetail: "\u2066VB-CABLE\u2069 مثبت لكن جهاز \u2066CABLE Input\u2069 غير مفعّل؛ فعّله من إعدادات الصوت في ويندوز.",
+    reqVbCableRestartDetail: "\u2066VB-CABLE\u2069 مثبت ويحتاج إعادة تشغيل ويندوز ليظهر \u2066CABLE Input\u2069.",
+    reqVbCableActiveDetail: "\u2066VB-CABLE\u2069 جاهز (\u2066CABLE Input\u2069 ← \u2066CABLE Output\u2069).",
+    reqFirewallTitle: "جدار حماية ويندوز",
+    reqFirewallSteps: "للسماح اليدوي: افتح إعدادات جدار حماية ويندوز ← السماح لتطبيق عبر الجدار ← اختر «صوت+»، أو أضف قاعدة منفذ \u2066TCP\u2069 وارد للمنفذ \u20668765\u2069. لا يعدّل صوت+ قواعد الجدار تلقائيًا.",
+    reqFirewallFallbackLabel: "بديل عند تعذّر الاكتشاف:",
+    reqFirewallFallbackDetail: "قد يمنع جدار حماية ويندوز اتصال الهاتف عبر واي فاي. اسمح لـ«صوت+» أو للمنفذ \u20668765\u2069 (\u2066TCP\u2069) يدويًا من إعدادات جدار الحماية؛ لا يعدّل صوت+ قواعد الجدار تلقائيًا. يمكنك أيضًا استخدام \u2066sawt.exe pair IP:8765 CODE\u2069.",
+    reqMissing: "غير موجود",
+    reqPresent: "موجود",
+    reqStateActive: "نشط",
+    reqStateInactive: "يحتاج تفعيل",
+    reqStateRestart: "يحتاج إعادة تشغيل",
     closePageNote: "إغلاق الصفحة لا يوقف الخدمة؛ لإيقافها اضغط زر الإيقاف",
     close: "إغلاق",
     shutdown: "إيقاف «صوت+» على هذا الحاسوب",
@@ -1808,7 +1931,7 @@ const I18N = {
     shutdownCancel: "إلغاء",
     shutdownDone: "أُغلق الخادم، يمكنك إغلاق التبويب.",
     shutdownFailed: "تعذّر إيقاف الخادم",
-    cableMissing: "لم أجد \u2066VB-CABLE\u2069 (كابل صوت افتراضي) على هذا الحاسوب. ثبّته من \u2066www.vb-cable.com\u2069 ثم أعد تشغيل الحاسوب، أو شغّل \u2066sawt doctor\u2069 للفحص.",
+    cableMissing: "لم أجد \u2066VB-CABLE\u2069 (كابل صوت افتراضي) على هذا الحاسوب. لن يتوفر لاقط صوت افتراضي (\u2066CABLE Output\u2069) حتى تثبّت \u2066VB-CABLE\u2069 من \u2066VB-Audio\u2069 وتعيد تشغيل الحاسوب. الاقتران عبر واي فاي أو \u2066USB/ADB\u2069 يعمل رغم ذلك.",
     logLevelInfo: "معلومة",
     logLevelWarn: "تحذير",
     logLevelError: "خطأ",
@@ -1884,12 +2007,20 @@ const I18N = {
     helpWifi3: "Choose the source sawt-plus in your meeting or audio settings.",
     helpLinuxCableTitle: "USB cable on Linux",
     helpLinuxCable1: "Enable USB debugging in Developer options on the phone, plug in the cable, and accept the authorization prompt on the phone.",
-    helpLinuxCable2: "Linux needs PipeWire or PulseAudio with pactl; check your setup with the command below (nothing is installed automatically).",
+    helpLinuxCable2: "Linux needs PipeWire or PulseAudio with pactl; check your setup with the command below (\u2066sawt doctor\u2069) (nothing is installed automatically).",
     helpLinuxCable3: "Pick the phone under Devices, or start USB/ADB streaming with the command below. If the phone does not appear, install adb manually and check the udev permissions for your distribution.",
-    helpWinTitle: "USB cable on Windows",
-    helpWin1: "Open the Sawt+ app from the Start menu.",
-    helpWin2: "Install VB-CABLE manually from www.vb-cable.com and reboot, then select CABLE Input as the Sawt+ playback endpoint (Sawt+ never installs drivers automatically).",
-    helpWin3: "Enable USB debugging on the phone, plug in the cable, and accept the authorization prompt. If adb is needed, install Android Platform-Tools manually.",
+    helpWinTitle: "Using Sawt+ on Windows",
+    helpWin1: "Open “Sawt+” from the Start menu (it starts the service and opens the page).",
+    helpWin2: "If “Requirements” appears, install VB-CABLE from VB-Audio and reboot, and USB tools from Google if you want the cable (Wi-Fi works without them).",
+    helpWin3: "Open the Sawt+ app on the phone and tap “Start service”.",
+    helpWin4: "Pick the phone/enter the pairing code (or enable USB debugging and accept the authorization prompt when using the cable).",
+    helpWin5: "In your meeting or recording app choose CABLE Output.",
+    helpWinLinksLabel: "Official manual links:",
+    helpWinPlatformTools: "Official Android Platform-Tools (Google)",
+    helpWinTerms: "Android SDK terms",
+    helpWinVbCable: "VB-CABLE from VB-Audio",
+    helpWinDonation: "Donate to VB-Audio (VB-CABLE is donationware)",
+    helpWinNote: "VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio.",
     helpReadme: "Full details in the README",
     launchApp: "Launch the phone app",
     launchAppHint: "USB only",
@@ -1981,7 +2112,34 @@ const I18N = {
     adbNotConnected: "No phone is connected over USB. Plug in a data cable and enable USB debugging.",
     adbNoPermissions: "adb has no permission to access the phone. Install Android udev rules (for example android-udev or the plugdev group) and reconnect the cable.",
     adbOffline: "The phone is offline or adb is not responding. Reconnect the cable or restart adb and try again.",
+    adbDownload: "Download Android Platform-Tools",
     adbDocs: "USB/ADB requirements",
+    adbTerms: "Android SDK terms",
+    requirementsTitle: "Requirements",
+    reqPlatformTitle: "USB tools (Platform-Tools from Google)",
+    reqPlatformSteps: "Download Android Platform-Tools from the official Google page, extract it to a folder, and add the folder to PATH if you want the USB cable. Wi-Fi works without USB tools.",
+    reqPlatformDownload: "Download Platform-Tools from Google",
+    reqPlatformTerms: "Android SDK terms",
+    reqPlatformMissingDetail: "USB tools (Platform-Tools from Google) are not found. Download Android Platform-Tools from Google if you want the USB cable; Wi-Fi works without them.",
+    reqPlatformPresentDetail: "USB tools (Platform-Tools from Google) are present.",
+    reqVbCableTitle: "VB-CABLE from VB-Audio",
+    reqVbCableSteps: "Install VB-CABLE from VB-Audio and follow the installer until it shows installed, reboot the computer, then choose CABLE Output in your meeting or recording app.",
+    reqVbCableDownload: "Download VB-CABLE from VB-Audio",
+    reqVbCableDonate: "Donate to VB-Audio",
+    reqVbCableNote: "VB-CABLE is donationware from VB-Audio; Sawt+ is not affiliated with VB-Audio.",
+    reqVbCableMissingDetail: "VB-CABLE was not found. No virtual recording input (CABLE Output) will appear until you install VB-CABLE from VB-Audio and reboot; pairing over Wi-Fi or USB/ADB still works.",
+    reqVbCableInactiveDetail: "VB-CABLE is installed but the CABLE Input device is not enabled; enable it in Windows sound settings.",
+    reqVbCableRestartDetail: "VB-CABLE is installed and needs a Windows restart before CABLE Input appears.",
+    reqVbCableActiveDetail: "VB-CABLE ready (CABLE Input <- CABLE Output).",
+    reqFirewallTitle: "Windows Firewall",
+    reqFirewallSteps: "Manual allow: open Windows Firewall settings → Allow an app through the firewall → choose “Sawt+”, or add an inbound TCP port rule for port 8765. Sawt+ never changes firewall rules automatically.",
+    reqFirewallFallbackLabel: "Fallback if discovery is blocked:",
+    reqFirewallFallbackDetail: "Windows Firewall may block the phone over Wi-Fi. Allow “Sawt+” or TCP port 8765 manually in Windows Firewall settings; Sawt+ never changes firewall rules automatically. You can also use sawt.exe pair IP:8765 CODE.",
+    reqMissing: "Not found",
+    reqPresent: "Present",
+    reqStateActive: "Active",
+    reqStateInactive: "Needs enabling",
+    reqStateRestart: "Restart required",
     closePageNote: "Closing the page does not stop the service; to stop it, press the Stop button.",
     close: "Close",
     shutdown: "Stop “Sawt+” on this computer",
@@ -1991,7 +2149,7 @@ const I18N = {
     shutdownCancel: "Cancel",
     shutdownDone: "The daemon is closed. You can close this tab.",
     shutdownFailed: "Could not stop the daemon",
-    cableMissing: "VB-CABLE was not found on this computer. Install it from \u2066www.vb-cable.com\u2069 and reboot, or run \u2066sawt doctor\u2069.",
+    cableMissing: "VB-CABLE (virtual audio cable) was not found on this computer. No virtual recording input (CABLE Output) will be available until you install VB-CABLE from VB-Audio and reboot. Pairing over Wi-Fi or USB/ADB still works.",
     logLevelInfo: "INFO",
     logLevelWarn: "WARN",
     logLevelError: "ERROR",
@@ -2096,6 +2254,7 @@ function applyLanguage() {
   renderSettings();
   renderLogs();
   renderMonitor();
+  renderRequirements();
   renderAdbAlert();
   updateGainSlider();
   if (ui.authBannerKey) showBanner(t(ui.authBannerKey), "error");
@@ -2705,13 +2864,35 @@ function hostAllCommandsText(value) {
     .join("\n");
 }
 
+const PLATFORM_TOOLS_PAGE_URL = "https://developer.android.com/tools/releases/platform-tools";
+const PLATFORM_TOOLS_TERMS_URL = "https://developer.android.com/studio/terms";
+const VBCABLE_PAGE_URL = "https://vb-audio.com/Cable/";
+const VBCABLE_DONATION_URL = "https://shop.vb-audio.com/en/win-apps/11-vb-cable.html";
 const HOST_REFRESH_MS = 4500;
+let hostReload = false;
+
+function safeLinkUrl(value, allowLocal) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (allowLocal && raw.startsWith("/")) return raw;
+  return "";
+}
+
+function hostReqUrl(value, fallback) {
+  return safeLinkUrl(value, false) || fallback;
+}
+
+function isCableMissingError(text) {
+  const err = String(text || "");
+  return err.includes("VB-CABLE not found") || err.includes("no audio playback devices found");
+}
 
 function adbInfo() {
   const st = ui.status || {};
   const adb = (st.adb && typeof st.adb === "object") ? st.adb : {};
   const host = ui.host || {};
   const hadb = (host.adb && typeof host.adb === "object") ? host.adb : {};
+  const windowsHost = String(host.platform || host.os || "").toLowerCase() === "windows";
   const hstate = String(hadb.state || host.adb_state || "").toLowerCase();
   if (hstate === "ok") return null;
   const texts = [st.error, adb.error, adb.state, adb.status, ui.discoverError, hadb.detail]
@@ -2741,8 +2922,9 @@ function adbInfo() {
     (hstate === "offline" || hstate === "error" ||
       /adb.*(offline|error|fail|cannot|timeout)/.test(joined));
   if (!missing && !unauthorized && !usbOff && !notConnected && !noPermissions && !offline) return null;
+  const kind = missing ? "missing" : (unauthorized ? "unauthorized" : (usbOff ? "usb_off" : (notConnected ? "not_connected" : (noPermissions ? "no_permissions" : "offline"))));
 
-  const command = hostCommandText(adb.install_command) ||
+  let command = hostCommandText(adb.install_command) ||
     hostCommandText(st.adb_install_command) ||
     hostCommandText(hadb.install_command) ||
     hostCommandText(host.install_command) ||
@@ -2752,11 +2934,31 @@ function adbInfo() {
     hostCommandText(adb.alternatives) ||
     hostAllCommandsText(hadb.install_commands) ||
     hostAllCommandsText(host.install_commands);
-  const docsRaw = String(hadb.docs_url || host.docs_url || adb.docs_url || adb.url || st.adb_docs_url || st.adb_url || "");
-  const docs = (/^https?:\/\//i.test(docsRaw) || docsRaw.startsWith("/")) ? docsRaw : "";
-  const kind = missing ? "missing" : (unauthorized ? "unauthorized" : (usbOff ? "usb_off" : (notConnected ? "not_connected" : (noPermissions ? "no_permissions" : "offline"))));
-  const key = kind + "|" + command + "|" + docs;
-  return { kind, unauthorized: unauthorized, missing: missing, usbOff: usbOff, notConnected: notConnected, noPermissions: noPermissions, offline: offline, command, docs, key };
+  // Windows installs Platform-Tools manually from Google; never show package-manager commands there.
+  if (windowsHost) command = "";
+  const docsRaw = windowsHost
+    ? String(hadb.docs_url || adb.docs_url || st.adb_docs_url || PLATFORM_TOOLS_PAGE_URL)
+    : String(hadb.docs_url || host.docs_url || adb.docs_url || adb.url || st.adb_docs_url || st.adb_url || "");
+  const docs = safeLinkUrl(docsRaw, true);
+  const downloadRaw = windowsHost
+    ? String(hadb.download_url || adb.download_url || st.adb_download_url || PLATFORM_TOOLS_PAGE_URL)
+    : String(hadb.download_url || adb.download_url || "");
+  const download = safeLinkUrl(downloadRaw, true);
+  const termsRaw = String(hadb.terms_url || adb.terms_url || (windowsHost ? PLATFORM_TOOLS_TERMS_URL : ""));
+  const terms = safeLinkUrl(termsRaw, true);
+  const hostDetailRaw = lang === "ar" ? (hadb.detail_ar || hadb.detail) : hadb.detail;
+  const hostDetail = typeof hostDetailRaw === "string" ? hostDetailRaw.trim() : "";
+  const kindHostState = {
+    missing: "missing",
+    unauthorized: "unauthorized",
+    usb_off: "usb_debugging_off",
+    not_connected: "not_connected",
+    no_permissions: "no_permissions",
+    offline: "offline"
+  }[kind];
+  const detail = (hstate === kindHostState || (kind === "offline" && hstate === "error")) ? hostDetail : "";
+  const key = kind + "|" + command + "|" + docs + "|" + download + "|" + terms + "|" + detail;
+  return { kind, unauthorized: unauthorized, missing: missing, usbOff: usbOff, notConnected: notConnected, noPermissions: noPermissions, offline: offline, command, docs, download, terms, detail, key };
 }
 
 function adbContext() {
@@ -2768,7 +2970,10 @@ function adbContext() {
 }
 
 async function refreshHost(force = false) {
-  if (ui.hostLoading) return;
+  if (ui.hostLoading) {
+    if (force) hostReload = true;
+    return;
+  }
   const now = Date.now();
   if (!force && ui.hostAt && now - ui.hostAt < HOST_REFRESH_MS) return;
   ui.hostLoading = true;
@@ -2779,7 +2984,116 @@ async function refreshHost(force = false) {
   }
   ui.hostLoading = false;
   ui.hostAt = Date.now();
+  renderRequirements();
   renderAdbAlert();
+  if (hostReload) {
+    hostReload = false;
+    refreshHost(true);
+  }
+}
+
+function renderRequirements() {
+  const card = $("requirements");
+  if (!card) return;
+  const host = ui.host;
+  const req = host && host.requirements && typeof host.requirements === "object" ? host.requirements : null;
+  const links = req && req.links && typeof req.links === "object" ? req.links : {};
+  const platform = req && req.platform_tools && typeof req.platform_tools === "object" ? req.platform_tools : null;
+  const vbcable = req && req.vbcable && typeof req.vbcable === "object" ? req.vbcable : null;
+  const firewall = req && req.firewall && typeof req.firewall === "object" ? req.firewall : null;
+  const cableMissing = isCableMissingError(ui.status && ui.status.error);
+  const platformMissing = !!(platform && platform.present === false);
+  let vbState = vbcable
+    ? String(vbcable.state || (vbcable.active ? "active" : vbcable.present ? "inactive" : "missing")).toLowerCase()
+    : "";
+  if (vbcable && !["active", "inactive", "driver"].includes(vbState)) {
+    vbState = vbcable.present ? (vbcable.active ? "active" : "inactive") : "missing";
+  }
+  if (cableMissing) vbState = "missing";
+  const vbcableNeeds = !!(cableMissing || (vbcable && (vbState !== "active" || vbcable.active === false || vbcable.present === false)));
+  const firewallNeeds = !!(firewall && firewall.needs_attention === true);
+  const show = !!(req && (platformMissing || vbcableNeeds || firewallNeeds)) || cableMissing;
+  card.classList.toggle("hidden", !show);
+
+  const platformRow = $("reqPlatformRow");
+  const showPlatform = !!(show && platform);
+  if (platformRow) {
+    platformRow.classList.toggle("hidden", !showPlatform);
+    if (showPlatform) {
+      const present = platform.present === true;
+      const stateEl = $("reqPlatformState");
+      stateEl.textContent = present ? t("reqPresent") : t("reqMissing");
+      stateEl.dataset.state = present ? "ok" : "missing";
+      const localized = lang === "ar" ? platform.detail_ar : platform.detail_en;
+      const detail = typeof localized === "string" && localized.trim()
+        ? localized.trim()
+        : t(present ? "reqPlatformPresentDetail" : "reqPlatformMissingDetail");
+      $("reqPlatformDetail").textContent = detail;
+      $("reqPlatformDownload").href = hostReqUrl(
+        platform.page_url || links.platform_tools_page,
+        PLATFORM_TOOLS_PAGE_URL
+      );
+      $("reqPlatformTerms").href = hostReqUrl(
+        platform.terms_url || links.platform_tools_terms,
+        PLATFORM_TOOLS_TERMS_URL
+      );
+    }
+  }
+
+  const vbRow = $("reqVbCableRow");
+  const showVb = !!(show && (vbcable || cableMissing));
+  if (vbRow) {
+    vbRow.classList.toggle("hidden", !showVb);
+    if (showVb) {
+      const stateEl = $("reqVbCableState");
+      let stateKey = "reqMissing";
+      let stateFlag = "missing";
+      let detailKey = "reqVbCableMissingDetail";
+      if (vbcable) {
+        if (vbState === "active") {
+          stateKey = "reqStateActive";
+          stateFlag = "ok";
+          detailKey = "reqVbCableActiveDetail";
+        } else if (vbState === "driver") {
+          stateKey = "reqStateRestart";
+          stateFlag = "warn";
+          detailKey = "reqVbCableRestartDetail";
+        } else if (vbState === "inactive") {
+          stateKey = "reqStateInactive";
+          stateFlag = "warn";
+          detailKey = "reqVbCableInactiveDetail";
+        }
+      }
+      stateEl.textContent = t(stateKey);
+      stateEl.dataset.state = stateFlag;
+      const localized = (!cableMissing && vbcable) ? (lang === "ar" ? vbcable.detail_ar : vbcable.detail_en) : "";
+      const detail = typeof localized === "string" && localized.trim()
+        ? localized.trim()
+        : t(detailKey);
+      $("reqVbCableDetail").textContent = detail;
+      $("reqVbCableDownload").href = hostReqUrl(
+        (vbcable && vbcable.page_url) || links.vbcable_page,
+        VBCABLE_PAGE_URL
+      );
+      $("reqVbCableDonate").href = hostReqUrl(
+        (vbcable && vbcable.donation_url) || links.vbcable_donation,
+        VBCABLE_DONATION_URL
+      );
+    }
+  }
+
+  const fwRow = $("reqFirewallRow");
+  const showFw = !!(show && firewall && firewallNeeds);
+  if (fwRow) {
+    fwRow.classList.toggle("hidden", !showFw);
+    if (showFw) {
+      const localized = lang === "ar" ? firewall.detail_ar : firewall.detail_en;
+      const detail = typeof localized === "string" && localized.trim()
+        ? localized.trim()
+        : t("reqFirewallFallbackDetail");
+      $("reqFirewallDetail").textContent = detail;
+    }
+  }
 }
 
 function renderAdbAlert() {
@@ -2809,6 +3123,7 @@ function renderAdbAlert() {
   else if (info.kind === "not_connected") msg = t("adbNotConnected");
   else if (info.kind === "no_permissions") msg = t("adbNoPermissions");
   else if (info.kind === "offline") msg = t("adbOffline");
+  if (info.detail) msg = info.detail;
   $("adbAlertText").textContent = msg;
   const cmdWrap = $("adbCommandWrap");
   const cmdEl = $("adbCommand");
@@ -2821,14 +3136,20 @@ function renderAdbAlert() {
     cmdEl.textContent = "";
     cmdWrap.classList.add("hidden");
   }
-  const docs = $("adbDocsLink");
-  if (info.docs) {
-    docs.href = info.docs;
-    docs.classList.remove("hidden");
-  } else {
-    docs.removeAttribute("href");
-    docs.classList.add("hidden");
-  }
+  const setLink = (id, url) => {
+    const link = $(id);
+    if (!link) return;
+    if (url) {
+      link.href = url;
+      link.classList.remove("hidden");
+    } else {
+      link.removeAttribute("href");
+      link.classList.add("hidden");
+    }
+  };
+  setLink("adbDownloadLink", info.download);
+  setLink("adbDocsLink", info.docs);
+  setLink("adbTermsLink", info.terms);
   elAlert.classList.remove("hidden");
 }
 
@@ -2908,14 +3229,15 @@ function renderStatus(st) {
     if (!badge.classList.contains("offline")) showBanner(t("connectionLost"), "calm");
   } else if (st.error) {
     const err = String(st.error);
-    const cableMissing = err.includes("VB-CABLE not found") ||
-      err.includes("no audio playback devices found");
+    const cableMissing = isCableMissingError(err);
+    if (cableMissing) refreshHost(true);
     if (isAdbErrorText(err) || (adbContext() && /unauthorized/i.test(err))) showBanner("");
     else showBanner(cableMissing ? t("cableMissing") : formatError(err), "error");
   } else if (!badge.classList.contains("offline")) {
     showBanner("");
   }
 
+  renderRequirements();
   renderAdbAlert();
   updateUptime();
 }
@@ -2998,6 +3320,7 @@ function openSettingsDialog() {
   renderSettings();
   loadAutostart();
   if (!ui.config) loadConfig();
+  refreshHost(true);
   requestAnimationFrame(() => $("settingsClose").focus());
 }
 
@@ -3660,6 +3983,9 @@ function connectEvents() {
 }
 
 $("bannerClose").addEventListener("click", () => showBanner(""));
+$("help").addEventListener("toggle", () => {
+  if ($("help").open) refreshHost(true);
+});
 document.querySelectorAll(".help-copy").forEach((button) => {
   button.addEventListener("click", () => copyText(button.dataset.copy || ""));
 });
@@ -3776,6 +4102,7 @@ loadSaved();
 loadLogs();
 loadConfig();
 quietDiscover();
+refreshHost(true);
 api("/api/status").then(renderStatus).catch((err) => {
   if (ui.shuttingDown) return;
   const raw = err && err.message ? String(err.message) : "";

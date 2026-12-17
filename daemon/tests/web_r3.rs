@@ -276,10 +276,10 @@ impl Write for SharedLog {
 
 #[test]
 fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
-    assert_eq!(INDEX_HTML.len(), 157150);
+    assert_eq!(INDEX_HTML.len(), 179062);
     assert_eq!(
         hex_lower(&sha256(INDEX_HTML)),
-        "1d5730e058f63ef65c5396da3afaf4666498fa04a9e306f6eb939dbea575789a"
+        "b22ad1bb4ddbe98f02c380966c75c89e760099dd089204024b07caa5236aa9ea"
     );
     assert_eq!(FAVICON_SVG.len(), 947);
     assert_eq!(
@@ -316,10 +316,30 @@ fn embedded_ui_bytes_match_hashes_and_rtl_brand() {
     assert!(!html.contains("كيف الاستخدام؟"));
     assert!(!html.contains("How to use?"));
     assert!(html.contains("helpIntro") && html.contains("helpCliLabel"));
-    assert!(html.contains("افتح تطبيق صوت+ من قائمة ابدأ."));
-    assert!(html.contains("Open the Sawt+ app from the Start menu."));
+    assert!(html.contains("افتح «صوت+» من قائمة ابدأ (يشغّل الخدمة ويفتح الصفحة)."));
+    assert!(html
+        .contains("Open “Sawt+” from the Start menu (it starts the service and opens the page)."));
+    assert!(html.contains("في تطبيق الاجتماعات/التسجيل اختر CABLE Output («لاقط صوت»)."));
     assert!(html.contains("Android Platform-Tools"));
-    assert!(html.contains("sawt.exe audio device"));
+    assert!(!html.contains("sawt.exe audio device"));
+    assert!(!html.contains("sawt.exe adb run"));
+    assert!(html.contains("id=\"requirements\""));
+    assert!(html.contains("requirements-card hidden"));
+    assert!(html.contains("requirementsTitle: \"المتطلبات\""));
+    assert!(html.contains("requirementsTitle: \"Requirements\""));
+    assert!(html.contains("id=\"reqPlatformRow\""));
+    assert!(html.contains("id=\"reqVbCableRow\""));
+    assert!(html.contains("id=\"reqFirewallRow\""));
+    assert!(html.contains("sawt.exe pair IP:8765 CODE"));
+    assert!(html.contains("https://developer.android.com/tools/releases/platform-tools"));
+    assert!(html.contains("https://developer.android.com/studio/terms"));
+    assert!(html.contains("https://vb-audio.com/Cable/"));
+    assert!(html.contains("https://shop.vb-audio.com/en/win-apps/11-vb-cable.html"));
+    assert!(html.contains("not affiliated with VB-Audio"));
+    assert!(html.contains("function renderRequirements()"));
+    assert!(html.contains("if (cableMissing) refreshHost(true);"));
+    assert!(html.contains("refreshHost(true);\napi(\"/api/status\")"));
+    assert!(!html.contains("innerHTML"));
     assert!(html.contains("README.en.md"));
     assert!(html.contains("help-copy"));
     assert!(!html.contains("autoTransport") && !html.contains("AutoTransport"));
@@ -716,7 +736,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
         assert_eq!(r.status, 200, "{path}");
         assert_eq!(r.body, INDEX_HTML, "{path}");
         assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
-        assert_eq!(r.header("content-length"), Some("157150"));
+        assert_eq!(r.header("content-length"), Some("179062"));
         assert_eq!(r.header("x-content-type-options"), Some("nosniff"));
         assert_eq!(r.header("referrer-policy"), Some("no-referrer"));
         assert_eq!(r.header("content-security-policy"), Some(CSP));
@@ -735,7 +755,7 @@ fn static_serving_matches_go_headers_types_head_and_spa() {
     let r = http_request(port, "HEAD", "/", &[], None);
     assert_eq!(r.status, 200);
     assert!(r.body.is_empty());
-    assert_eq!(r.header("content-length"), Some("157150"));
+    assert_eq!(r.header("content-length"), Some("179062"));
     assert_eq!(r.header("content-type"), Some("text/html; charset=utf-8"));
     assert_eq!(r.header("content-security-policy"), Some(CSP));
 

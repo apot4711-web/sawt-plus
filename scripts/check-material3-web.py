@@ -419,7 +419,8 @@ def main() -> int:
     adb_keys = all(k in body for k in [
         'id="adbAlert"', 'id="adbCommand"', 'id="adbCopyBtn"', "navigator.clipboard",
         "adb_missing", "adb_unauthorized", "install_command", "install_commands",
-        "alternatives", "docs_url", "adb_docs_url", "function adbContext",
+        "alternatives", "docs_url", "download_url", "terms_url", "detail_ar",
+        "adb_docs_url", "function adbContext",
     ])
     adb_no_sudo = "sudo" not in html.lower()
     check("ADB prerequisite alert + copyable command", "gated by USB context, flexible status keys, clipboard copy, no sudo", f"keys={adb_keys} no_sudo={adb_no_sudo}", adb_keys and adb_no_sudo, line_of(html, 'id="adbAlert"'))
@@ -441,9 +442,12 @@ def main() -> int:
         "now - ui.hostAt < HOST_REFRESH_MS",
         "refreshHost(true)",
         "if (adbContext()) refreshHost();",
+        "if (cableMissing) refreshHost(true);",
+        '$("help").addEventListener("toggle"',
+        "renderRequirements()",
         "/api/host",
-    ])
-    check("host state refresh throttled and USB-context-only", "force option + ~4.5s throttle + context invocations + /api/host", f"ok={throttled_host}", throttled_host, line_of(html, "async function refreshHost"))
+    ]) and body.count("refreshHost(true)") >= 5 and "refreshHost(true);\napi(\"/api/status\")" in body
+    check("host state refresh throttled and context-aware", "force + ~4.5s throttle + init/help/settings/USB/req context invocations + /api/host", f"ok={throttled_host} force_calls={body.count('refreshHost(true)')}", throttled_host, line_of(html, "async function refreshHost"))
 
     removed_pref = all(x not in html.lower() for x in [
         "autotransportrow", "autotransportselect", "autotransport",
@@ -465,17 +469,65 @@ def main() -> int:
     )
     help_content_ok = all(k in html for k in [
         "helpIntro", "helpCliLabel",
-        "افتح تطبيق صوت+ من قائمة ابدأ.",
-        "Open the Sawt+ app from the Start menu.",
+        "افتح «صوت+» من قائمة ابدأ (يشغّل الخدمة ويفتح الصفحة).",
+        "Open “Sawt+” from the Start menu (it starts the service and opens the page).",
+        "في تطبيق الاجتماعات/التسجيل اختر CABLE Output («لاقط صوت»).",
+        "In your meeting or recording app choose CABLE Output.",
         "Android Platform-Tools", "PipeWire", "pactl", "adb devices",
         "README.md", "README.en.md",
     ])
+    win_start = html.find('data-i18n="helpWinTitle"')
+    readme_pos = html.find('id="helpReadme"')
+    win_help = html[win_start:readme_pos] if 0 <= win_start < readme_pos else ""
+    win_links = all(url in win_help for url in [
+        "https://developer.android.com/tools/releases/platform-tools",
+        "https://developer.android.com/studio/terms",
+        "https://vb-audio.com/Cable/",
+        "https://shop.vb-audio.com/en/win-apps/11-vb-cable.html",
+    ])
+    win_no_terminal = (
+        bool(win_help)
+        and "sawt.exe" not in win_help
+        and "<code" not in win_help
+        and "sawt.exe audio device" not in html
+        and "sawt.exe adb run" not in html
+    )
     check(
         "help title and terminal/app wording",
-        "exact كيفية الاستخدام / How to use; terminal CLI note; Windows starts from Start menu app",
-        f"title={help_title_ok} content={help_content_ok}",
-        help_title_ok and help_content_ok,
+        "exact كيفية الاستخدام / How to use; Windows Start menu steps + manual official links, no terminal blocks in Windows help; Linux CLI kept",
+        f"title={help_title_ok} content={help_content_ok} win_links={win_links} win_no_terminal={win_no_terminal}",
+        help_title_ok and help_content_ok and win_links and win_no_terminal,
         line_of(html, "helpTitle"),
+    )
+
+    req_links = [
+        "https://developer.android.com/tools/releases/platform-tools",
+        "https://developer.android.com/studio/terms",
+        "https://vb-audio.com/Cable/",
+        "https://shop.vb-audio.com/en/win-apps/11-vb-cable.html",
+    ]
+    req_link_attrs = all(
+        re.search(re.escape(url) + r'"[^>]*target="_blank"[^>]*rel="noopener"', html)
+        for url in req_links
+    )
+    req_content = all(k in body for k in [
+        'id="requirements"', 'requirements-card hidden', 'id="requirementsTitle"',
+        'data-i18n="requirementsTitle"', "function renderRequirements()",
+        "host.requirements", 'id="reqPlatformRow"', 'id="reqPlatformState"',
+        'id="reqPlatformDetail"', 'id="reqPlatformDownload"', 'id="reqPlatformTerms"',
+        'id="reqVbCableRow"', 'id="reqVbCableState"', 'id="reqVbCableDetail"',
+        'id="reqVbCableDownload"', 'id="reqVbCableDonate"',
+        'id="reqFirewallRow"', 'id="reqFirewallDetail"',
+        "sawt.exe pair IP:8765 CODE", "CABLE Output", "لاقط صوت",
+        "requirementsTitle: \"المتطلبات\"", "requirementsTitle: \"Requirements\"",
+        "not affiliated with VB-Audio",
+    ])
+    check(
+        "requirements card, states and official links",
+        "hidden M3 card updated from /api/host via DOM APIs, Platform-Tools/VB-CABLE/Firewall rows, official blank+noopener links, 8765 fallback",
+        f"content={req_content} links={req_link_attrs} no_innerHTML={'innerHTML' not in body}",
+        req_content and req_link_attrs and "innerHTML" not in body,
+        line_of(html, 'id="requirements"'),
     )
 
     # 7. i18n, bidi, digits, accessibility, self-contained/CSP.
