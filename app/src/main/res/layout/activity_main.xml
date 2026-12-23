@@ -172,7 +172,11 @@
                                 app:icon="@drawable/ic_power"
                                 app:iconGravity="textStart"
                                 app:iconPadding="8dp"
-                                app:iconSize="24dp" />
+                                app:iconSize="24dp"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp" />
 
                             <LinearLayout
                                 android:layout_width="wrap_content"

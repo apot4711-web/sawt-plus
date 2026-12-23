@@ -23,7 +23,6 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.widget.EditText;
@@ -85,7 +84,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean startUiReady;
     private boolean renderedRunning;
     private boolean resumed;
-    private ValueAnimator startPulseAnimator;
     private ValueAnimator startStateAnimator;
 
     private boolean syncingUi;
@@ -103,9 +101,7 @@ public class MainActivity extends AppCompatActivity {
     /** How often the screen re-reads ServiceState while it is visible. */
     private static final long POLL_INTERVAL_MS = 500;
     /** Short scale/fade when the service starts or stops. */
-    private static final long START_TRANSITION_MS = 210;
-    /** Slow breathing pulse on the running service button. */
-    private static final long PULSE_DURATION_MS = 1900;
+    private static final long START_TRANSITION_MS = 180;
     /** Short fade/scale swap when the mute icon changes. */
     private static final long MUTE_SWAP_MS = 180;
     /**
@@ -189,7 +185,6 @@ public class MainActivity extends AppCompatActivity {
         // Refresh from ServiceState before (re)starting animations so a state
         // change that happened while paused is reflected immediately.
         updateUi();
-        startPulseIfNeeded();
         handler.post(poller);
     }
 
@@ -728,10 +723,10 @@ public class MainActivity extends AppCompatActivity {
         animator.setInterpolator(new DecelerateInterpolator());
         animator.addUpdateListener(animation -> {
             float f = (float) animation.getAnimatedValue();
-            float scale = 0.92f + 0.08f * f;
+            float scale = 0.96f + 0.04f * f;
             startButton.setScaleX(scale);
             startButton.setScaleY(scale);
-            startButton.setAlpha(0.55f + 0.45f * f);
+            startButton.setAlpha(0.8f + 0.2f * f);
         });
         animator.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -741,50 +736,13 @@ public class MainActivity extends AppCompatActivity {
                 }
                 startStateAnimator = null;
                 resetStartButtonTransform();
-                startPulseIfNeeded();
             }
         });
         startStateAnimator = animator;
         animator.start();
     }
 
-    /** Continuous gentle breathing while the service is running and visible. */
-    private void startPulseIfNeeded() {
-        if (!resumed || !renderedRunning || !animationsEnabled()
-                || startButton == null || startPulseAnimator != null
-                || startStateAnimator != null) {
-            return;
-        }
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(PULSE_DURATION_MS);
-        animator.setRepeatCount(ValueAnimator.INFINITE);
-        animator.setRepeatMode(ValueAnimator.REVERSE);
-        animator.setInterpolator(new AccelerateDecelerateInterpolator());
-        animator.addUpdateListener(animation -> {
-            float f = (float) animation.getAnimatedValue();
-            float scale = 1f - 0.025f * f;
-            startButton.setScaleX(scale);
-            startButton.setScaleY(scale);
-            startButton.setAlpha(1f - 0.12f * f);
-        });
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (animation == startPulseAnimator) {
-                    startPulseAnimator = null;
-                }
-            }
-        });
-        startPulseAnimator = animator;
-        animator.start();
-    }
-
     private void stopStartAnimations() {
-        ValueAnimator pulse = startPulseAnimator;
-        startPulseAnimator = null;
-        if (pulse != null) {
-            pulse.cancel();
-        }
         ValueAnimator state = startStateAnimator;
         startStateAnimator = null;
         if (state != null) {
@@ -1323,8 +1281,6 @@ public class MainActivity extends AppCompatActivity {
             }
         } else if (!animationsEnabled()) {
             stopStartAnimations();
-        } else if (startPulseAnimator == null && startStateAnimator == null) {
-            startPulseIfNeeded();
         }
         if (newCodeButton != null) {
             newCodeButton.setEnabled(wifi && running);
