@@ -67,6 +67,12 @@ fn retry_after_from_secs(secs: i64) -> Duration {
     }
 }
 
+/// Automatic rediscovery cadence for a saved Wi-Fi stream: try once right
+/// after the first failed connection, then every 10 consecutive failures.
+fn wifi_rediscover_due(failures: usize) -> bool {
+    failures == 1 || (failures >= 10 && failures.is_multiple_of(10))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Idle,
@@ -518,9 +524,15 @@ struct Inner {
     adb_no_launch_hint: AtomicBool,
     power_save_warned: AtomicBool,
     mdns_hint_override: Option<String>,
+    #[cfg(test)]
+    rediscover_hook: Mutex<Option<RediscoverHook>>,
     #[cfg_attr(windows, allow(dead_code))]
     source_init_mu: Mutex<()>,
 }
+
+#[cfg(test)]
+type RediscoverHook =
+    Box<dyn FnMut(Instant, &Cancel) -> (Vec<DiscoveryDevice>, Option<String>) + Send>;
 
 /// Options mostly for deterministic tests (production `Daemon::new` uses
 /// `start_hotplug: true`, no source override, mDNS hint enabled).
@@ -675,6 +687,8 @@ impl Daemon {
             adb_no_launch_hint: AtomicBool::new(false),
             power_save_warned: AtomicBool::new(false),
             mdns_hint_override: options.mdns_hint,
+            #[cfg(test)]
+            rediscover_hook: Mutex::new(None),
             source_init_mu: Mutex::new(()),
         });
         let d = Daemon { inner };
@@ -1057,10 +1071,10 @@ impl Daemon {
     }
 
     pub fn start_stream(&self, target: &str) -> Result<(), String> {
-        self.start_stream_inner(target, true)
+        self.start_stream_inner(target)
     }
 
-    fn start_stream_inner(&self, target: &str, allow_rediscover: bool) -> Result<(), String> {
+    fn start_stream_inner(&self, target: &str) -> Result<(), String> {
         let (entry, transport) = self.resolve_device(target)?;
         let _stream_guard = self
             .inner
@@ -1113,7 +1127,7 @@ impl Daemon {
         } else {
             let c = cancel.clone();
             let e = entry.clone();
-            self.spawn_tracked(move |d| d.wifi_loop(c, e, allow_rediscover))
+            self.spawn_tracked(move |d| d.wifi_loop(c, e))
         };
         if !spawned {
             self.take_stream_cancel().cancel();
@@ -1354,7 +1368,7 @@ impl Daemon {
         }
     }
 
-    fn wifi_loop(&self, cancel: Cancel, mut entry: DeviceEntry, allow_rediscover: bool) {
+    fn wifi_loop(&self, cancel: Cancel, mut entry: DeviceEntry) {
         let mut backoff = WIFI_RECONNECT_BASE_BACKOFF;
         let mut failures: usize = 0;
         loop {
@@ -1399,7 +1413,7 @@ impl Daemon {
             if !reconnect {
                 return;
             }
-            if allow_rediscover && failures >= 10 {
+            if wifi_rediscover_due(failures) {
                 let should_log = failures.is_multiple_of(10);
                 if self.rediscover(&cancel, &mut entry, should_log) {
                     failures = 0;
@@ -1912,6 +1926,11 @@ impl Daemon {
             if !matched {
                 continue;
             }
+            // A conflicting device id means this is not the saved phone, even
+            // if the advertised name happens to match.
+            if !entry.id.is_empty() && !dev.id.is_empty() && dev.id != entry.id {
+                continue;
+            }
             let addr = config::normalize_address(&dev.address);
             if addr.is_empty() || addr == entry.address {
                 continue;
@@ -1921,8 +1940,14 @@ impl Daemon {
             }
             let old_addr = entry.address.clone();
             entry.address = addr.clone();
-            entry.id = first_non_empty(&[&dev.id, &entry.id]).to_string();
-            entry.name = first_non_empty(&[&entry.name, &dev.name]).to_string();
+            // Preserve the saved identity and pairing; discovery may only fill
+            // fields that were missing.
+            if entry.id.is_empty() {
+                entry.id = dev.id.clone();
+            }
+            if entry.name.is_empty() {
+                entry.name = dev.name.clone();
+            }
             let save_err = {
                 let mut cfg = self.inner.cfg.write().unwrap_or_else(|e| e.into_inner());
                 cfg.remove_device(&old_addr);
@@ -1932,11 +1957,65 @@ impl Daemon {
             if let Err(e) = save_err {
                 self.log("warn", format!("save rediscovered address: {e}"));
             }
+            {
+                let mut last_wifi = self
+                    .inner
+                    .last_wifi_target
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                if last_wifi.is_empty() || *last_wifi == old_addr {
+                    *last_wifi = addr.clone();
+                }
+            }
+            {
+                let mut last = self
+                    .inner
+                    .last_target
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                if *last == old_addr {
+                    *last = addr.clone();
+                }
+            }
+            {
+                let mut st = self.inner.status.lock().unwrap_or_else(|e| e.into_inner());
+                if st.address == old_addr || st.address.is_empty() {
+                    st.address = addr.clone();
+                }
+            }
             let who = first_non_empty(&[&entry.name, &entry.id]);
             self.log("info", format!("rediscovered {who} at {addr}"));
             return true;
         }
         false
+    }
+
+    #[cfg(test)]
+    fn set_rediscover_hook(&self, hook: Option<RediscoverHook>) {
+        *self
+            .inner
+            .rediscover_hook
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = hook;
+    }
+
+    fn browse_for_rediscovery(
+        &self,
+        deadline: Instant,
+        cancel: &Cancel,
+    ) -> (Vec<DiscoveryDevice>, Option<String>) {
+        #[cfg(test)]
+        {
+            let mut hook = self
+                .inner
+                .rediscover_hook
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            if let Some(hook) = hook.as_mut() {
+                return hook(deadline, cancel);
+            }
+        }
+        discovery::browse_until(deadline, cancel)
     }
 
     fn rediscover(&self, cancel: &Cancel, entry: &mut DeviceEntry, log_result: bool) -> bool {
@@ -1952,7 +2031,7 @@ impl Daemon {
             .checked_add(Duration::from_secs(3))
             .unwrap_or_else(Instant::now)
             .min(overall_deadline);
-        let (devices, err) = discovery::browse_until(browse_deadline, cancel);
+        let (devices, err) = self.browse_for_rediscovery(browse_deadline, cancel);
         if let Some(err) = err {
             if devices.is_empty() {
                 if log_result {
@@ -2184,7 +2263,7 @@ impl Daemon {
                             "info",
                             format!("USB disconnected; switching to saved Wi-Fi {wifi}"),
                         );
-                        if let Err(e) = self.start_stream_inner(&wifi, false) {
+                        if let Err(e) = self.start_stream_inner(&wifi) {
                             self.log("warn", format!("Wi-Fi fallback: {e}"));
                         }
                         monitor.reset();
@@ -2912,6 +2991,176 @@ mod tests {
     use super::*;
     use crate::audio;
     use crate::testutil::ENV_LOCK;
+    #[cfg(unix)]
+    use std::process::{Child, Command, Stdio};
+
+    struct TestSink;
+    impl AudioSink for TestSink {
+        fn write(&self, _pcm: &[u8]) {}
+        fn stats(&self) -> audio::SourceStats {
+            audio::SourceStats {
+                written: 0,
+                dropped: 0,
+                readers: 1,
+            }
+        }
+        fn queue_stats(&self) -> crate::queue::QueueStats {
+            crate::queue::QueueStats {
+                depth: 0,
+                max_depth: 0,
+                capacity: 8,
+                dropped: 0,
+                oldest: None,
+                newest: None,
+                oldest_wall: None,
+                newest_wall: None,
+            }
+        }
+        fn name(&self) -> &str {
+            "test-sink"
+        }
+        fn close(&self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[cfg(unix)]
+    struct TestPhone {
+        child: Child,
+        port: u16,
+        events: PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl TestPhone {
+        fn addr(&self) -> String {
+            format!("127.0.0.1:{}", self.port)
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for TestPhone {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+
+    #[cfg(unix)]
+    fn generate_test_cert(dir: &std::path::Path) -> (PathBuf, PathBuf, String) {
+        std::fs::create_dir_all(dir).unwrap();
+        let cert = dir.join("cert.pem");
+        let key = dir.join("key.pem");
+        let status = Command::new("openssl")
+            .args([
+                "req",
+                "-x509",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-subj",
+                "/CN=sawt-test",
+                "-keyout",
+                key.to_str().unwrap(),
+                "-out",
+                cert.to_str().unwrap(),
+                "-days",
+                "1",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("run openssl req");
+        assert!(status.success(), "openssl req failed");
+        let out = Command::new("openssl")
+            .args([
+                "x509",
+                "-in",
+                cert.to_str().unwrap(),
+                "-noout",
+                "-fingerprint",
+                "-sha256",
+            ])
+            .output()
+            .expect("run openssl x509");
+        assert!(out.status.success(), "openssl x509 failed");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let value = text.split_once('=').map(|(_, v)| v.trim()).unwrap_or("");
+        let fp = value.replace(':', "").to_lowercase();
+        assert_eq!(fp.len(), 64, "bad fingerprint from openssl: {text}");
+        (cert, key, fp)
+    }
+
+    #[cfg(unix)]
+    #[allow(clippy::zombie_processes)] // TestPhone owns the child and kills/waits in Drop
+    fn start_test_phone(
+        dir: &std::path::Path,
+        cert: &std::path::Path,
+        key: &std::path::Path,
+        token: &str,
+        name: &str,
+        id: &str,
+    ) -> TestPhone {
+        std::fs::create_dir_all(dir).unwrap();
+        let port_file = dir.join("port.txt");
+        let events = dir.join("events.jsonl");
+        let _ = std::fs::remove_file(&port_file);
+        let _ = std::fs::remove_file(&events);
+        let script = format!("{}/tests/mock_phone.py", env!("CARGO_MANIFEST_DIR"));
+        let mut child = Command::new("python3")
+            .arg(script)
+            .args([
+                "--cert",
+                cert.to_str().unwrap(),
+                "--key",
+                key.to_str().unwrap(),
+                "--port-file",
+                port_file.to_str().unwrap(),
+                "--events",
+                events.to_str().unwrap(),
+                "--mode",
+                "stream",
+                "--expected-token",
+                token,
+                "--name",
+                name,
+                "--id",
+                id,
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn mock phone");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if let Ok(text) = std::fs::read_to_string(&port_file) {
+                if let Ok(port) = text.trim().parse::<u16>() {
+                    return TestPhone {
+                        child,
+                        port,
+                        events,
+                    };
+                }
+            }
+            if Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("mock phone did not write port file");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn wait_for<F: FnMut() -> bool>(timeout: Duration, mut f: F) -> bool {
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            if f() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        f()
+    }
 
     fn temp_config_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
@@ -2925,14 +3174,18 @@ mod tests {
     }
 
     fn test_daemon(cfg: Config) -> Daemon {
-        Daemon::with_options(
+        let d = Daemon::with_options(
             cfg,
             DaemonOptions {
                 start_hotplug: false,
                 source: None,
                 mdns_hint: Some(String::new()),
             },
-        )
+        );
+        // Avoid running the external `iw` power-save probe in unit tests; it
+        // can block for seconds on busy machines and adds timing noise.
+        d.inner.power_save_warned.store(true, Ordering::SeqCst);
+        d
     }
 
     #[test]
@@ -3326,6 +3579,15 @@ mod tests {
         assert_eq!(entry.address, "192.168.1.10:8765");
         assert_eq!(entry.token, "secret-token");
         assert_eq!(entry.cert_sha256, "a".repeat(64));
+        // Same name but a conflicting device id is rejected even if the
+        // verifier would accept the address.
+        assert!(!d.adopt_rediscovered_address(
+            &mut entry,
+            std::slice::from_ref(&spoofed),
+            |_, _| true
+        ));
+        assert_eq!(entry.address, "192.168.1.10:8765");
+        assert_eq!(entry.id, "phone-1");
         // First candidate fails, second passes.
         d.inner.cfg.write().unwrap().upsert_device(entry.clone());
         let verify = |_: &DeviceEntry, addr: &str| addr == "192.168.1.11:8765";
@@ -3724,6 +3986,260 @@ mod tests {
         d.set_state(State::Reconnecting, None);
         let _ = d.discover_with_cancel(Duration::from_millis(10), &cancel);
         assert_eq!(d.status().state, State::Reconnecting);
+        d.shutdown();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wifi_rediscover_schedule_first_failure_then_every_ten() {
+        let due: Vec<usize> = (1..=25).filter(|&n| wifi_rediscover_due(n)).collect();
+        assert_eq!(due, vec![1, 10, 20]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn usb_fallback_rediscovers_new_wifi_address_and_streams() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = temp_config_dir("usb-rediscover");
+        let (cert, key, fp) = generate_test_cert(&dir.join("cert"));
+        let phone = start_test_phone(
+            &dir.join("phone"),
+            &cert,
+            &key,
+            "secret-token",
+            "Fake Phone",
+            "fake-id",
+        );
+        let new_addr = phone.addr();
+        let new_port = phone.port;
+        let events_path = phone.events.clone();
+        let mut cfg = Config::new_default();
+        cfg.devices = vec![DeviceEntry {
+            id: "fake-id".into(),
+            name: "Fake Phone".into(),
+            address: "127.0.0.1:1".into(),
+            token: "secret-token".into(),
+            cert_sha256: fp.clone(),
+        }];
+        let d = test_daemon(cfg);
+        d.set_source(Arc::new(TestSink));
+        let candidate_addr = new_addr.clone();
+        d.set_rediscover_hook(Some(Box::new(move |_, _| {
+            (
+                vec![DiscoveryDevice {
+                    id: "fake-id".into(),
+                    name: "Fake Phone".into(),
+                    host: "127.0.0.1".into(),
+                    address: candidate_addr.clone(),
+                    port: new_port,
+                    version: "1".into(),
+                    transport: "wifi".into(),
+                    ..Default::default()
+                }],
+                None,
+            )
+        })));
+        *d.inner
+            .last_target
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = "adb:SER".into();
+        *d.inner
+            .last_wifi_target
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = "127.0.0.1:1".into();
+
+        let cfg_snap = d.config();
+        let mut monitor = TransportMonitor::default();
+        let t0 = Instant::now();
+        d.reconcile_transport(&cfg_snap, &[], &mut monitor, t0);
+        d.reconcile_transport(
+            &cfg_snap,
+            &[],
+            &mut monitor,
+            t0 + TRANSPORT_FALLBACK_DEBOUNCE + Duration::from_millis(1),
+        );
+        let recovered = wait_for(Duration::from_secs(6), || {
+            let st = d.status();
+            st.state == State::Streaming && st.address == new_addr && st.frames > 0
+        });
+        if !recovered {
+            let st = d.status();
+            let logs: Vec<String> = d.logs().into_iter().map(|l| l.message).collect();
+            panic!(
+                "USB fallback did not recover/stream: state={:?} addr={} err={} logs={logs:?}",
+                st.state, st.address, st.error
+            );
+        }
+        let st = d.status();
+        assert_eq!(st.transport, "wifi");
+        assert_eq!(st.device, "Fake Phone");
+        assert_eq!(st.device_id, "fake-id");
+        let cfg = d.config();
+        assert_eq!(cfg.devices.len(), 1);
+        let saved = &cfg.devices[0];
+        assert_eq!(saved.address, new_addr);
+        assert_eq!(saved.token, "secret-token");
+        assert_eq!(saved.cert_sha256, fp);
+        assert_eq!(saved.id, "fake-id");
+        assert_eq!(saved.name, "Fake Phone");
+        assert_eq!(
+            *d.inner
+                .last_wifi_target
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+            new_addr
+        );
+        assert_eq!(
+            *d.inner
+                .last_target
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+            new_addr
+        );
+        let disk = crate::config::load().unwrap();
+        assert_eq!(disk.devices.len(), 1);
+        assert_eq!(disk.devices[0].address, new_addr);
+        assert_eq!(disk.devices[0].token, "secret-token");
+        assert_eq!(disk.devices[0].cert_sha256, fp);
+        assert_eq!(disk.devices[0].id, "fake-id");
+        assert_eq!(disk.devices[0].name, "Fake Phone");
+        let events = std::fs::read_to_string(&events_path).unwrap_or_default();
+        assert!(events.contains("\"token_ok\":true"), "events={events}");
+        assert!(!events.contains("\"event\":\"pair\""), "events={events}");
+        let logs: Vec<String> = d.logs().into_iter().map(|l| l.message).collect();
+        assert!(logs
+            .iter()
+            .any(|m| m.contains("USB disconnected; switching to saved Wi-Fi 127.0.0.1:1")));
+        assert!(logs
+            .iter()
+            .any(|m| m.contains(&format!("rediscovered Fake Phone at {new_addr}"))));
+        d.disconnect();
+        d.shutdown();
+        drop(phone);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rediscover_rejects_spoofed_candidate_with_different_certificate() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = temp_config_dir("spoof-rediscover");
+        let (_real_cert, _real_key, real_fp) = generate_test_cert(&dir.join("real-cert"));
+        let (spoof_cert, spoof_key, spoof_fp) = generate_test_cert(&dir.join("spoof-cert"));
+        assert_ne!(real_fp, spoof_fp);
+        let phone = start_test_phone(
+            &dir.join("spoof-phone"),
+            &spoof_cert,
+            &spoof_key,
+            "secret-token",
+            "Fake Phone",
+            "fake-id",
+        );
+        let spoof_addr = phone.addr();
+        let mut cfg = Config::new_default();
+        cfg.devices = vec![DeviceEntry {
+            id: "fake-id".into(),
+            name: "Fake Phone".into(),
+            address: "127.0.0.1:1".into(),
+            token: "secret-token".into(),
+            cert_sha256: real_fp.clone(),
+        }];
+        let d = test_daemon(cfg);
+        d.save_config().unwrap();
+        let candidate_addr = spoof_addr.clone();
+        d.set_rediscover_hook(Some(Box::new(move |_, _| {
+            (
+                vec![DiscoveryDevice {
+                    id: "fake-id".into(),
+                    name: "Fake Phone".into(),
+                    address: candidate_addr.clone(),
+                    transport: "wifi".into(),
+                    ..Default::default()
+                }],
+                None,
+            )
+        })));
+        let mut entry = d.config().devices[0].clone();
+        let cancel = Cancel::new();
+        assert!(!d.rediscover(&cancel, &mut entry, true));
+        assert_eq!(entry.address, "127.0.0.1:1");
+        assert_eq!(entry.id, "fake-id");
+        assert_eq!(entry.name, "Fake Phone");
+        assert_eq!(entry.token, "secret-token");
+        assert_eq!(entry.cert_sha256, real_fp);
+        let cfg = d.config();
+        assert_eq!(cfg.devices.len(), 1);
+        assert_eq!(cfg.devices[0].address, "127.0.0.1:1");
+        assert_eq!(cfg.devices[0].token, "secret-token");
+        assert_eq!(cfg.devices[0].cert_sha256, real_fp);
+        let disk = crate::config::load().unwrap();
+        assert_eq!(disk.devices[0].address, "127.0.0.1:1");
+        assert_eq!(disk.devices[0].token, "secret-token");
+        assert_eq!(disk.devices[0].cert_sha256, real_fp);
+        let logs: Vec<String> = d.logs().into_iter().map(|l| l.message).collect();
+        assert!(
+            logs.iter()
+                .any(|m| m.contains("failed identity check") && m.contains("fingerprint mismatch")),
+            "logs={logs:?}"
+        );
+        assert!(!logs.iter().any(|m| m.contains("rediscovered")));
+        d.shutdown();
+        drop(phone);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wifi_loop_no_candidate_stays_calm_reconnecting_without_log_spam() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = temp_config_dir("no-candidate");
+        let mut cfg = Config::new_default();
+        cfg.daemon.reconnect = true;
+        cfg.devices = vec![DeviceEntry {
+            id: "fake-id".into(),
+            name: "Fake Phone".into(),
+            address: "127.0.0.1:1".into(),
+            token: "secret-token".into(),
+            cert_sha256: "a".repeat(64),
+        }];
+        let d = test_daemon(cfg);
+        d.set_source(Arc::new(TestSink));
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let calls_for_hook = Arc::clone(&calls);
+        d.set_rediscover_hook(Some(Box::new(move |_, _| {
+            calls_for_hook.fetch_add(1, Ordering::SeqCst);
+            (Vec::new(), None)
+        })));
+        d.start_stream("127.0.0.1:1").unwrap();
+        assert!(wait_for(Duration::from_millis(800), || {
+            calls.load(Ordering::SeqCst) >= 1
+        }));
+        std::thread::sleep(Duration::from_millis(700));
+        let st = d.status();
+        assert_eq!(st.state, State::Reconnecting);
+        assert!(st.error.is_empty());
+        assert_eq!(st.address, "127.0.0.1:1");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "rediscovery must not run on every failure"
+        );
+        let logs: Vec<String> = d.logs().into_iter().map(|l| l.message).collect();
+        assert_eq!(
+            logs.iter()
+                .filter(|m| m.contains("automatic lookup"))
+                .count(),
+            0,
+            "first silent rediscovery must not spam logs: {logs:?}"
+        );
+        let reconnect_logs = logs
+            .iter()
+            .filter(|m| m.contains("reconnecting in"))
+            .count();
+        assert!(
+            reconnect_logs <= 4,
+            "excessive reconnect logs ({reconnect_logs}): {logs:?}"
+        );
+        d.disconnect();
         d.shutdown();
         let _ = std::fs::remove_dir_all(&dir);
     }
