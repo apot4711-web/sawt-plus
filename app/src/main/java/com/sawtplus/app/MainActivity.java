@@ -3,6 +3,7 @@ package com.sawtplus.app;
 import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -13,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,6 +23,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
@@ -30,6 +33,7 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -69,6 +73,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView certFingerprintValueView;
     private TextView errorView;
     private MaterialButton startButton;
+    private PowerIconDrawable startIcon;
     private MaterialButton newCodeButton;
     private MaterialButton muteButton;
     private TextView muteLabelView;
@@ -84,7 +89,15 @@ public class MainActivity extends AppCompatActivity {
     private boolean startUiReady;
     private boolean renderedRunning;
     private boolean resumed;
-    private ValueAnimator startStateAnimator;
+    private ValueAnimator startColorAnimator;
+    private ValueAnimator startIconAnimator;
+    private boolean startLabelSwapped;
+    private int startCurrentBgColor;
+    private int startCurrentFgColor;
+    private int startCurrentStrokeColor;
+    private float startCurrentStrokeWidth;
+    private float startCurrentIconRotation;
+    private float startCurrentIconScale = 1f;
 
     private boolean syncingUi;
     private String uiError = "";
@@ -100,8 +113,16 @@ public class MainActivity extends AppCompatActivity {
 
     /** How often the screen re-reads ServiceState while it is visible. */
     private static final long POLL_INTERVAL_MS = 500;
-    /** Short scale/fade when the service starts or stops. */
-    private static final long START_TRANSITION_MS = 180;
+    /** Smooth colour sweep when the service starts or stops. */
+    private static final long START_COLOR_MS = 240;
+    /** One-shot power-icon snap on state change; never loops. */
+    private static final long START_ICON_MS = 280;
+    /** Degrees the power icon rotates in from before snapping upright. */
+    private static final float START_ICON_ANGLE = 70f;
+    /** Starting scale of the power-icon snap. */
+    private static final float START_ICON_MIN_SCALE = 0.82f;
+    /** Point in the colour sweep where the label switches state. */
+    private static final float START_TEXT_SWAP_AT = 0.35f;
     /** Short fade/scale swap when the mute icon changes. */
     private static final long MUTE_SWAP_MS = 180;
     /**
@@ -260,6 +281,11 @@ public class MainActivity extends AppCompatActivity {
         pairingUnavailableView = findViewById(R.id.pairingUnavailableView);
         errorView = findViewById(R.id.errorView);
         startButton = findViewById(R.id.startButton);
+        Drawable power = AppCompatResources.getDrawable(this, R.drawable.ic_power);
+        if (power != null) {
+            startIcon = new PowerIconDrawable(power);
+            startButton.setIcon(startIcon);
+        }
         newCodeButton = findViewById(R.id.newCodeButton);
         wifiSwitch = findViewById(R.id.wifiSwitch);
         muteButton = findViewById(R.id.muteButton);
@@ -418,6 +444,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupListeners() {
         startButton.setOnClickListener(v -> {
+            startButton.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             if (ServiceState.running) {
                 setUserStopped(true);
                 RecordService.stop(this);
@@ -686,78 +713,208 @@ public class MainActivity extends AppCompatActivity {
         resetMuteButtonTransform();
     }
 
-    /** Applies ON/OFF colors, icon tint and label for the service button. */
+    /** Applies ON/OFF colors, icon tint and label immediately, untransformed. */
     private void applyStartButtonVisual(boolean running) {
         if (startButton == null) {
             return;
         }
-        int background = MaterialColors.getColor(startButton, running
+        applyStartColors(running, startBackgroundColor(running),
+                startForegroundColor(running), startStrokeColor(running),
+                startStrokeWidth(running));
+        startCurrentIconRotation = 0f;
+        startCurrentIconScale = 1f;
+        if (startIcon != null) {
+            startIcon.resetTransform();
+        }
+    }
+
+    private int startBackgroundColor(boolean running) {
+        return MaterialColors.getColor(startButton, running
                 ? com.google.android.material.R.attr.colorPrimary
                 : com.google.android.material.R.attr.colorSurfaceContainerHighest);
-        int foreground = MaterialColors.getColor(startButton, running
+    }
+
+    private int startForegroundColor(boolean running) {
+        return MaterialColors.getColor(startButton, running
                 ? com.google.android.material.R.attr.colorOnPrimary
                 : com.google.android.material.R.attr.colorOnSurfaceVariant);
-        int stroke = running
-                ? Color.TRANSPARENT
-                : MaterialColors.getColor(startButton,
-                        com.google.android.material.R.attr.colorOutline);
+    }
+
+    private int startStrokeColor(boolean running) {
+        int outline = MaterialColors.getColor(startButton,
+                com.google.android.material.R.attr.colorOutline);
+        // Keep the same RGB while fading the stroke's alpha so the border
+        // does not darken while cross-fading between ON and OFF.
+        return running ? withAlpha(outline, 0f) : outline;
+    }
+
+    private float startStrokeWidth(boolean running) {
+        if (running) {
+            return 0f;
+        }
+        float density = startButton.getResources().getDisplayMetrics().density;
+        return Math.round(density);
+    }
+
+    /** Applies exact button colours, stroke, label and icon tint. */
+    private void applyStartColors(boolean running, int background, int foreground,
+            int stroke, float strokeWidth) {
+        if (startButton == null) {
+            return;
+        }
+        startCurrentBgColor = background;
+        startCurrentFgColor = foreground;
+        startCurrentStrokeColor = stroke;
+        startCurrentStrokeWidth = strokeWidth;
         startButton.setBackgroundTintList(ColorStateList.valueOf(background));
         startButton.setTextColor(foreground);
         startButton.setIconTint(ColorStateList.valueOf(foreground));
         startButton.setStrokeColor(ColorStateList.valueOf(stroke));
-        float density = startButton.getResources().getDisplayMetrics().density;
-        startButton.setStrokeWidth(running ? 0 : Math.round(density));
+        startButton.setStrokeWidth(Math.round(strokeWidth));
         setTextIfChanged(startButton, getText(running
                 ? R.string.action_stop_service
                 : R.string.action_start));
     }
 
-    /** Short scale/fade played once when the service state changes. */
-    private void startStateTransition() {
-        if (!animationsEnabled() || startButton == null) {
-            resetStartButtonTransform();
-            return;
-        }
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(START_TRANSITION_MS);
-        animator.setInterpolator(new DecelerateInterpolator());
-        animator.addUpdateListener(animation -> {
-            float f = (float) animation.getAnimatedValue();
-            float scale = 0.96f + 0.04f * f;
-            startButton.setScaleX(scale);
-            startButton.setScaleY(scale);
-            startButton.setAlpha(0.8f + 0.2f * f);
-        });
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (animation != startStateAnimator) {
-                    return;
-                }
-                startStateAnimator = null;
-                resetStartButtonTransform();
-            }
-        });
-        startStateAnimator = animator;
-        animator.start();
-    }
-
-    private void stopStartAnimations() {
-        ValueAnimator state = startStateAnimator;
-        startStateAnimator = null;
-        if (state != null) {
-            state.cancel();
-        }
-        resetStartButtonTransform();
-    }
-
-    private void resetStartButtonTransform() {
+    /**
+     * Plays one shot of the start/stop transition: the colours and stroke
+     * cross-fade while only the power icon snaps upright with a short
+     * rotation/scale-in. The button container itself is never transformed.
+     */
+    private void animateStartState(final boolean running) {
         if (startButton == null) {
             return;
         }
-        startButton.setScaleX(1f);
-        startButton.setScaleY(1f);
-        startButton.setAlpha(1f);
+        if (!animationsEnabled()) {
+            cancelStartAnimators();
+            applyStartButtonVisual(running);
+            return;
+        }
+        final int fromBg = startCurrentBgColor;
+        final int fromFg = startCurrentFgColor;
+        final int fromStroke = startCurrentStrokeColor;
+        final float fromStrokeWidth = startCurrentStrokeWidth;
+        final int toBg = startBackgroundColor(running);
+        final int toFg = startForegroundColor(running);
+        final int toStroke = startStrokeColor(running);
+        final float toStrokeWidth = startStrokeWidth(running);
+        boolean iconAtRest = startCurrentIconRotation == 0f && startCurrentIconScale == 1f;
+        final float fromRotation = iconAtRest
+                ? (running ? -START_ICON_ANGLE : START_ICON_ANGLE)
+                : startCurrentIconRotation;
+        final float fromScale = iconAtRest ? START_ICON_MIN_SCALE : startCurrentIconScale;
+        cancelStartAnimators();
+
+        final ArgbEvaluator evaluator = new ArgbEvaluator();
+        startLabelSwapped = false;
+        ValueAnimator colorAnimator = ValueAnimator.ofFloat(0f, 1f);
+        colorAnimator.setDuration(START_COLOR_MS);
+        colorAnimator.setInterpolator(new DecelerateInterpolator());
+        colorAnimator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            int background = (Integer) evaluator.evaluate(f, fromBg, toBg);
+            int foreground = (Integer) evaluator.evaluate(f, fromFg, toFg);
+            int stroke = (Integer) evaluator.evaluate(f, fromStroke, toStroke);
+            float strokeWidth = fromStrokeWidth
+                    + (toStrokeWidth - fromStrokeWidth) * f;
+            startCurrentBgColor = background;
+            startCurrentFgColor = foreground;
+            startCurrentStrokeColor = stroke;
+            startCurrentStrokeWidth = strokeWidth;
+            startButton.setBackgroundTintList(ColorStateList.valueOf(background));
+            startButton.setStrokeColor(ColorStateList.valueOf(stroke));
+            startButton.setStrokeWidth(Math.round(strokeWidth));
+            startButton.setIconTint(ColorStateList.valueOf(foreground));
+            if (f >= START_TEXT_SWAP_AT && !startLabelSwapped) {
+                startLabelSwapped = true;
+                setTextIfChanged(startButton, getText(running
+                        ? R.string.action_stop_service
+                        : R.string.action_start));
+            }
+            float textAlpha = f < START_TEXT_SWAP_AT
+                    ? 1f - f / START_TEXT_SWAP_AT
+                    : (f - START_TEXT_SWAP_AT) / (1f - START_TEXT_SWAP_AT);
+            startButton.setTextColor(withAlpha(foreground, textAlpha));
+        });
+        colorAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (animation != startColorAnimator) {
+                    return;
+                }
+                startColorAnimator = null;
+                applyStartColors(running, toBg, toFg, toStroke, toStrokeWidth);
+            }
+        });
+        startColorAnimator = colorAnimator;
+        colorAnimator.start();
+
+        if (startIcon == null) {
+            return;
+        }
+        ValueAnimator iconAnimator = ValueAnimator.ofFloat(0f, 1f);
+        iconAnimator.setDuration(START_ICON_MS);
+        iconAnimator.setInterpolator(new DecelerateInterpolator());
+        iconAnimator.addUpdateListener(animation -> {
+            if (startIcon == null) {
+                return;
+            }
+            float f = (float) animation.getAnimatedValue();
+            float rotation = fromRotation * (1f - f);
+            float scale = fromScale + (1f - fromScale) * f;
+            startCurrentIconRotation = rotation;
+            startCurrentIconScale = scale;
+            startIcon.setTransform(rotation, scale);
+        });
+        iconAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (animation != startIconAnimator) {
+                    return;
+                }
+                startIconAnimator = null;
+                startCurrentIconRotation = 0f;
+                startCurrentIconScale = 1f;
+                if (startIcon != null) {
+                    startIcon.resetTransform();
+                }
+            }
+        });
+        startIconAnimator = iconAnimator;
+        iconAnimator.start();
+    }
+
+    private static int withAlpha(int color, float alpha) {
+        float sourceAlpha = Color.alpha(color) / 255f;
+        float clamped = Math.max(0f, Math.min(1f, alpha)) * sourceAlpha;
+        int a = Math.round(255f * clamped);
+        return (color & 0x00FFFFFF) | (a << 24);
+    }
+
+    private void cancelStartAnimators() {
+        ValueAnimator color = startColorAnimator;
+        startColorAnimator = null;
+        if (color != null) {
+            color.cancel();
+        }
+        ValueAnimator icon = startIconAnimator;
+        startIconAnimator = null;
+        if (icon != null) {
+            icon.cancel();
+        }
+    }
+
+    private boolean startAnimationsActive() {
+        return startColorAnimator != null || startIconAnimator != null;
+    }
+
+    /** Cancels running transitions and snaps to the last requested state. */
+    private void stopStartAnimations() {
+        cancelStartAnimators();
+        startLabelSwapped = false;
+        if (startUiReady && startButton != null) {
+            applyStartButtonVisual(renderedRunning);
+        }
     }
 
     /** False when the system asks for reduced motion (animator scale 0). */
@@ -1274,12 +1431,13 @@ public class MainActivity extends AppCompatActivity {
             applyStartButtonVisual(running);
         } else if (running != renderedRunning) {
             renderedRunning = running;
-            applyStartButtonVisual(running);
-            stopStartAnimations();
             if (resumed && animationsEnabled()) {
-                startStateTransition();
+                animateStartState(running);
+            } else {
+                cancelStartAnimators();
+                applyStartButtonVisual(running);
             }
-        } else if (!animationsEnabled()) {
+        } else if (!animationsEnabled() && startAnimationsActive()) {
             stopStartAnimations();
         }
         if (newCodeButton != null) {
