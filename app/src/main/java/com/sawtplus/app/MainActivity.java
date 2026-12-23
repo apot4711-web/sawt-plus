@@ -1,6 +1,9 @@
 package com.sawtplus.app;
 
 import android.Manifest;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -9,6 +12,7 @@ import android.content.res.ColorStateList;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +23,9 @@ import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -72,6 +79,14 @@ public class MainActivity extends AppCompatActivity {
     private TokenStore tokens;
     private boolean muteUiReady;
     private boolean renderedMuted;
+    private boolean targetMuted;
+    private ValueAnimator muteAnimator;
+    private boolean muteAnimatorSwapped;
+    private boolean startUiReady;
+    private boolean renderedRunning;
+    private boolean resumed;
+    private ValueAnimator startPulseAnimator;
+    private ValueAnimator startStateAnimator;
 
     private boolean syncingUi;
     private String uiError = "";
@@ -87,6 +102,12 @@ public class MainActivity extends AppCompatActivity {
 
     /** How often the screen re-reads ServiceState while it is visible. */
     private static final long POLL_INTERVAL_MS = 500;
+    /** Short scale/fade when the service starts or stops. */
+    private static final long START_TRANSITION_MS = 210;
+    /** Slow breathing pulse on the running service button. */
+    private static final long PULSE_DURATION_MS = 1900;
+    /** Short fade/scale swap when the mute icon changes. */
+    private static final long MUTE_SWAP_MS = 180;
     /**
      * The slider shows 0..100% on its first half (0..1 gain) and
      * 100%..800% on its second half (1..8 gain), so the normal 100% level
@@ -164,13 +185,29 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        // Refresh from ServiceState before (re)starting animations so a state
+        // change that happened while paused is reflected immediately.
+        updateUi();
+        startPulseIfNeeded();
         handler.post(poller);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
+        stopStartAnimations();
+        stopMuteAnimation();
         handler.removeCallbacks(poller);
+    }
+
+    @Override
+    protected void onDestroy() {
+        resumed = false;
+        stopStartAnimations();
+        stopMuteAnimation();
+        super.onDestroy();
     }
 
     /** Keeps the in-memory flag and the persisted one in sync. */
@@ -535,11 +572,30 @@ public class MainActivity extends AppCompatActivity {
     /** Renders the single circular mute control from the persisted state. */
     private void updateMuteUi() {
         boolean muted = tokens.muted();
-        if (muteUiReady && muted == renderedMuted) {
+        if (muteUiReady && muted == targetMuted) {
+            if (muteAnimator != null && !animationsEnabled()) {
+                stopMuteAnimation();
+            }
             return;
         }
-        muteUiReady = true;
-        renderedMuted = muted;
+        targetMuted = muted;
+        cancelMuteAnimator();
+        resetMuteButtonTransform();
+        if (!muteUiReady) {
+            muteUiReady = true;
+            renderedMuted = muted;
+            applyMuteVisual(muted);
+            return;
+        }
+        if (!resumed || !animationsEnabled()) {
+            renderedMuted = muted;
+            applyMuteVisual(muted);
+            return;
+        }
+        startMuteSwap(muted);
+    }
+
+    private void applyMuteVisual(boolean muted) {
         int bgAttr = muted
                 ? com.google.android.material.R.attr.colorError
                 : com.google.android.material.R.attr.colorSecondaryContainer;
@@ -562,6 +618,201 @@ public class MainActivity extends AppCompatActivity {
         setColorIfChanged(muteLabelView, MaterialColors.getColor(muteLabelView, muted
                 ? com.google.android.material.R.attr.colorError
                 : com.google.android.material.R.attr.colorOnSurfaceVariant));
+    }
+
+    private void startMuteSwap(final boolean finalMuted) {
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(MUTE_SWAP_MS);
+        animator.setInterpolator(new LinearInterpolator());
+        muteAnimatorSwapped = false;
+        animator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            if (f < 0.5f) {
+                float p = f / 0.5f;
+                float scale = 1f - 0.14f * p;
+                muteButton.setScaleX(scale);
+                muteButton.setScaleY(scale);
+                muteButton.setAlpha(1f - 0.55f * p);
+            } else {
+                if (!muteAnimatorSwapped) {
+                    muteAnimatorSwapped = true;
+                    renderedMuted = finalMuted;
+                    applyMuteVisual(finalMuted);
+                }
+                float p = (f - 0.5f) / 0.5f;
+                float scale = 0.86f + 0.14f * p;
+                muteButton.setScaleX(scale);
+                muteButton.setScaleY(scale);
+                muteButton.setAlpha(0.45f + 0.55f * p);
+            }
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (animation != muteAnimator) {
+                    return;
+                }
+                muteAnimator = null;
+                if (!muteAnimatorSwapped) {
+                    muteAnimatorSwapped = true;
+                    renderedMuted = finalMuted;
+                    applyMuteVisual(finalMuted);
+                }
+                resetMuteButtonTransform();
+            }
+        });
+        muteAnimator = animator;
+        animator.start();
+    }
+
+    private void cancelMuteAnimator() {
+        ValueAnimator animator = muteAnimator;
+        muteAnimator = null;
+        if (animator != null) {
+            animator.cancel();
+        }
+    }
+
+    private void resetMuteButtonTransform() {
+        if (muteButton == null) {
+            return;
+        }
+        muteButton.setScaleX(1f);
+        muteButton.setScaleY(1f);
+        muteButton.setAlpha(1f);
+    }
+
+    private void stopMuteAnimation() {
+        cancelMuteAnimator();
+        if (muteUiReady && renderedMuted != targetMuted && muteButton != null) {
+            renderedMuted = targetMuted;
+            applyMuteVisual(targetMuted);
+        }
+        resetMuteButtonTransform();
+    }
+
+    /** Applies ON/OFF colors, icon tint and label for the service button. */
+    private void applyStartButtonVisual(boolean running) {
+        if (startButton == null) {
+            return;
+        }
+        int background = MaterialColors.getColor(startButton, running
+                ? com.google.android.material.R.attr.colorPrimary
+                : com.google.android.material.R.attr.colorSurfaceContainerHighest);
+        int foreground = MaterialColors.getColor(startButton, running
+                ? com.google.android.material.R.attr.colorOnPrimary
+                : com.google.android.material.R.attr.colorOnSurfaceVariant);
+        int stroke = running
+                ? Color.TRANSPARENT
+                : MaterialColors.getColor(startButton,
+                        com.google.android.material.R.attr.colorOutline);
+        startButton.setBackgroundTintList(ColorStateList.valueOf(background));
+        startButton.setTextColor(foreground);
+        startButton.setIconTint(ColorStateList.valueOf(foreground));
+        startButton.setStrokeColor(ColorStateList.valueOf(stroke));
+        float density = startButton.getResources().getDisplayMetrics().density;
+        startButton.setStrokeWidth(running ? 0 : Math.round(density));
+        setTextIfChanged(startButton, getText(running
+                ? R.string.action_stop_service
+                : R.string.action_start));
+    }
+
+    /** Short scale/fade played once when the service state changes. */
+    private void startStateTransition() {
+        if (!animationsEnabled() || startButton == null) {
+            resetStartButtonTransform();
+            return;
+        }
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(START_TRANSITION_MS);
+        animator.setInterpolator(new DecelerateInterpolator());
+        animator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            float scale = 0.92f + 0.08f * f;
+            startButton.setScaleX(scale);
+            startButton.setScaleY(scale);
+            startButton.setAlpha(0.55f + 0.45f * f);
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (animation != startStateAnimator) {
+                    return;
+                }
+                startStateAnimator = null;
+                resetStartButtonTransform();
+                startPulseIfNeeded();
+            }
+        });
+        startStateAnimator = animator;
+        animator.start();
+    }
+
+    /** Continuous gentle breathing while the service is running and visible. */
+    private void startPulseIfNeeded() {
+        if (!resumed || !renderedRunning || !animationsEnabled()
+                || startButton == null || startPulseAnimator != null
+                || startStateAnimator != null) {
+            return;
+        }
+        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(PULSE_DURATION_MS);
+        animator.setRepeatCount(ValueAnimator.INFINITE);
+        animator.setRepeatMode(ValueAnimator.REVERSE);
+        animator.setInterpolator(new AccelerateDecelerateInterpolator());
+        animator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            float scale = 1f - 0.025f * f;
+            startButton.setScaleX(scale);
+            startButton.setScaleY(scale);
+            startButton.setAlpha(1f - 0.12f * f);
+        });
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (animation == startPulseAnimator) {
+                    startPulseAnimator = null;
+                }
+            }
+        });
+        startPulseAnimator = animator;
+        animator.start();
+    }
+
+    private void stopStartAnimations() {
+        ValueAnimator pulse = startPulseAnimator;
+        startPulseAnimator = null;
+        if (pulse != null) {
+            pulse.cancel();
+        }
+        ValueAnimator state = startStateAnimator;
+        startStateAnimator = null;
+        if (state != null) {
+            state.cancel();
+        }
+        resetStartButtonTransform();
+    }
+
+    private void resetStartButtonTransform() {
+        if (startButton == null) {
+            return;
+        }
+        startButton.setScaleX(1f);
+        startButton.setScaleY(1f);
+        startButton.setAlpha(1f);
+    }
+
+    /** False when the system asks for reduced motion (animator scale 0). */
+    private boolean animationsEnabled() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return ValueAnimator.areAnimatorsEnabled();
+        }
+        try {
+            return Settings.Global.getFloat(getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f;
+        } catch (Exception ignored) {
+            return true;
+        }
     }
 
     private void setupToolbar() {
@@ -1059,9 +1310,22 @@ public class MainActivity extends AppCompatActivity {
             errorView.setVisibility(View.GONE);
         }
 
-        setTextIfChanged(startButton, getText(running
-                ? R.string.action_stop_service
-                : R.string.action_start));
+        if (!startUiReady) {
+            startUiReady = true;
+            renderedRunning = running;
+            applyStartButtonVisual(running);
+        } else if (running != renderedRunning) {
+            renderedRunning = running;
+            applyStartButtonVisual(running);
+            stopStartAnimations();
+            if (resumed && animationsEnabled()) {
+                startStateTransition();
+            }
+        } else if (!animationsEnabled()) {
+            stopStartAnimations();
+        } else if (startPulseAnimator == null && startStateAnimator == null) {
+            startPulseIfNeeded();
+        }
         if (newCodeButton != null) {
             newCodeButton.setEnabled(wifi && running);
         }
